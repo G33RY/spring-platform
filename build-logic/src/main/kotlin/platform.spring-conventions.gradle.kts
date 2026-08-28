@@ -16,3 +16,13 @@ val springBootVersion = libs.findVersion("springBoot").get().requiredVersion
 dependencies {
     "implementation"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
 }
+
+// `java-test-fixtures`'s testFixtures configurations do not extend `implementation`, so
+// the platform import above never reaches them on its own — apply it a second time,
+// once the plugin (applied per-module, sometime after this one) has actually created
+// those configurations.
+plugins.withId("java-test-fixtures") {
+    dependencies {
+        "testFixturesImplementation"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
+    }
+}

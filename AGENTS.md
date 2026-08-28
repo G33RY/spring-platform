@@ -24,12 +24,15 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
   The shared error contract (`ErrorType`, `PlatformException`), the shared authorization
   contract (`Permission`, `PrincipalKind`, `AppPrincipal`), `Money`, keyset `Cursor`,
   `DomainEvent`, `deterministicId`, and the `Identifier` JDBC helper.
-- `platform-web` — Problem+JSON error rendering, Jackson defaults, the Idempotency-Key
-  filter, ETag helper. *(added in a follow-up PR)*
+- `platform-web` — `Problems`/`FrameworkExceptionHandler` (RFC 9457), Jackson defaults,
+  the `AppPrincipal` argument resolver, the Idempotency-Key filter (`IdempotencyStore`,
+  `JdbcIdempotencyStore`, DDL at `platform-web/src/main/resources/platform/schema/`),
+  ETag helper.
 - `platform-security` — the security edge, `PermissionRegistry`, the API + management
   filter chains. *(added in a follow-up PR)*
-- `platform-observability` — the `Clock` bean, metrics, the MDC logging filter.
-  *(added in a follow-up PR)*
+- `platform-observability` — the `Clock` bean (`ClockConfiguration`), common metric
+  tags, HTTP SLO buckets, `ObservedAspect`, the request-context MDC filter
+  (`RequestContextContributor`); ships `MutableClock` in its `testFixtures`.
 - `examples/single-tenant`, `examples/multi-tenant` — runnable Spring Boot apps proving
   both shapes boot on the same libraries. *(added in a follow-up PR)*
 - `build-logic/` — included build holding the convention plugins
@@ -78,6 +81,29 @@ carries an opaque `attributes: Map<String, String>` instead; a multi-tenant *pro
 on top. Before every PR, grep `src/main` of every artifact for `tenant` — the only
 allowed hits are KDoc describing this pattern. See
 [`docs/tenancy.md`](docs/tenancy.md) for the full write-up.
+
+## Sharp edges
+
+- **`MockMvcBuilders.standaloneSetup(...).setControllerAdvice(...)` combined with
+  `.setMessageConverters(...)` silently breaks exception handling** if the ObjectMapper
+  passed to that converter is missing a module a `@ExceptionHandler` return value needs
+  (e.g. `jackson-datatype-jsr310` for `Problems.of`'s `Instant` "timestamp" property).
+  `ExceptionHandlerExceptionResolver` invokes the matched handler, then fails to *write*
+  the response body, catches that write failure internally, and rethrows the ORIGINAL
+  exception — so the failure looks exactly like "the advice never matched", not like a
+  serialization gap. Build test ObjectMappers with `.registerKotlinModule()` and an
+  explicit `JavaTimeModule()` (`findAndRegisterModules()` finds jsr310 but not always
+  the same Kotlin strictness as `registerKotlinModule()`), not a bare `ObjectMapper()`.
+- **jackson-module-kotlin's missing-required-parameter detection does not fire for
+  Kotlin primitive types** (`Int`, `Long`, `Boolean`, `Double`, ...) — a missing `Int`
+  constructor argument just deserializes as `0` with no exception, even with
+  `KotlinFeature.StrictNullChecks` enabled, because a missing primitive has no
+  Jackson-observable "absent" state the way a missing reference type does. Use a
+  reference-type field (`String`, a nullable-in-Java wrapper, another object) when
+  testing the "missing Kotlin field" translation path in `FrameworkExceptionHandler`.
+- A `--` SQL comment containing a literal `;` (e.g. "records; not maintained...") breaks
+  any naive `sqlText.split(";")` DDL-loading in a test — the fragment after that `;` is
+  sent as SQL. Keep schema-file comments semicolon-free.
 
 ## Maintaining this file
 

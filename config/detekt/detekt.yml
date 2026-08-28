@@ -7,6 +7,13 @@ complexity:
     # operator overloads (plus/minus/unaryMinus/times/compareTo) plus the mandatory
     # equals/hashCode/toString triple needed to fix the BigDecimal.equals scale trap.
     thresholdInClasses: 15
+  LongParameterList:
+    # PlatformWebAutoConfiguration#idempotencyKeyFilter is a wiring factory (store,
+    # handlerMapping, clock, properties, problems, objectMapper) — one more parameter
+    # each time it grows a pluggable, defaulted collaborator, same shape as
+    # durable-tasks' own DurableTasks.create.
+    functionThreshold: 7
+    constructorThreshold: 7
 
 style:
   ForbiddenMethodCall:
