@@ -25,10 +25,9 @@ for the full pattern and worked example.
   the `AppPrincipal` argument resolver, the `Idempotency-Key` filter (with a JDBC
   `IdempotencyStore` and its DDL shipped as a resource), and an ETag/If-Match helper for
   optimistic locking.
-- **`platform-security`** *(coming in a follow-up PR)* — the `@HasAuthority`
-  meta-annotation, `PermissionRegistry`, the one API security chain plus the
-  management-port chain, `ClaimsPrincipalConverter`, and the Cloudflare Access / OIDC /
-  local-dev edges.
+- **`platform-security`** — the `@HasAuthority` meta-annotation, `PermissionRegistry`,
+  the one API security chain plus the management-port chain, `ClaimsPrincipalConverter`,
+  and the Cloudflare Access / OIDC / local-dev edges.
 - **`platform-observability`** — the `Clock` bean (`platform.clock=system` by default),
   common metric tags, HTTP SLO histogram buckets, `ObservedAspect`, and the
   request-context MDC logging filter (pluggable `RequestContextContributor`s; the
@@ -49,6 +48,39 @@ cp <path-to>/platform-web/src/main/resources/platform/schema/V1__idempotency.sql
 
 **Schema files are immutable once released**: a future change ships as `V2__...`,
 never an edit to `V1`.
+
+## Selecting a security edge (platform-security)
+
+Set `platform.security.edge` to exactly one of `cloudflare`, `oidc`, or `local`. There
+is no default — an unset or unrecognized value refuses to boot
+(`EdgeConfigurationGuard`), and `edge=local` additionally refuses to boot unless the
+`local` or `test` Spring profile is active, so a copy-pasted local config can't reach
+production silently.
+
+| `edge` value | Use when | Extra required properties |
+| --- | --- | --- |
+| `cloudflare` | Behind Cloudflare Access | `platform.security.access.team-domain`, `platform.security.access.aud-tag` |
+| `oidc` | Behind a generic OIDC-compliant identity provider | standard `spring.security.oauth2.resourceserver.jwt.*` properties |
+| `local` | Local development / manual testing only | none — mints tokens itself via `LocalTokenMinter` against a committed dev JWK |
+
+All three edges converge on the same `Converter<Jwt, AbstractAuthenticationToken>`
+seam (`ClaimsPrincipalConverter`); nothing downstream of that converter — controllers,
+`@HasAuthority` checks, services — changes based on which edge is active. A verified
+claim is turned into an `AppPrincipal` by your own `PrincipalDirectory`
+implementation, which this library never provides — it only calls it.
+
+## Examples
+
+- [`examples/single-tenant`](examples/single-tenant) — the plain shape: a Spring Boot
+  app wiring all four modules together with no tenant concept anywhere.
+- [`examples/multi-tenant`](examples/multi-tenant) — the same shape plus the tenant
+  pattern from [`docs/tenancy.md`](docs/tenancy.md): a `TenantId` type and an
+  `AppPrincipal.tenantId` extension property, both defined entirely in the example's
+  own code, never in this library.
+
+Run either with `./gradlew :examples:single-tenant:bootRun` (or `multi-tenant`) against
+a local Postgres, or `./gradlew :examples:single-tenant:test` to run its integration
+test against a Testcontainers-managed one.
 
 ## Sampling (platform-observability)
 
@@ -98,5 +130,6 @@ dependencies {
 ## Design
 
 The full design rationale lives in
-[`docs/adr/0001-design.md`](docs/adr/0001-design.md). For working on this repository,
-see [`AGENTS.md`](AGENTS.md).
+[`docs/adr/0001-design.md`](docs/adr/0001-design.md); the tenant-agnostic pattern is
+explained in depth in [`docs/tenancy.md`](docs/tenancy.md). For working on this
+repository, see [`AGENTS.md`](AGENTS.md).

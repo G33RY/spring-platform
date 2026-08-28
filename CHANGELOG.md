@@ -8,6 +8,8 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-08-28
+
 ### Added
 
 - `platform-core`: the shared error contract (`ErrorType`, `PlatformException`), the
@@ -41,3 +43,38 @@ once the first tagged release ships.
   auto-configuration, the request-context MDC filter with a pluggable
   `RequestContextContributor` seam (default contributor adds `principal.subject`
   only), and `MutableClock` published in this artifact's `testFixtures`.
+- `platform-security`: the security edge (`ClaimsPrincipalConverter`, with
+  Cloudflare Access / generic OIDC / local-dev implementations selected by
+  `platform.security.edge`, guarded at startup by `EdgeConfigurationGuard`), one API
+  `SecurityFilterChain` plus a management-port chain (`SecurityConfiguration`),
+  `@HasAuthority` (a templated `@PreAuthorize` meta-annotation) and
+  `PermissionRegistry` (fails startup on an undeclared or unknown authority, checked
+  against both `role_permissions` and every `@HasAuthority`-annotated endpoint), a
+  `roles`/`role_permissions`/`user_roles` schema shipped as
+  `platform/schema/V1__roles.sql` (deliberately no tenant column), RFC 9457
+  `ProblemDetail`-rendering `AuthenticationEntryPoint`/`AccessDeniedHandler`, and a
+  `LocalTokenMinter` plus committed dev JWK for local-edge token minting.
+  `PlatformSecurityArchRules` (JWT-shaped types never leak past the edge package,
+  `@PreAuthorize` never used directly outside `@HasAuthority`) ships in this module's
+  `testFixtures`.
+- `examples/single-tenant` and `examples/multi-tenant`: runnable Spring Boot apps
+  proving both shapes boot on all four modules together, each with an integration
+  test against a Testcontainers-managed Postgres. `examples/multi-tenant` is the
+  worked example for `docs/tenancy.md` — a `TenantId` type and an
+  `AppPrincipal.tenantId` extension property, defined entirely in the example, never
+  in a library module.
+- `docs/tenancy.md`: the tenant-agnostic design rule explained in full, with the
+  worked multi-tenant example and the row-level-security pattern a Postgres-backed
+  project generalizes it into.
+- `docs/adr/0001-design.md`: the design rationale for the four-module split, the
+  tenant-agnostic rule, the single-chain-per-deployment security edge, RFC 9457
+  errors, the idempotency filter, and clock discipline.
+- Two cross-module fixes surfaced by `platform-security`'s integration tests and
+  applied retroactively to `platform-web`: `Problems`'s `ObjectProvider<Tracer>`
+  dependency needed `micrometer-tracing` as an `api` dependency, not `compileOnly`,
+  because Spring's bean-type-deduction reflection needs `Tracer` loadable on every
+  consumer's classpath, not just where it's declared; and the `idempotencyKeyFilter`
+  and `requestContextMdcFilter` beans' `@ConditionalOnMissingBean` conditions moved
+  from the shared `Filter` type to each bean's own name, since scoping by type meant
+  the alphabetically-second filter silently never registered when both modules were
+  used together (the normal case).

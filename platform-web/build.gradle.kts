@@ -19,7 +19,13 @@ dependencies {
     implementation(libs.jackson.module.kotlin)
     implementation(libs.jackson.datatype.jsr310)
     implementation(libs.slf4j.api)
-    compileOnly(libs.micrometer.tracing)
+    // api, not compileOnly: Problems's public constructor takes ObjectProvider<Tracer>,
+    // and Spring's bean-type-deduction reflection for the `problems()` @Bean method
+    // needs the Tracer class loadable on ANY consumer's classpath - platform-security's
+    // own tests failed to boot a context importing PlatformWebAutoConfiguration until
+    // this was api-scoped. Still just the lightweight micrometer-tracing API jar, not
+    // an actual exporter/bridge - a consumer adds micrometer-tracing-bridge-otel itself.
+    api(libs.micrometer.tracing)
     compileOnly(libs.jakarta.validation.api)
 
     testImplementation(project(":platform-core"))

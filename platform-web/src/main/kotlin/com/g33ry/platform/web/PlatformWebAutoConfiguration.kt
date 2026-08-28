@@ -13,6 +13,7 @@ import com.g33ry.platform.web.security.AppPrincipalArgumentResolver
 import io.micrometer.tracing.Tracer
 import jakarta.servlet.Filter
 import org.springframework.beans.factory.ObjectProvider
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -93,7 +94,11 @@ class PlatformWebAutoConfiguration {
     )
     fun idempotencyKeyFilter(
         store: IdempotencyStore,
-        handlerMapping: RequestMappingHandlerMapping,
+        // Qualified: when Actuator's @ControllerEndpoint support is on the classpath it
+        // registers a second RequestMappingHandlerMapping bean
+        // ("controllerEndpointHandlerMapping"), which would otherwise make this
+        // injection point ambiguous.
+        @Qualifier("requestMappingHandlerMapping") handlerMapping: RequestMappingHandlerMapping,
         clock: Clock,
         properties: PlatformWebProperties,
         problems: Problems,

@@ -28,13 +28,17 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
   the `AppPrincipal` argument resolver, the Idempotency-Key filter (`IdempotencyStore`,
   `JdbcIdempotencyStore`, DDL at `platform-web/src/main/resources/platform/schema/`),
   ETag helper.
-- `platform-security` — the security edge, `PermissionRegistry`, the API + management
-  filter chains. *(added in a follow-up PR)*
+- `platform-security` — the security edge (`ClaimsPrincipalConverter` and its
+  Cloudflare Access / OIDC / local-dev implementations, selected by
+  `platform.security.edge`), `PermissionRegistry`, `@HasAuthority`, the one API
+  filter chain plus the management-port chain (`SecurityConfiguration`). Ships
+  `PlatformSecurityArchRules` in its `testFixtures`.
 - `platform-observability` — the `Clock` bean (`ClockConfiguration`), common metric
   tags, HTTP SLO buckets, `ObservedAspect`, the request-context MDC filter
   (`RequestContextContributor`); ships `MutableClock` in its `testFixtures`.
 - `examples/single-tenant`, `examples/multi-tenant` — runnable Spring Boot apps proving
-  both shapes boot on the same libraries. *(added in a follow-up PR)*
+  both shapes boot on the same libraries; `multi-tenant` is the worked example for
+  [`docs/tenancy.md`](docs/tenancy.md).
 - `build-logic/` — included build holding the convention plugins
   (`platform.kotlin-common-conventions`, `.quality-conventions`, `.spring-conventions`,
   `.publishing-conventions`). Change build behavior there, not by repeating config per
@@ -104,6 +108,30 @@ allowed hits are KDoc describing this pattern. See
 - A `--` SQL comment containing a literal `;` (e.g. "records; not maintained...") breaks
   any naive `sqlText.split(";")` DDL-loading in a test — the fragment after that `;` is
   sent as SQL. Keep schema-file comments semicolon-free.
+- **`@ConditionalOnMissingBean` must be scoped by bean *name*, not by return type, for
+  any bean whose type is shared across modules** (`jakarta.servlet.Filter` is the
+  recurring case: `platform-web`'s `idempotencyKeyFilter` and
+  `platform-observability`'s `requestContextMdcFilter` are both typed `Filter`).
+  Type-scoping means whichever bean sorts first alphabetically silently prevents the
+  other from ever registering when both modules are on the classpath together — the
+  normal case for a real consumer. Always write
+  `@ConditionalOnMissingBean(name = ["theBeanMethodName"])` for these.
+- **A bean whose constructor takes `ObjectProvider<T>` still needs `T` loadable on
+  every consumer's classpath**, not just the classpath of the module that declares the
+  bean — Spring's bean-type-deduction reflection resolves the full generic signature
+  at context-startup, before the `ObjectProvider` is ever asked whether a bean exists.
+  `platform-web`'s `Problems` takes `ObjectProvider<io.micrometer.tracing.Tracer>`, so
+  `micrometer-tracing` must be an `api` (not `compileOnly`) dependency of
+  `platform-web` — otherwise any consumer that doesn't independently depend on
+  micrometer-tracing fails to boot with `BeanTypeDeductionException`, even though the
+  `Tracer` bean itself is genuinely optional at runtime.
+- **Spring Boot Actuator registers a second `RequestMappingHandlerMapping` bean**
+  (`controllerEndpointHandlerMapping`, for `@ControllerEndpoint` support) whenever
+  actuator is on the classpath, breaking unqualified `RequestMappingHandlerMapping`
+  injection anywhere it's used to introspect `@RequestMapping` endpoints (both
+  `platform-web`'s `idempotencyKeyFilter` and `platform-security`'s
+  `PermissionRegistry` do this, to find declared authorities/idempotency
+  requirements). Inject with `@Qualifier("requestMappingHandlerMapping")`.
 
 ## Maintaining this file
 

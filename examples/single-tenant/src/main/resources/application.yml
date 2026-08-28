@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: single-tenant-example
+  profiles:
+    active: local
+  datasource:
+    url: jdbc:postgresql://localhost:5432/single_tenant
+    username: postgres
+    password: postgres
+  flyway:
+    enabled: true
+
+platform:
+  security:
+    edge: local
+
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,info
