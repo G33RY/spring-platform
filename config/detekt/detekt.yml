@@ -1,0 +1,43 @@
+build:
+  maxIssues: 0
+
+complexity:
+  TooManyFunctions:
+    # Money's default threshold (11) is too tight for a small value type with several
+    # operator overloads (plus/minus/unaryMinus/times/compareTo) plus the mandatory
+    # equals/hashCode/toString triple needed to fix the BigDecimal.equals scale trap.
+    thresholdInClasses: 15
+
+style:
+  ForbiddenMethodCall:
+    active: true
+    # Full signatures, on purpose: 'java.time.Instant.now' without the parens
+    # would also forbid Instant.now(clock), which is the legal form.
+    methods:
+      - reason: 'Inject Clock and call Instant.now(clock)'
+        value: 'java.time.Instant.now()'
+      - reason: 'Inject Clock and call LocalDate.now(clock)'
+        value: 'java.time.LocalDate.now()'
+      - reason: 'Inject Clock and call LocalDateTime.now(clock)'
+        value: 'java.time.LocalDateTime.now()'
+      - reason: 'Inject Clock and call ZonedDateTime.now(clock)'
+        value: 'java.time.ZonedDateTime.now()'
+      - reason: 'Inject Clock and call OffsetDateTime.now(clock)'
+        value: 'java.time.OffsetDateTime.now()'
+      - reason: 'Inject Clock and call clock.millis()'
+        value: 'java.lang.System.currentTimeMillis()'
+      - reason: 'Inject Clock; nanoTime is not mockable'
+        value: 'java.lang.System.nanoTime()'
+      - reason: 'Only platform-observability''s ClockConfiguration may construct a system clock'
+        value: 'java.time.Clock.systemUTC()'
+      - reason: 'Only platform-observability''s ClockConfiguration may construct a system clock'
+        value: 'java.time.Clock.systemDefaultZone()'
+      - reason: 'Only platform-observability''s ClockConfiguration may construct a system clock'
+        value: 'java.time.Clock.system(java.time.ZoneId)'
+    # The one production file allowed to construct the clock (platform-observability's
+    # ClockConfiguration bean), plus every module's testFixtures — MutableClock needs a
+    # real delegate clock to start from, and example apps' local-dev token minting reads
+    # real time too.
+    excludes:
+      - '**/ClockConfiguration.kt'
+      - '**/testFixtures/**'
