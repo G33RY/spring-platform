@@ -45,7 +45,8 @@ class CursorCodecTest {
     @Test
     fun `tampering with the token invalidates the signature`() {
         val cursor = codec.encode(mapOf("id" to "1"))
-        val tampered = Cursor(cursor.token.dropLast(1) + if (cursor.token.last() == 'A') 'B' else 'A')
+        val other = codec.encode(mapOf("id" to "2"))
+        val tampered = Cursor(other.token.substringBefore('.') + "." + cursor.token.substringAfter('.'))
 
         assertThatThrownBy { codec.decode(tampered) }.isInstanceOf(InvalidCursorException::class.java)
     }
