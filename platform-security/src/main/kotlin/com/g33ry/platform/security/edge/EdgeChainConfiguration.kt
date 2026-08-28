@@ -6,6 +6,8 @@ import org.springframework.core.convert.converter.Converter
 import org.springframework.security.authentication.AbstractAuthenticationToken
 import org.springframework.security.oauth2.jwt.Jwt
 
+private typealias JwtConverter = Converter<Jwt, AbstractAuthenticationToken>
+
 /**
  * Bridges whichever edge is selected into the API chain: the [EdgeJwtCustomizer] bean
  * exists only when an edge has contributed its `Converter<Jwt, AbstractAuthenticationToken>`,
@@ -14,6 +16,5 @@ import org.springframework.security.oauth2.jwt.Jwt
 @Configuration
 class EdgeChainConfiguration {
     @Bean
-    fun edgeJwtCustomizer(converter: Converter<Jwt, AbstractAuthenticationToken>): EdgeJwtCustomizer =
-        EdgeJwtCustomizer(converter)
+    fun edgeJwtCustomizer(converter: JwtConverter): EdgeJwtCustomizer = EdgeJwtCustomizer(converter)
 }
