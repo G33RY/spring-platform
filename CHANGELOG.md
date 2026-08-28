@@ -8,6 +8,21 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-08-28
+
+### Added
+
+- `platform-core`: `ErrorType` now derives a default `message` from its `code`'s last
+  dot-segment (e.g. `account.not_found` -> `"Not found"`), so a throw site no longer has
+  to repeat a sentence the error type already implies. `PlatformException`'s `message`
+  parameter is now optional (defaulting to `errorType.message`) — existing positional
+  calls that pass an explicit message still compile unchanged.
+- `platform-security`: the management chain's allow-list is now configurable via
+  `platform.security.management.permitted-endpoints` (default `health`, `info`,
+  `prometheus` — unchanged behaviour when unset), so a project can expose an
+  additional Actuator endpoint (e.g. `durabletasks`) on the management port without
+  replacing the whole security chain. See README's "Management port" section.
+
 ## [0.1.0] - 2026-08-28
 
 ### Added

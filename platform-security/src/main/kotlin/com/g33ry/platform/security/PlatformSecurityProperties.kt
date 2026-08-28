@@ -13,6 +13,7 @@ data class PlatformSecurityProperties(
     val cors: Cors = Cors(),
     val access: CloudflareAccess = CloudflareAccess(),
     val local: Local = Local(),
+    val management: Management = Management(),
 ) {
     /**
      * The API chain's CORS allow-list. Empty [allowedOrigins] means CORS is not
@@ -35,6 +36,16 @@ data class PlatformSecurityProperties(
     data class Local(
         val issuer: String = "local-edge",
         val audience: String = "local",
+    )
+
+    /**
+     * The management chain's allow-list. Only these Actuator endpoint ids are reachable
+     * without authentication on the management port; every other endpoint requires
+     * authentication. See README's "Management port" section before adding a
+     * write-capable endpoint (e.g. `durabletasks`) here.
+     */
+    data class Management(
+        val permittedEndpoints: List<String> = listOf("health", "info", "prometheus"),
     )
 
     companion object {

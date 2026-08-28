@@ -125,6 +125,19 @@ allowed hits are KDoc describing this pattern. See
   `platform-web` — otherwise any consumer that doesn't independently depend on
   micrometer-tracing fails to boot with `BeanTypeDeductionException`, even though the
   `Tracer` bean itself is genuinely optional at runtime.
+- **`EndpointRequest.to(vararg endpoints)` called with an EMPTY array does not mean
+  "match nothing" — it means "match every mapped endpoint path"** (`EndpointRequestMatcher`
+  falls back to `PathMappedEndpoints.getAllPaths()` whenever its `includes` list is
+  empty). A configurable allow-list (`platform-security`'s
+  `platform.security.management.permitted-endpoints`, see `SecurityConfiguration.managementChain`)
+  must special-case the empty-list configuration with its own never-match
+  `RequestMatcher { false }` instead of handing an empty array to `EndpointRequest.to`.
+- **A `List<String>` `@ConfigurationProperties` field bound from a property-source
+  string of `""` (constructor/data-class binding) resolves back to the constructor's
+  default value, not an empty list** — Spring's aggregate binder treats a zero-element
+  binding result as "nothing bound". To exercise a genuinely empty configured list in a
+  test, override the properties bean directly (`@Bean @Primary fun somePropertiesBean()
+  = SomeProperties(list = emptyList())`) rather than setting the property string empty.
 - **Spring Boot Actuator registers a second `RequestMappingHandlerMapping` bean**
   (`controllerEndpointHandlerMapping`, for `@ControllerEndpoint` support) whenever
   actuator is on the classpath, breaking unqualified `RequestMappingHandlerMapping`

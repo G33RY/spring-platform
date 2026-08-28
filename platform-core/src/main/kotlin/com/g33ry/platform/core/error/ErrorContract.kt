@@ -15,6 +15,18 @@ interface ErrorType {
 
     /** The HTTP status this error renders as, e.g. `404`. */
     val status: Int
+
+    /**
+     * The human sentence rendered as the wire `detail` when a throw site doesn't supply
+     * its own. Defaults to a title-cased rendering of [code]'s last dot-segment
+     * (`"account.not_found"` -> `"Not found"`); override for a better sentence.
+     */
+    val message: String
+        get() =
+            code
+                .substringAfterLast('.')
+                .replace('_', ' ')
+                .replaceFirstChar { it.uppercase() }
 }
 
 /**
@@ -28,11 +40,11 @@ interface ErrorType {
  *
  * Declare a subclass only when it pins a payload shape a hand-built map at multiple
  * throw sites could get wrong (see the module docs for the worked example). An error
- * that carries nothing needs no subclass — throw `PlatformException(SomeError.CODE, "message")` directly.
+ * that carries nothing needs no subclass — throw `PlatformException(SomeError.CODE)` directly.
  */
 open class PlatformException(
     val errorType: ErrorType,
-    override val message: String,
+    override val message: String = errorType.message,
     val properties: Map<String, Any?> = emptyMap(),
     cause: Throwable? = null,
 ) : RuntimeException(message, cause)
