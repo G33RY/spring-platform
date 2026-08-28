@@ -10,6 +10,7 @@ import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -40,6 +41,18 @@ class SingleTenantApplicationTest {
     }
 
     @Test
+    fun `serves the greeting endpoint for an authorized service client`() {
+        val token = localTokenMinter.mintForService("reporting-service")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+
+        val response =
+            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("reporting-service")
+    }
+
+    @Test
     fun `rejects a request with no token`() {
         val response = restTemplate.getForEntity("/api/v1/greeting", String::class.java)
 
@@ -55,6 +68,8 @@ class SingleTenantApplicationTest {
             restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+        assertThat(response.headers.contentType?.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue()
+        assertThat(response.body).contains("auth.unauthorized")
     }
 
     private companion object {

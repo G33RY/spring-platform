@@ -8,6 +8,7 @@ import com.g33ry.platform.security.authz.PermissionSet
 import com.g33ry.platform.security.authz.RoleAuthorityReader
 import com.g33ry.platform.security.chain.SecurityConfiguration
 import com.g33ry.platform.security.edge.CloudflareAccessConfiguration
+import com.g33ry.platform.security.edge.EdgeChainConfiguration
 import com.g33ry.platform.security.edge.LocalEdgeConfiguration
 import com.g33ry.platform.security.edge.OidcEdgeConfiguration
 import com.g33ry.platform.security.error.ProblemDetailAccessDeniedHandler
@@ -42,6 +43,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
     CloudflareAccessConfiguration::class,
     OidcEdgeConfiguration::class,
     LocalEdgeConfiguration::class,
+    EdgeChainConfiguration::class,
 )
 @EnableConfigurationProperties(PlatformSecurityProperties::class)
 class PlatformSecurityAutoConfiguration {

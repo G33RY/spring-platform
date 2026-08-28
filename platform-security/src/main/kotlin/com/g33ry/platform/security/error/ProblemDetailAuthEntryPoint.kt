@@ -26,6 +26,7 @@ class ProblemDetailAuthEntryPoint(
     ) {
         val body = problems.of(HttpStatus.UNAUTHORIZED, "Unauthorized", "auth.unauthorized")
         response.status = HttpStatus.UNAUTHORIZED.value()
+        response.characterEncoding = Charsets.UTF_8.name()
         response.contentType = PROBLEM_JSON
         objectMapper.writeValue(response.writer, body)
     }

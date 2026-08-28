@@ -14,8 +14,7 @@ import org.springframework.security.oauth2.jwt.Jwt
  * services) ever changes when the edge changes.
  *
  * The base implementation reads the standard OIDC `sub` claim as a human identifier —
- * used directly by the generic OIDC edge and the local-dev edge (which mints its own
- * tokens with `sub` set to the test identity's email). [PrincipalDirectory] owns what
+ * used directly by the generic OIDC edge. [PrincipalDirectory] owns what
  * `sub` actually means for a given deployment (an email, an opaque user id, ...).
  */
 open class ClaimsPrincipalConverter(

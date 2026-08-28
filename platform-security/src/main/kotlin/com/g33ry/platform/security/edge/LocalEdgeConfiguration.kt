@@ -68,10 +68,15 @@ class LocalEdgeConfiguration(
     @Bean
     fun bearerTokenResolver(): BearerTokenResolver = DefaultBearerTokenResolver()
 
-    /** Same converter shape a generic OIDC edge would use, reading `sub`/`email`. */
+    /**
+     * The Cloudflare claim shape, because that is what [LocalTokenMinter] mints:
+     * `email` for a human, empty `sub` + `common_name` for a service client. Both
+     * caller kinds therefore resolve through [PrincipalDirectory] locally exactly as
+     * they do behind Access.
+     */
     @Bean
     fun principalConverter(directory: PrincipalDirectory): Converter<Jwt, AbstractAuthenticationToken> {
-        val converter: Converter<Jwt, AbstractAuthenticationToken> = ClaimsPrincipalConverter(directory)
+        val converter: Converter<Jwt, AbstractAuthenticationToken> = CloudflareAccessPrincipalConverter(directory)
         return converter
     }
 

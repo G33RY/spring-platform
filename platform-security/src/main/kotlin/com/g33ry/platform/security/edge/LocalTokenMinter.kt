@@ -28,7 +28,7 @@ class LocalTokenMinter(
 ) {
     /**
      * Mints a token for a human caller — `sub` and `email` both set to [email],
-     * matching [ClaimsPrincipalConverter]'s base lookup.
+     * matching the human branch of [CloudflareAccessPrincipalConverter].
      */
     fun mintForHuman(
         email: String,

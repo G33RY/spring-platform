@@ -22,7 +22,17 @@ class InMemoryPrincipalDirectory : PrincipalDirectory {
                 ),
         )
 
+    private val services =
+        mapOf(
+            "reporting-service" to
+                AppPrincipal(
+                    subject = "reporting-service",
+                    kind = PrincipalKind.SERVICE,
+                    authorities = setOf(AppPermission.GREETING_READ.authority),
+                ),
+        )
+
     override fun findHumanByEmail(email: String): AppPrincipal? = humans[email]
 
-    override fun findServiceClient(clientId: String): AppPrincipal? = null
+    override fun findServiceClient(clientId: String): AppPrincipal? = services[clientId]
 }

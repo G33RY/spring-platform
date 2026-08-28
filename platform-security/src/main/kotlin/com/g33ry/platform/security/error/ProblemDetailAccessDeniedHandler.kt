@@ -26,6 +26,7 @@ class ProblemDetailAccessDeniedHandler(
     ) {
         val body = problems.of(HttpStatus.FORBIDDEN, "Forbidden", "auth.forbidden")
         response.status = HttpStatus.FORBIDDEN.value()
+        response.characterEncoding = Charsets.UTF_8.name()
         response.contentType = PROBLEM_JSON
         objectMapper.writeValue(response.writer, body)
     }

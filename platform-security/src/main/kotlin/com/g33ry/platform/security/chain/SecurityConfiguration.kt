@@ -1,17 +1,15 @@
 package com.g33ry.platform.security.chain
 
 import com.g33ry.platform.security.PlatformSecurityProperties
+import com.g33ry.platform.security.edge.EdgeJwtCustomizer
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
-import org.springframework.core.convert.converter.Converter
-import org.springframework.security.authentication.AbstractAuthenticationToken
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
-import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.AccessDeniedHandler
@@ -22,10 +20,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 /**
  * ONE chain, in every environment, for every edge. Nothing in here is
  * profile-conditional. What differs between Cloudflare, OIDC and local is which
- * [org.springframework.security.oauth2.jwt.JwtDecoder], `BearerTokenResolver` and
- * `Converter<Jwt, AbstractAuthenticationToken>` beans exist — three beans, all in
- * `com.g33ry.platform.security.edge`. If none exist the context fails to start; it
- * never silently opens.
+ * `JwtDecoder`, `BearerTokenResolver` and principal-converter beans exist — all in
+ * `com.g33ry.platform.security.edge`, reaching this chain only through the
+ * [EdgeJwtCustomizer] seam so no JWT type is named here. If no edge is selected the
+ * context fails to start; it never silently opens.
  */
 @Configuration
 @EnableWebSecurity
@@ -43,13 +41,17 @@ class SecurityConfiguration {
      */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
-    fun managementChain(http: HttpSecurity): SecurityFilterChain =
+    fun managementChain(
+        http: HttpSecurity,
+        accessDeniedHandler: AccessDeniedHandler,
+    ): SecurityFilterChain =
         http
             .securityMatcher(EndpointRequest.toAnyEndpoint())
             .authorizeHttpRequests {
                 it.requestMatchers(EndpointRequest.to("health", "info", "prometheus")).permitAll()
                 it.anyRequest().denyAll()
             }.csrf { it.disable() }
+            .exceptionHandling { it.accessDeniedHandler(accessDeniedHandler) }
             .build()
 
     /** Chain 2: the API. Header-authenticated, stateless, default-deny. */
@@ -58,7 +60,7 @@ class SecurityConfiguration {
     fun apiChain(
         http: HttpSecurity,
         // required: no bean (no edge selected), no boot.
-        converter: Converter<Jwt, AbstractAuthenticationToken>,
+        edgeJwt: EdgeJwtCustomizer,
         properties: PlatformSecurityProperties,
         authEntryPoint: AuthenticationEntryPoint,
         accessDeniedHandler: AccessDeniedHandler,
@@ -77,8 +79,14 @@ class SecurityConfiguration {
                 // Default-deny: a new endpoint is closed until someone opens it. The
                 // failure mode of forgetting is a support ticket, not a breach.
                 it.anyRequest().authenticated()
-            }.oauth2ResourceServer { resourceServer -> resourceServer.jwt { it.jwtAuthenticationConverter(converter) } }
-            .exceptionHandling {
+            }.oauth2ResourceServer { resourceServer ->
+                resourceServer.jwt(edgeJwt)
+                // BearerTokenAuthenticationFilter has its own entry point (the token-present
+                // failure path: bad signature, expired, not provisioned); it must be set
+                // here as well as on exceptionHandling (the no-token path).
+                resourceServer.authenticationEntryPoint(authEntryPoint)
+                resourceServer.accessDeniedHandler(accessDeniedHandler)
+            }.exceptionHandling {
                 it.authenticationEntryPoint(authEntryPoint)
                 it.accessDeniedHandler(accessDeniedHandler)
             }.build()
