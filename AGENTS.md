@@ -49,12 +49,16 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
 - One test class: `./gradlew :platform-core:test --tests "com.g33ry.platform.core.money.MoneyTest"`.
 - Auto-fix formatting: `./gradlew spotlessApply`.
 - **This host is memory-constrained (5.4 GB RAM, no swap)**: `gradle.properties` caps
-  daemon/Kotlin-compiler heap deliberately (768m/256m daemon, 512m Kotlin daemon,
-  `workers.max=1`, `parallel=false`, in-process Kotlin compilation). Run
-  `./gradlew --stop` between a long compile phase and a long test phase, and never run
-  two Gradle invocations at once — this is tighter than durable-tasks' own settings
-  (which were raised after an OOM there), so don't casually copy that repo's numbers
-  back in.
+  daemon/Kotlin-compiler heap deliberately (see that file for the current numbers:
+  768m heap / 384m metaspace daemon, 512m Kotlin daemon, `workers.max=1`,
+  `parallel=false`, in-process Kotlin compilation). Run `./gradlew --stop` between a
+  long compile phase and a long test phase, and never run two Gradle invocations at
+  once — this is tighter than durable-tasks' own settings (which were raised after an
+  OOM there), so don't casually copy that repo's numbers back in.
+- **Sharp edge — metaspace**: the original 256m `MaxMetaspaceSize` reproducibly threw
+  `OutOfMemoryError: Metaspace` during detekt's type-resolution pass (`detektMain`);
+  384m is the minimum found to make `./gradlew check` pass. Heap stays at 768m. If
+  detekt OOMs again after adding modules, raise metaspace first, not heap.
 
 ## The clock rule
 
