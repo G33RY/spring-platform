@@ -1,0 +1,43 @@
+plugins {
+    id("platform.kotlin-common-conventions")
+    id("platform.quality-conventions")
+    id("platform.spring-conventions")
+    id("platform.publishing-conventions")
+    `java-test-fixtures`
+}
+
+description = "The security edge for spring-platform: @HasAuthority, PermissionRegistry, " +
+    "the one API + management filter chains, ClaimsPrincipalConverter, and the " +
+    "Cloudflare Access / OIDC / local-dev edges."
+
+dependencies {
+    api(project(":platform-core"))
+    implementation(project(":platform-web"))
+    api(libs.spring.boot.autoconfigure)
+    api(libs.spring.boot.starter.security)
+    api(libs.spring.boot.starter.oauth2.resource.server)
+    implementation(libs.spring.boot.actuator)
+    implementation(libs.spring.boot.actuator.autoconfigure)
+    implementation(libs.spring.jdbc)
+    implementation(libs.jackson.databind)
+    implementation(libs.nimbus.jose.jwt)
+    implementation(libs.slf4j.api)
+    compileOnly(libs.jakarta.servlet.api)
+
+    testFixturesApi(libs.archunit.junit5)
+
+    testImplementation(project(":platform-web"))
+    testImplementation(testFixtures(project(":platform-observability")))
+    testImplementation(project(":platform-observability"))
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.actuator)
+    testImplementation(libs.spring.boot.actuator.autoconfigure)
+    testImplementation(libs.spring.security.test)
+    testImplementation(libs.jakarta.servlet.api)
+    testImplementation(libs.archunit.junit5)
+    testImplementation(platform(libs.testcontainers.bom))
+    testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.testcontainers.junit.jupiter)
+    testImplementation(libs.postgresql)
+    testImplementation(libs.spring.boot.testcontainers)
+}
