@@ -8,6 +8,7 @@ import com.g33ry.platform.security.authz.HasAuthority
 import com.g33ry.platform.security.authz.PermissionSet
 import com.g33ry.platform.security.edge.LocalTokenMinter
 import com.g33ry.platform.security.edge.PrincipalDirectory
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.postgresql.Driver
@@ -24,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
@@ -135,7 +137,11 @@ class PlatformSecurityIntegrationTest {
 
     @Test
     fun `the management chain denies an exposed endpoint not on the allow-list`() {
-        mockMvc.perform(get("/actuator/env")).andExpect(status().isForbidden)
+        mockMvc
+            .perform(get("/actuator/env"))
+            .andExpect(status().isUnauthorized)
+            .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+            .andExpect(content().string(containsString("auth.unauthorized")))
     }
 
     @Configuration

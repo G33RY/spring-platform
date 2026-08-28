@@ -43,6 +43,7 @@ class SecurityConfiguration {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     fun managementChain(
         http: HttpSecurity,
+        authEntryPoint: AuthenticationEntryPoint,
         accessDeniedHandler: AccessDeniedHandler,
     ): SecurityFilterChain =
         http
@@ -51,8 +52,10 @@ class SecurityConfiguration {
                 it.requestMatchers(EndpointRequest.to("health", "info", "prometheus")).permitAll()
                 it.anyRequest().denyAll()
             }.csrf { it.disable() }
-            .exceptionHandling { it.accessDeniedHandler(accessDeniedHandler) }
-            .build()
+            .exceptionHandling {
+                it.authenticationEntryPoint(authEntryPoint)
+                it.accessDeniedHandler(accessDeniedHandler)
+            }.build()
 
     /** Chain 2: the API. Header-authenticated, stateless, default-deny. */
     @Bean
