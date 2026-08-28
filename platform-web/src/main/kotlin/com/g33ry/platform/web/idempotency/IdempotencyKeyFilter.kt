@@ -47,7 +47,7 @@ private val NON_REPLAYABLE_HEADERS =
  * | No header, endpoint doesn't require one | request proceeds normally |
  * | No header, endpoint is `@RequiresIdempotencyKey` | `400` |
  * | Header seen for the first time | request proceeds; the response is stored |
- * | Header seen again, same request payload | the stored response (status, headers, body) is replayed with `Idempotent-Replayed: true`, unprocessed |
+ * | Header seen again, same request payload | stored status/headers/body replayed with `Idempotent-Replayed: true` |
  * | Header seen again, different request payload | `422` |
  * | Header currently being processed by another request | `409` |
  *

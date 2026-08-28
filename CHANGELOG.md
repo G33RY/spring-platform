@@ -31,8 +31,9 @@ once the first tagged release ships.
   auto-configured Jackson customizer (non-null, ISO dates, tolerant reader), the
   `AppPrincipal` `HandlerMethodArgumentResolver`, an `Idempotency-Key` filter (IETF
   draft semantics: scoped to principal+endpoint, insert-first, 409 in-progress, 422
-  payload mismatch, 400 missing-when-required via `@RequiresIdempotencyKey`, 24h
-  default TTL) with a `JdbcIdempotencyStore` and its DDL shipped as
+  payload mismatch, 400 missing-when-required via `@RequiresIdempotencyKey`, replay of
+  status/headers/body marked `Idempotent-Replayed: true`, 24h default TTL with expired
+  rows evicted lazily on the next attempt) with a `JdbcIdempotencyStore` and its DDL shipped as
   `platform/schema/V1__idempotency.sql`, and an `ETagSupport` helper for optimistic
   locking (409 on `If-Match` mismatch).
 - `platform-observability`: the `Clock` bean (`ClockConfiguration`, `platform.clock=system`
