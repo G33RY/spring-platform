@@ -1,5 +1,7 @@
 package com.g33ry.platform.web.idempotency
 
+import com.fasterxml.jackson.core.type.TypeReference
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
@@ -19,6 +21,7 @@ private const val STATUS_COMPLETED = "COMPLETED"
  */
 class JdbcIdempotencyStore(
     private val jdbcTemplate: JdbcTemplate,
+    private val objectMapper: ObjectMapper = ObjectMapper(),
 ) : IdempotencyStore {
     override fun begin(
         scope: IdempotencyScope,
@@ -26,6 +29,7 @@ class JdbcIdempotencyStore(
         now: Instant,
         ttl: Duration,
     ): IdempotencyBeginResult {
+        deleteExpired(scope, now)
         if (tryInsert(scope, requestHash, now, ttl)) return IdempotencyBeginResult.Began
 
         val existing = findExisting(scope) ?: error("Idempotency row for $scope vanished between insert and read")
@@ -44,13 +48,15 @@ class JdbcIdempotencyStore(
         jdbcTemplate.update(
             """
             UPDATE idempotency_keys
-            SET status = ?, response_status = ?, response_content_type = ?, response_body = ?, completed_at = ?
+            SET status = ?, response_status = ?, response_content_type = ?, response_body = ?,
+                response_headers = ?, completed_at = ?
             WHERE idempotency_key = ? AND principal_subject = ? AND endpoint = ?
             """.trimIndent(),
             STATUS_COMPLETED,
             response.statusCode,
             response.contentType,
             response.body,
+            objectMapper.writeValueAsString(response.headers),
             Timestamp.from(now),
             scope.key,
             scope.principalSubject,
@@ -68,6 +74,22 @@ class JdbcIdempotencyStore(
             scope.principalSubject,
             scope.endpoint,
             STATUS_IN_PROGRESS,
+        )
+    }
+
+    private fun deleteExpired(
+        scope: IdempotencyScope,
+        now: Instant,
+    ) {
+        jdbcTemplate.update(
+            """
+            DELETE FROM idempotency_keys
+            WHERE idempotency_key = ? AND principal_subject = ? AND endpoint = ? AND expires_at <= ?
+            """.trimIndent(),
+            scope.key,
+            scope.principalSubject,
+            scope.endpoint,
+            Timestamp.from(now),
         )
     }
 
@@ -106,11 +128,11 @@ class JdbcIdempotencyStore(
         jdbcTemplate
             .query(
                 """
-                SELECT status, request_hash, response_status, response_content_type, response_body
+                SELECT status, request_hash, response_status, response_content_type, response_body, response_headers
                 FROM idempotency_keys
                 WHERE idempotency_key = ? AND principal_subject = ? AND endpoint = ?
                 """.trimIndent(),
-                ROW_MAPPER,
+                rowMapper,
                 scope.key,
                 scope.principalSubject,
                 scope.endpoint,
@@ -122,21 +144,33 @@ class JdbcIdempotencyStore(
         val responseStatus: Int?,
         val responseContentType: String?,
         val responseBody: ByteArray?,
+        val responseHeaders: Map<String, List<String>>,
     ) {
         fun toStoredResponse(): StoredResponse =
-            StoredResponse(requireNotNull(responseStatus), responseContentType, responseBody ?: ByteArray(0))
+            StoredResponse(
+                requireNotNull(responseStatus),
+                responseContentType,
+                responseBody ?: ByteArray(0),
+                responseHeaders,
+            )
     }
 
+    private val rowMapper =
+        RowMapper { rs: ResultSet, _: Int ->
+            ExistingRow(
+                status = rs.getString("status"),
+                requestHash = rs.getString("request_hash"),
+                responseStatus = rs.getObject("response_status") as Int?,
+                responseContentType = rs.getString("response_content_type"),
+                responseBody = rs.getBytes("response_body"),
+                responseHeaders = parseHeaders(rs.getString("response_headers")),
+            )
+        }
+
+    private fun parseHeaders(json: String?): Map<String, List<String>> =
+        if (json.isNullOrBlank()) emptyMap() else objectMapper.readValue(json, HEADERS_TYPE)
+
     private companion object {
-        val ROW_MAPPER =
-            RowMapper { rs: ResultSet, _: Int ->
-                ExistingRow(
-                    status = rs.getString("status"),
-                    requestHash = rs.getString("request_hash"),
-                    responseStatus = rs.getObject("response_status") as Int?,
-                    responseContentType = rs.getString("response_content_type"),
-                    responseBody = rs.getBytes("response_body"),
-                )
-            }
+        val HEADERS_TYPE = object : TypeReference<Map<String, List<String>>>() {}
     }
 }

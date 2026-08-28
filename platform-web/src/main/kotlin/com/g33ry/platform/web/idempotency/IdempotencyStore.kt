@@ -10,22 +10,30 @@ data class IdempotencyScope(
     val endpoint: String,
 )
 
-/** A previously completed response, replayed verbatim on a matching retry. */
+/**
+ * A previously completed response, replayed verbatim on a matching retry.
+ *
+ * [headers] holds every end-to-end response header (e.g. `Location`, `ETag`) as
+ * name → values. Hop-by-hop and connection-specific headers are never captured.
+ */
 class StoredResponse(
     val statusCode: Int,
     val contentType: String?,
     val body: ByteArray,
+    val headers: Map<String, List<String>> = emptyMap(),
 ) {
     override fun equals(other: Any?): Boolean =
         other is StoredResponse &&
             statusCode == other.statusCode &&
             contentType == other.contentType &&
-            body.contentEquals(other.body)
+            body.contentEquals(other.body) &&
+            headers == other.headers
 
     override fun hashCode(): Int {
         var result = statusCode
         result = HASH_PRIME * result + (contentType?.hashCode() ?: 0)
         result = HASH_PRIME * result + body.contentHashCode()
+        result = HASH_PRIME * result + headers.hashCode()
         return result
     }
 

@@ -77,10 +77,13 @@ class PlatformWebAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(IdempotencyStore::class)
     @ConditionalOnBean(JdbcTemplate::class)
-    fun jdbcIdempotencyStore(jdbcTemplate: JdbcTemplate): IdempotencyStore = JdbcIdempotencyStore(jdbcTemplate)
+    fun jdbcIdempotencyStore(
+        jdbcTemplate: JdbcTemplate,
+        objectMapper: ObjectMapper,
+    ): IdempotencyStore = JdbcIdempotencyStore(jdbcTemplate, objectMapper)
 
     @Bean
-    @ConditionalOnMissingBean
+    @ConditionalOnMissingBean(name = ["idempotencyKeyFilter"])
     @ConditionalOnBean(IdempotencyStore::class)
     @ConditionalOnProperty(
         prefix = "platform.web.idempotency",

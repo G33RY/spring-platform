@@ -175,6 +175,70 @@ class IdempotencyKeyFilterTest {
         assertThat(response2.status).isEqualTo(200)
     }
 
+    @Test
+    fun `an expired in-progress row does not block a retry with the same key`() {
+        val endpoint = "${OrdersTestController::class.java.name}#charge"
+        val scope = IdempotencyScope("key-6", "anonymous", endpoint)
+        store.begin(scope, "some-hash", clock.instant(), Duration.ofHours(HOURS_24))
+        clock.advance(Duration.ofHours(HOURS_24).plusSeconds(1))
+
+        var chainCalled = false
+        val response = MockHttpServletResponse()
+        newFilter().doFilter(
+            chargeRequest("key-6"),
+            response,
+            FilterChain { _, resp ->
+                chainCalled = true
+                (resp as HttpServletResponse).status = 200
+            },
+        )
+
+        assertThat(chainCalled).isTrue()
+        assertThat(response.status).isEqualTo(200)
+    }
+
+    @Test
+    fun `an expired completed row is not replayed - a new attempt reprocesses`() {
+        val filter = newFilter()
+        filter.doFilter(chargeRequest("key-7"), MockHttpServletResponse(), controllerChain("""{"first":true}"""))
+        clock.advance(Duration.ofHours(HOURS_24).plusSeconds(1))
+
+        val response2 = MockHttpServletResponse()
+        filter.doFilter(chargeRequest("key-7"), response2, controllerChain("""{"second":true}"""))
+
+        assertThat(response2.status).isEqualTo(200)
+        assertThat(response2.contentAsString).isEqualTo("""{"second":true}""")
+        assertThat(response2.getHeader("Idempotent-Replayed")).isNull()
+    }
+
+    @Test
+    fun `a replayed 201 carries the original Location and ETag headers and the body byte-identical`() {
+        val filter = newFilter()
+        val creatingChain =
+            FilterChain { _, resp ->
+                val response = resp as HttpServletResponse
+                response.status = 201
+                response.contentType = "application/json"
+                response.setHeader("Location", "/orders/1/charges/42")
+                response.setHeader("ETag", "\"v1\"")
+                response.setHeader("Set-Cookie", "session=secret")
+                response.outputStream.write("""{"id":42}""".toByteArray())
+            }
+        val response1 = MockHttpServletResponse()
+        filter.doFilter(chargeRequest("key-8"), response1, creatingChain)
+
+        val response2 = MockHttpServletResponse()
+        filter.doFilter(chargeRequest("key-8"), response2, FilterChain { _, _ -> error("must not reprocess") })
+
+        assertThat(response2.status).isEqualTo(201)
+        assertThat(response2.contentAsByteArray).isEqualTo(response1.contentAsByteArray)
+        assertThat(response2.contentType).isEqualTo("application/json")
+        assertThat(response2.getHeader("Location")).isEqualTo("/orders/1/charges/42")
+        assertThat(response2.getHeader("ETag")).isEqualTo("\"v1\"")
+        assertThat(response2.getHeader("Set-Cookie")).isNull()
+        assertThat(response2.getHeader("Idempotent-Replayed")).isEqualTo("true")
+    }
+
     private fun chargeRequest(
         idempotencyKey: String,
         body: String = "{}",

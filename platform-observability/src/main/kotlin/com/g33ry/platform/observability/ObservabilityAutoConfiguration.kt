@@ -87,7 +87,7 @@ class ObservabilityAutoConfiguration {
     fun principalRequestContextContributor(): RequestContextContributor = PrincipalRequestContextContributor()
 
     @Bean
-    @ConditionalOnMissingBean
+    @ConditionalOnMissingBean(name = ["requestContextMdcFilter"])
     fun requestContextMdcFilter(contributors: List<RequestContextContributor>): Filter {
         val filter: Filter = RequestContextMdcFilter(contributors)
         return filter

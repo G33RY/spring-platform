@@ -12,11 +12,13 @@ CREATE TABLE idempotency_keys (
     response_status        integer,
     response_content_type  text,
     response_body          bytea,
+    response_headers       text, -- JSON object of header name to list of values
     created_at             timestamptz NOT NULL,
     completed_at           timestamptz,
     expires_at             timestamptz NOT NULL,
     CONSTRAINT uq_idempotency_scope UNIQUE (idempotency_key, principal_subject, endpoint)
 );
 
--- Used by a scheduled cleanup job to evict expired records - not maintained by this library.
+-- Expired rows are evicted lazily on the next attempt for the same scope. Use this index
+-- for a scheduled bulk cleanup job, which this library does not maintain.
 CREATE INDEX idx_idempotency_expires_at ON idempotency_keys (expires_at);

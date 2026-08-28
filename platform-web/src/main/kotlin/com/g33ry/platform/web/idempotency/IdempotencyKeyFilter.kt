@@ -19,6 +19,23 @@ import java.util.Base64
 
 private const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 private const val PROBLEM_JSON = "application/problem+json"
+private const val REPLAYED_HEADER = "Idempotent-Replayed"
+
+private val NON_REPLAYABLE_HEADERS =
+    setOf(
+        "connection",
+        "keep-alive",
+        "transfer-encoding",
+        "content-length",
+        "content-type",
+        "date",
+        "set-cookie",
+        "upgrade",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "te",
+        "trailer",
+    )
 
 /**
  * Implements the `Idempotency-Key` HTTP header semantics
@@ -30,7 +47,7 @@ private const val PROBLEM_JSON = "application/problem+json"
  * | No header, endpoint doesn't require one | request proceeds normally |
  * | No header, endpoint is `@RequiresIdempotencyKey` | `400` |
  * | Header seen for the first time | request proceeds; the response is stored |
- * | Header seen again, same request payload | the stored response is replayed verbatim, unprocessed |
+ * | Header seen again, same request payload | the stored response (status, headers, body) is replayed with `Idempotent-Replayed: true`, unprocessed |
  * | Header seen again, different request payload | `422` |
  * | Header currently being processed by another request | `409` |
  *
@@ -139,7 +156,13 @@ class IdempotencyKeyFilter(
             filterChain.doFilter(request, cachedResponse)
             if (cachedResponse.status < HttpStatus.INTERNAL_SERVER_ERROR.value()) {
                 val body = cachedResponse.contentAsByteArray
-                val stored = StoredResponse(cachedResponse.status, cachedResponse.contentType, body)
+                val stored =
+                    StoredResponse(
+                        cachedResponse.status,
+                        cachedResponse.contentType,
+                        body,
+                        replayableHeaders(cachedResponse),
+                    )
                 store.complete(scope, stored, clock.instant())
             } else {
                 store.release(scope)
@@ -161,9 +184,16 @@ class IdempotencyKeyFilter(
         stored: StoredResponse,
     ) {
         response.status = stored.statusCode
+        stored.headers.forEach { (name, values) -> values.forEach { response.addHeader(name, it) } }
         stored.contentType?.let { response.contentType = it }
+        response.setHeader(REPLAYED_HEADER, "true")
         response.outputStream.write(stored.body)
     }
+
+    private fun replayableHeaders(response: HttpServletResponse): Map<String, List<String>> =
+        response.headerNames
+            .filter { it.lowercase() !in NON_REPLAYABLE_HEADERS }
+            .associateWith { response.getHeaders(it).toList() }
 
     private fun writeProblem(
         response: HttpServletResponse,
