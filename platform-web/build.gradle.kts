@@ -1,0 +1,39 @@
+plugins {
+    id("platform.kotlin-common-conventions")
+    id("platform.quality-conventions")
+    id("platform.spring-conventions")
+    id("platform.publishing-conventions")
+}
+
+description = "Web-layer wiring for spring-platform: Problems (RFC 9457), the framework " +
+    "exception handler, Jackson defaults, the AppPrincipal argument resolver, the " +
+    "Idempotency-Key filter, and an ETag/If-Match helper."
+
+dependencies {
+    api(project(":platform-core"))
+    api(libs.spring.boot.autoconfigure)
+    api(libs.spring.boot.starter.web)
+    implementation(libs.spring.security.core)
+    implementation(libs.spring.jdbc)
+    implementation(libs.jackson.databind)
+    implementation(libs.jackson.module.kotlin)
+    implementation(libs.jackson.datatype.jsr310)
+    implementation(libs.slf4j.api)
+    compileOnly(libs.micrometer.tracing)
+    compileOnly(libs.jakarta.validation.api)
+
+    testImplementation(project(":platform-core"))
+    testImplementation(testFixtures(project(":platform-observability")))
+    testImplementation(project(":platform-observability"))
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.starter.validation)
+    testImplementation(libs.spring.security.core)
+    testImplementation(libs.spring.security.test)
+    testImplementation(libs.archunit.junit5)
+    testImplementation(libs.micrometer.tracing)
+    testImplementation(libs.postgresql)
+    testImplementation(platform(libs.testcontainers.bom))
+    testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.testcontainers.junit.jupiter)
+    testImplementation(libs.spring.boot.testcontainers)
+}

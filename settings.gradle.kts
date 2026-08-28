@@ -13,3 +13,5 @@ dependencyResolutionManagement {
 includeBuild("build-logic")
 
 include("platform-core")
+include("platform-web")
+include("platform-observability")

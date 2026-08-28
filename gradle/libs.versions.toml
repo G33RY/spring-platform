@@ -47,12 +47,19 @@ spring-boot-configuration-processor = { module = "org.springframework.boot:sprin
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 
 # Spring Security — versions managed by the platform BOM.
+spring-security-core = { module = "org.springframework.security:spring-security-core" }
 spring-security-config = { module = "org.springframework.security:spring-security-config" }
 spring-security-web = { module = "org.springframework.security:spring-security-web" }
 spring-security-oauth2-resource-server = { module = "org.springframework.security:spring-security-oauth2-resource-server" }
 spring-security-oauth2-jose = { module = "org.springframework.security:spring-security-oauth2-jose" }
 spring-security-test = { module = "org.springframework.security:spring-security-test" }
 nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt" }
+
+# Servlet API — compileOnly everywhere; provided at runtime by spring-boot-starter-web.
+jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
+jakarta-validation-api = { module = "jakarta.validation:jakarta.validation-api" }
+spring-jdbc = { module = "org.springframework:spring-jdbc" }
+spring-web = { module = "org.springframework:spring-web" }
 
 # Observability
 micrometer-core = { module = "io.micrometer:micrometer-core", version.ref = "micrometer" }

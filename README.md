@@ -20,15 +20,45 @@ for the full pattern and worked example.
   authorization contract), `Money`, a keyset `Cursor` (HMAC-signed, with a key-rotation
   seam), `DomainEvent`, `deterministicId`, and the `Identifier` JDBC helper for id value
   classes.
-- **`platform-web`** *(coming in a follow-up PR)* — `Problems` (RFC 9457), the
-  three-tier `FrameworkExceptionHandler`, Jackson defaults, the `AppPrincipal` argument
-  resolver, the Idempotency-Key filter, and an ETag/If-Match helper.
+- **`platform-web`** — `Problems` (RFC 9457 `ProblemDetail`), the three-tier
+  `FrameworkExceptionHandler`, Jackson defaults (non-null, ISO dates, tolerant reader),
+  the `AppPrincipal` argument resolver, the `Idempotency-Key` filter (with a JDBC
+  `IdempotencyStore` and its DDL shipped as a resource), and an ETag/If-Match helper for
+  optimistic locking.
 - **`platform-security`** *(coming in a follow-up PR)* — the `@HasAuthority`
   meta-annotation, `PermissionRegistry`, the one API security chain plus the
   management-port chain, `ClaimsPrincipalConverter`, and the Cloudflare Access / OIDC /
   local-dev edges.
-- **`platform-observability`** *(coming in a follow-up PR)* — the `Clock` bean, common
-  metric tags, HTTP SLO histogram buckets, `ObservedAspect`, and the MDC logging filter.
+- **`platform-observability`** — the `Clock` bean (`platform.clock=system` by default),
+  common metric tags, HTTP SLO histogram buckets, `ObservedAspect`, and the
+  request-context MDC logging filter (pluggable `RequestContextContributor`s; the
+  default adds `principal.subject` only).
+
+## Applying the idempotency schema
+
+`platform-web` ships the `idempotency_keys` table backing its default
+`IdempotencyStore` as a plain, versioned resource at
+[`platform-web/src/main/resources/platform/schema/V1__idempotency.sql`](platform-web/src/main/resources/platform/schema/V1__idempotency.sql),
+rather than running its own migration. Copy it into your own Flyway migrations
+directory, renaming to fit your own numbering:
+
+```bash
+cp <path-to>/platform-web/src/main/resources/platform/schema/V1__idempotency.sql \
+   src/main/resources/db/migration/
+```
+
+**Schema files are immutable once released**: a future change ships as `V2__...`,
+never an edit to `V1`.
+
+## Sampling (platform-observability)
+
+Traces export at 100% from the application (`probability: 1.0`) — the collector is
+where tail sampling happens (every error and every slow request kept, a sample of the
+rest). Head-sampling in the application would drop a trace before the collector ever
+saw it, which defeats keeping every error. This is configuration only: point your
+OTLP exporter at a collector with tail sampling configured; no code in this library is
+involved. A deployment without a tail-sampling collector sets a lower head-sampling
+probability (e.g. `0.1`) and accepts the trade-off.
 
 ## Consume from GitHub Packages
 
@@ -58,6 +88,10 @@ dependencyResolutionManagement {
 // build.gradle.kts
 dependencies {
     implementation("com.g33ry.platform:platform-core:<version>")
+    implementation("com.g33ry.platform:platform-web:<version>")
+    implementation("com.g33ry.platform:platform-observability:<version>")
+
+    testImplementation(testFixtures("com.g33ry.platform:platform-observability:<version>")) // MutableClock
 }
 ```
 

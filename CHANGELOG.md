@@ -24,3 +24,19 @@ once the first tagged release ships.
   `.spring-conventions`, `.publishing-conventions`), a shared version catalog,
   dependency locking, detekt + ktlint (via Spotless), and CI (`ci.yml`) / publish
   (`publish.yml`, on `v*` tags to GitHub Packages) workflows.
+- `platform-web`: `Problems` (RFC 9457 `ProblemDetail` with `code`/`traceId`/`timestamp`
+  from an injected `Clock`), the three-tier `FrameworkExceptionHandler` (validation,
+  Kotlin missing-field translation via `MismatchedInputException`, `ErrorResponseException`
+  pass-through, 401/403 rendered directly, catch-all 500 with no leakage), an
+  auto-configured Jackson customizer (non-null, ISO dates, tolerant reader), the
+  `AppPrincipal` `HandlerMethodArgumentResolver`, an `Idempotency-Key` filter (IETF
+  draft semantics: scoped to principal+endpoint, insert-first, 409 in-progress, 422
+  payload mismatch, 400 missing-when-required via `@RequiresIdempotencyKey`, 24h
+  default TTL) with a `JdbcIdempotencyStore` and its DDL shipped as
+  `platform/schema/V1__idempotency.sql`, and an `ETagSupport` helper for optimistic
+  locking (409 on `If-Match` mismatch).
+- `platform-observability`: the `Clock` bean (`ClockConfiguration`, `platform.clock=system`
+  default), common metric tags and HTTP SLO histogram buckets, `ObservedAspect`
+  auto-configuration, the request-context MDC filter with a pluggable
+  `RequestContextContributor` seam (default contributor adds `principal.subject`
+  only), and `MutableClock` published in this artifact's `testFixtures`.
