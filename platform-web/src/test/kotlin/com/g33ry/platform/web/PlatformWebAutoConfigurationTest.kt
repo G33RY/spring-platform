@@ -33,7 +33,10 @@ class PlatformWebAutoConfigurationTest {
     fun `idempotency filter registers alongside other Filter beans including the MDC filter`() {
         WebApplicationContextRunner()
             .withConfiguration(
-                AutoConfigurations.of(ObservabilityAutoConfiguration::class.java, PlatformWebAutoConfiguration::class.java),
+                AutoConfigurations.of(
+                    ObservabilityAutoConfiguration::class.java,
+                    PlatformWebAutoConfiguration::class.java,
+                ),
             ).withUserConfiguration(Deps::class.java)
             .run { ctx ->
                 assertThat(ctx).hasSingleBean(IdempotencyKeyFilter::class.java)
