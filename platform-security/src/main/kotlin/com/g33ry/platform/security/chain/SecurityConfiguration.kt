@@ -13,6 +13,7 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.AccessDeniedHandler
+import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
@@ -38,24 +39,40 @@ class SecurityConfiguration {
      * against every request regardless of which port it arrived on — which is why this
      * chain is matched with [EndpointRequest] rather than a port, and why it is
      * ordered first (spring-boot#50355).
+     *
+     * The permitted endpoint ids come from [PlatformSecurityProperties.Management.permittedEndpoints]
+     * (default `health`, `info`, `prometheus`) — see README's "Management port" section
+     * before widening this list.
      */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     fun managementChain(
         http: HttpSecurity,
+        properties: PlatformSecurityProperties,
         authEntryPoint: AuthenticationEntryPoint,
         accessDeniedHandler: AccessDeniedHandler,
     ): SecurityFilterChain =
         http
             .securityMatcher(EndpointRequest.toAnyEndpoint())
             .authorizeHttpRequests {
-                it.requestMatchers(EndpointRequest.to("health", "info", "prometheus")).permitAll()
+                it.requestMatchers(permittedEndpointsMatcher(properties)).permitAll()
                 it.anyRequest().denyAll()
             }.csrf { it.disable() }
             .exceptionHandling {
                 it.authenticationEntryPoint(authEntryPoint)
                 it.accessDeniedHandler(accessDeniedHandler)
             }.build()
+
+    // EndpointRequest.to(*emptyArray()) does NOT mean "match nothing" - an empty
+    // `includes` list makes EndpointRequestMatcher fall back to every mapped endpoint
+    // path, i.e. "match everything" - so an empty configured list needs its own
+    // never-match matcher instead of being handed to EndpointRequest.to at all.
+    // EndpointRequest.to takes a String vararg; the list is tiny and read once at boot.
+    @Suppress("SpreadOperator")
+    private fun permittedEndpointsMatcher(properties: PlatformSecurityProperties): RequestMatcher {
+        val permitted = properties.management.permittedEndpoints
+        return if (permitted.isEmpty()) RequestMatcher { false } else EndpointRequest.to(*permitted.toTypedArray())
+    }
 
     /** Chain 2: the API. Header-authenticated, stateless, default-deny. */
     @Bean

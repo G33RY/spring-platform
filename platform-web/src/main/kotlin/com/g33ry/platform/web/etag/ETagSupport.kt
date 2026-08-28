@@ -9,8 +9,13 @@ import org.springframework.http.HttpStatus
 enum class ETagError(
     override val code: String,
     override val status: Int,
+    override val message: String,
 ) : ErrorType {
-    VERSION_MISMATCH("web.etag.version_mismatch", HttpStatus.CONFLICT.value()),
+    VERSION_MISMATCH(
+        "web.etag.version_mismatch",
+        HttpStatus.CONFLICT.value(),
+        "The resource has been modified since it was last read",
+    ),
 }
 
 /**
@@ -23,8 +28,7 @@ class ETagMismatchException(
     providedIfMatch: String?,
 ) : PlatformException(
         ETagError.VERSION_MISMATCH,
-        "The resource has been modified since it was last read",
-        mapOf("expectedETag" to expectedETag, "providedIfMatch" to providedIfMatch),
+        properties = mapOf("expectedETag" to expectedETag, "providedIfMatch" to providedIfMatch),
     )
 
 /**

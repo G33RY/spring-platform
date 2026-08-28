@@ -69,6 +69,26 @@ seam (`ClaimsPrincipalConverter`); nothing downstream of that converter — cont
 claim is turned into an `AppPrincipal` by your own `PrincipalDirectory`
 implementation, which this library never provides — it only calls it.
 
+## Management port (platform-security)
+
+The management chain (Actuator, on the internal `management.server.port`) permits
+exactly the endpoint ids listed in `platform.security.management.permitted-endpoints`
+— default `["health", "info", "prometheus"]` — with no authentication, and requires
+authentication for every other endpoint.
+
+The management port is expected to be network-restricted (reachable only from inside
+the cluster/VPC, never exposed publicly). Adding a write-capable endpoint — for
+example `durabletasks`, to reach the durable-tasks Actuator endpoint — to this list is
+the operator's explicit choice, made only for a deployment where that restriction
+genuinely holds:
+
+```yaml
+platform:
+  security:
+    management:
+      permitted-endpoints: [health, info, prometheus, durabletasks]
+```
+
 ## Examples
 
 - [`examples/single-tenant`](examples/single-tenant) — the plain shape: a Spring Boot

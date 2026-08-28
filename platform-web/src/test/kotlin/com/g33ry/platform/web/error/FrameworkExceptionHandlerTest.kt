@@ -50,6 +50,10 @@ private class ThingNotFound(
     id: String,
 ) : PlatformException(TestError.NOT_FOUND, "Thing not found", mapOf("id" to id))
 
+private class ThingNotFoundWithDefaultMessage(
+    id: String,
+) : PlatformException(TestError.NOT_FOUND, properties = mapOf("id" to id))
+
 private data class CreateThingRequest(
     @field:NotBlank
     val name: String?,
@@ -78,6 +82,9 @@ private class ExceptionThrowingController {
 
     @GetMapping("/platform-exception")
     fun platformException(): String = throw ThingNotFound("42")
+
+    @GetMapping("/platform-exception-default-message")
+    fun platformExceptionDefaultMessage(): String = throw ThingNotFoundWithDefaultMessage("42")
 
     @GetMapping("/access-denied")
     fun accessDenied(): String = throw AccessDeniedException("nope")
@@ -136,6 +143,15 @@ class FrameworkExceptionHandlerTest {
             .andExpect(jsonPath("$.detail").value("Thing not found"))
             .andExpect(jsonPath("$.id").value("42"))
             .andExpect(jsonPath("$.timestamp").value("2026-08-28T12:00:00Z"))
+    }
+
+    @Test
+    fun `a PlatformException with no explicit message renders its error type's default message as detail`() {
+        mockMvc
+            .perform(get("/test/platform-exception-default-message"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("test.thing.not_found"))
+            .andExpect(jsonPath("$.detail").value("Not found"))
     }
 
     @Test
