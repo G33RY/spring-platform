@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Bootstraps the Gradle daemon itself (see gradle/gradle-daemon-jvm.properties).
+      # The project's own compile/test toolchain (JDK 25) is auto-provisioned by
+      # Gradle via the foojay resolver configured in settings.gradle.kts.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Docker is preinstalled on GitHub-hosted ubuntu runners, so Testcontainers
+      # (Postgres-backed tests in platform-web/platform-security) works with no
+      # extra setup.
+      - name: Run ./gradlew check
+        run: ./gradlew check --stacktrace
+
+      # Proves publish.yml's own `./gradlew check publish` will actually work on
+      # a tagged release — every publication resolves and writes to the local
+      # repository, without needing GitHub Packages credentials in this job.
+      - name: Verify publishing works end to end (publishToMavenLocal)
+        run: ./gradlew publishToMavenLocal --stacktrace
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests
+            **/build/reports/detekt
+          retention-days: 7
