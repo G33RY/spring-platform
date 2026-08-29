@@ -1,5 +1,6 @@
 package com.g33ry.platform.security
 
+import com.g33ry.platform.security.schema.SchemaManagement
 import org.springframework.boot.context.properties.ConfigurationProperties
 
 /** Typed configuration for platform-security, under `platform.security.*`. */
@@ -14,6 +15,7 @@ data class PlatformSecurityProperties(
     val access: CloudflareAccess = CloudflareAccess(),
     val local: Local = Local(),
     val management: Management = Management(),
+    val schema: Schema = Schema(),
 ) {
     /**
      * The API chain's CORS allow-list. Empty [allowedOrigins] means CORS is not
@@ -46,6 +48,11 @@ data class PlatformSecurityProperties(
      */
     data class Management(
         val permittedEndpoints: List<String> = listOf("health", "info", "prometheus"),
+    )
+
+    /** See [com.g33ry.platform.security.schema.PlatformSecuritySchemaInitializer]. */
+    data class Schema(
+        val management: SchemaManagement = SchemaManagement.VALIDATE,
     )
 
     companion object {

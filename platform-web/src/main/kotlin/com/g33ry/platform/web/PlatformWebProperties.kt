@@ -1,5 +1,6 @@
 package com.g33ry.platform.web
 
+import com.g33ry.platform.web.schema.SchemaManagement
 import org.springframework.boot.context.properties.ConfigurationProperties
 import java.time.Duration
 
@@ -7,6 +8,7 @@ import java.time.Duration
 @ConfigurationProperties(prefix = "platform.web")
 data class PlatformWebProperties(
     val idempotency: Idempotency = Idempotency(),
+    val schema: Schema = Schema(),
 ) {
     data class Idempotency(
         /** Whether the [com.g33ry.platform.web.idempotency.IdempotencyKeyFilter] is wired at all. */
@@ -18,4 +20,9 @@ data class PlatformWebProperties(
             const val DEFAULT_TTL_HOURS = 24L
         }
     }
+
+    /** See [com.g33ry.platform.web.schema.PlatformWebSchemaInitializer]. */
+    data class Schema(
+        val management: SchemaManagement = SchemaManagement.VALIDATE,
+    )
 }

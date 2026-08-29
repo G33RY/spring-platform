@@ -23,6 +23,10 @@ dependencies {
     implementation(libs.nimbus.jose.jwt)
     implementation(libs.slf4j.api)
     compileOnly(libs.jakarta.servlet.api)
+    // Optional: PlatformSecuritySchemaAutoConfiguration is @ConditionalOnClass(Flyway::class),
+    // so a consumer without flyway-core on the classpath is completely untouched.
+    compileOnly(libs.flyway.core)
+    compileOnly(libs.flyway.postgresql)
 
     testFixturesApi(libs.archunit.junit5)
 
@@ -40,4 +44,10 @@ dependencies {
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.postgresql)
     testImplementation(libs.spring.boot.testcontainers)
+    testImplementation(libs.flyway.core)
+    testImplementation(libs.flyway.postgresql)
+    // DataSourceAutoConfiguration's PooledDataSourceCondition needs a connection-pool
+    // implementation on the classpath to create a DataSource from spring.datasource.*
+    // properties - see platform-web's build.gradle.kts for the same note.
+    testImplementation(libs.hikaricp)
 }

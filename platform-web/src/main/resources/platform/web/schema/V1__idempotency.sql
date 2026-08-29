@@ -1,7 +1,8 @@
 -- Backs com.g33ry.platform.web.idempotency.JdbcIdempotencyStore.
--- Copy this file into your own Flyway migrations directory, renaming to fit your own
--- numbering if you already have earlier migrations. Schema files are immutable once
--- released: a future change ships as V2__..., never an edit to this file.
+-- Run automatically by com.g33ry.platform.web.schema.PlatformWebSchemaInitializer
+-- (see platform.web.schema.management in README) - nothing to copy.
+-- Schema files are immutable once released: a future change ships as V2__..., never an
+-- edit to this file.
 CREATE TABLE idempotency_keys (
     id                     uuid PRIMARY KEY,
     idempotency_key        text NOT NULL,

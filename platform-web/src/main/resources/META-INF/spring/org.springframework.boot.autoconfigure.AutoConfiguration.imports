@@ -1,1 +1,2 @@
 com.g33ry.platform.web.PlatformWebAutoConfiguration
+com.g33ry.platform.web.schema.PlatformWebSchemaAutoConfiguration

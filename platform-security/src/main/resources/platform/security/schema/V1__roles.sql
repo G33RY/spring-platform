@@ -1,7 +1,8 @@
 -- Backs com.g33ry.platform.security.authz.PermissionRegistry / JdbcRoleAuthorityReader.
--- Copy this file into your own Flyway migrations directory, renaming to fit your own
--- numbering if you already have earlier migrations. Schema files are immutable once
--- released: a future change ships as V2__..., never an edit to this file.
+-- Run automatically by com.g33ry.platform.security.schema.PlatformSecuritySchemaInitializer
+-- (see platform.security.schema.management in README) - nothing to copy.
+-- Schema files are immutable once released: a future change ships as V2__..., never an
+-- edit to this file.
 --
 -- Deliberately no tenant column anywhere: roles are composed per subject, and a
 -- multi-tenant project adds its own tenant scoping on top (see docs/tenancy.md) rather

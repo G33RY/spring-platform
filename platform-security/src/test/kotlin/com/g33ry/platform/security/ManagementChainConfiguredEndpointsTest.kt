@@ -41,6 +41,14 @@ import javax.sql.DataSource
         "platform.security.edge=local",
         "platform.security.management.permitted-endpoints=health,info,prometheus,env",
         "management.endpoints.web.exposure.include=health,info,prometheus,env,beans",
+        // This test sets up its own schema via raw SQL (setUpSchema below), unrelated
+        // to the schema-management feature under test elsewhere.
+        "platform.security.schema.management=none",
+        "platform.web.schema.management=none",
+        // Flyway is now on the test classpath (for the schema-management feature
+        // itself), which would otherwise auto-activate Boot's own default app-level
+        // Flyway against the schema this test set up by hand.
+        "spring.flyway.enabled=false",
     ],
 )
 @Testcontainers

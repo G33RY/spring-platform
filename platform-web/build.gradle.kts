@@ -27,6 +27,10 @@ dependencies {
     // an actual exporter/bridge - a consumer adds micrometer-tracing-bridge-otel itself.
     api(libs.micrometer.tracing)
     compileOnly(libs.jakarta.validation.api)
+    // Optional: PlatformWebSchemaAutoConfiguration is @ConditionalOnClass(Flyway::class),
+    // so a consumer without flyway-core on the classpath is completely untouched.
+    compileOnly(libs.flyway.core)
+    compileOnly(libs.flyway.postgresql)
 
     testImplementation(project(":platform-core"))
     testImplementation(testFixtures(project(":platform-observability")))
@@ -38,6 +42,8 @@ dependencies {
     testImplementation(libs.archunit.junit5)
     testImplementation(libs.micrometer.tracing)
     testImplementation(libs.postgresql)
+    testImplementation(libs.flyway.core)
+    testImplementation(libs.flyway.postgresql)
     // DataSourceAutoConfiguration's PooledDataSourceCondition needs a connection-pool
     // implementation on the classpath to create a DataSource from spring.datasource.*
     // properties - platform-web itself depends on plain spring-jdbc (not
