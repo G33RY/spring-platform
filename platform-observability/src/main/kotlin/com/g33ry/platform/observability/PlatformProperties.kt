@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties
  * Deployment-level context shared by every observability signal this artifact
  * configures — currently the `environment` common metric tag (paired with
  * `spring.application.name` for the `application` tag) and which [java.time.Clock]
- * mode to wire (see [com.g33ry.platform.observability.time.ClockConfiguration]).
+ * mode to wire (see [com.g33ry.platform.observability.time.PlatformClockAutoConfiguration]).
  */
 @ConfigurationProperties(prefix = "platform")
 data class PlatformProperties(

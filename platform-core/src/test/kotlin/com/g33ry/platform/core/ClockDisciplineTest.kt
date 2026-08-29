@@ -18,8 +18,8 @@ import java.time.ZonedDateTime
  * overloads or construct a system clock directly. Detekt's `ForbiddenMethodCall` (only
  * accurate under type resolution) catches the same signatures at the source level — see
  * [GateAlignmentTest], which proves the two gates agree. The one production file allowed
- * to construct a system clock is platform-observability's `ClockConfiguration`, which has
- * no equivalent in this module.
+ * to construct a system clock is platform-observability's `PlatformClockAutoConfiguration`,
+ * which has no equivalent in this module.
  */
 class ClockDisciplineTest {
     @Test

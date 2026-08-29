@@ -35,6 +35,14 @@ for the full pattern and worked example.
 
 ## Applying the idempotency schema
 
+The `Idempotency-Key` filter activates automatically once a `JdbcTemplate` bean is on
+the context — typically via `spring-boot-starter-jdbc` plus a configured
+`DataSource` — and `platform.web.idempotency.enabled` is not `false`. No `JdbcTemplate`
+means no `IdempotencyStore`, which means the filter never registers: `@RequiresIdempotencyKey`
+endpoints accept requests with no key. Confirm activation by checking for the
+`idempotencyKeyFilter` bean, or logging `PlatformWebAutoConfiguration` at `DEBUG` during
+startup.
+
 `platform-web` ships the `idempotency_keys` table backing its default
 `IdempotencyStore` as a plain, versioned resource at
 [`platform-web/src/main/resources/platform/schema/V1__idempotency.sql`](platform-web/src/main/resources/platform/schema/V1__idempotency.sql),
