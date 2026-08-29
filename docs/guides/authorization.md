@@ -214,7 +214,7 @@ not `app:orders:charge` (see [`InMemoryPrincipalDirectory`](authentication.md#pr
 — [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt)
 uses exactly that to prove a valid-but-under-permissioned caller gets `403`:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L92-L107 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L100-L120 -->
 ```kotlin
     @Test
     fun `a caller without the charge authority is forbidden`() {
@@ -231,6 +231,11 @@ uses exactly that to prove a valid-but-under-permissioned caller gets `403`:
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat(response.body).contains("auth.forbidden")
+        // @HasAuthority is method security: the denial is an AccessDeniedException thrown
+        // inside the controller call, rendered by FrameworkExceptionHandler.onDenied() -
+        // not by this app's CustomAccessDeniedConfiguration override, which only applies
+        // to a denial at the filter-chain level. See CustomAccessDeniedConfigurationTest
+        // and docs/guides/overriding-beans.md.
     }
 ```
 

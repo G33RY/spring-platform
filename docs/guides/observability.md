@@ -54,17 +54,26 @@ bean if you need different ones.
 fun observedAspect(registry: ObservationRegistry): ObservedAspect = ObservedAspect(registry)
 ```
 
-Enables Micrometer's `@Observed` annotation:
+Enables Micrometer's `@Observed` annotation. The real usage from
+[`examples/single-tenant`](../../examples/single-tenant), verified by
+`OrdersControllerTest`'s `a charge is observed as an orders_charge timer` (it asserts a
+real `orders.charge` `Timer` shows up on the app's `MeterRegistry` after calling the
+endpoint):
 
+<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt#L27-L31 -->
 ```kotlin
-@Observed(name = "account.create", contextualName = "creating-account")
-fun create(email: String): Account { /* ... */ }
+    @PostMapping("/orders/{id}/charge")
+    @HasAuthority("app:orders:charge")
+    @RequiresIdempotencyKey
+    @Observed(name = "orders.charge", contextualName = "charging-order")
+    fun charge(
 ```
 
 **Requires AspectJ weaving** — add `spring-boot-starter-aop` (or `aspectjweaver`) to
 your application; `platform-observability` itself only depends on it `compileOnly`, so
-it is not pulled in transitively. Without it, this bean simply never registers (no
-error).
+it is not pulled in transitively (this is exactly why `examples/single-tenant`'s own
+`build.gradle.kts` adds `libs.spring.boot.starter.aop` explicitly). Without it, this
+bean simply never registers (no error).
 
 ## The request-context MDC filter
 
@@ -80,10 +89,38 @@ The default `PrincipalRequestContextContributor` adds one key,
 context, in order, and stamps their combined keys onto the SLF4J MDC for the duration of
 the request:
 
+The real contributor from [`examples/multi-tenant`](../../examples/multi-tenant),
+unit-tested in
+[`TenantRequestContextContributorTest`](../../examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/TenantRequestContextContributorTest.kt):
+
+<!-- include: examples/multi-tenant/src/main/kotlin/com/g33ry/platform/examples/multitenant/TenantRequestContextContributor.kt -->
 ```kotlin
-@Bean
-fun tenantContextContributor(): RequestContextContributor =
-    RequestContextContributor { request -> mapOf("tenant" to currentTenantId(request)) }
+package com.g33ry.platform.examples.multitenant
+
+import com.g33ry.platform.core.security.AppPrincipal
+import com.g33ry.platform.observability.logging.RequestContextContributor
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.security.core.context.SecurityContextHolder
+
+/**
+ * The tenancy extension seam from docs/tenancy.md, applied for real: adds a `tenant`
+ * MDC key so every log line during a request is attributable to a tenant, without
+ * platform-observability ever knowing tenants exist.
+ */
+class TenantRequestContextContributor : RequestContextContributor {
+    override fun contribute(request: HttpServletRequest): Map<String, String> {
+        val principal = SecurityContextHolder.getContext().authentication?.principal as? AppPrincipal
+        return principal?.let { mapOf("tenant" to it.tenantId.value) }.orEmpty()
+    }
+}
+
+@Configuration
+class TenantContextConfiguration {
+    @Bean
+    fun tenantRequestContextContributor(): RequestContextContributor = TenantRequestContextContributor()
+}
 ```
 
 This is exactly the seam a multi-tenant project uses to add a `tenant` MDC key — see

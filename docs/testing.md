@@ -52,35 +52,92 @@ of operations. See [Clock discipline](guides/clock.md).
 ## Integration tests with Testcontainers
 
 The pattern both worked examples use — a real Postgres per test class, dynamic
-datasource properties, `local` edge for token minting:
+datasource properties, `local` edge for token minting. The real file, in full, from
+[`examples/single-tenant`](../examples/single-tenant):
 
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt -->
 ```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.security.edge.LocalTokenMinter
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.client.TestRestTemplate
+import org.springframework.http.HttpEntity
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.junit.jupiter.Container
+import org.testcontainers.junit.jupiter.Testcontainers
+
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 @Testcontainers
-class MyApplicationTest {
-    @Autowired private lateinit var restTemplate: TestRestTemplate
-    @Autowired private lateinit var localTokenMinter: LocalTokenMinter
+class SingleTenantApplicationTest {
+    @Autowired
+    private lateinit var restTemplate: TestRestTemplate
+
+    @Autowired
+    private lateinit var localTokenMinter: LocalTokenMinter
 
     @Test
-    fun `an authorized caller succeeds`() {
+    fun `boots and serves the greeting endpoint for an authorized principal`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
         val headers = HttpHeaders().apply { setBearerAuth(token) }
-        val response = restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        val response =
+            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("demo@example.com")
     }
 
     @Test
-    fun `no token is rejected`() {
+    fun `serves the greeting endpoint for an authorized service client`() {
+        val token = localTokenMinter.mintForService("reporting-service")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+
+        val response =
+            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("reporting-service")
+    }
+
+    @Test
+    fun `rejects a request with no token`() {
         val response = restTemplate.getForEntity("/api/v1/greeting", String::class.java)
+
         assertThat(response.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
     }
 
+    @Test
+    fun `rejects a token for a caller not provisioned in this application`() {
+        val token = localTokenMinter.mintForHuman("nobody@example.com")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+
+        val response =
+            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+        assertThat(response.headers.contentType?.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue()
+        assertThat(response.body).contains("auth.unauthorized")
+    }
+
     private companion object {
-        @Container @JvmStatic
+        @Container
+        @JvmStatic
         val postgres = PostgreSQLContainer("postgres:17-alpine")
 
-        @DynamicPropertySource @JvmStatic
+        @DynamicPropertySource
+        @JvmStatic
         fun postgresProperties(registry: DynamicPropertyRegistry) {
             registry.add("spring.datasource.url", postgres::getJdbcUrl)
             registry.add("spring.datasource.username", postgres::getUsername)

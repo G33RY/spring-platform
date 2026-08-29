@@ -58,11 +58,17 @@ class SettingsController {
         @RequestBody request: UpdateSettingsRequest,
         httpRequest: HttpServletRequest,
     ): SettingsResponse {
-        val current = settings.get()
-        ETagSupport.requireIfMatch(httpRequest, current.version)
-        val updated = Settings(version = current.version + 1, message = request.message)
-        settings.set(updated)
-        return SettingsResponse(updated.message)
+        while (true) {
+            val current = settings.get()
+            ETagSupport.requireIfMatch(httpRequest, current.version)
+            val updated = Settings(version = current.version + 1, message = request.message)
+            if (settings.compareAndSet(current, updated)) {
+                return SettingsResponse(updated.message)
+            }
+            // Another writer won the race between our read and our write - requireIfMatch
+            // on the next loop iteration sees the new version and throws
+            // ETagMismatchException, the same 409 a sequential stale write gets.
+        }
     }
 }
 
@@ -122,6 +128,20 @@ Content-Type: application/problem+json
 `ETagMismatchException` is a `PlatformException` — it carries `expectedETag`/`providedIfMatch`
 as `properties`, so you get both values on the wire for free with no extra handling code.
 
+### The check-then-write race
+
+`requireIfMatch` only checks — it does not itself make your read-modify-write atomic.
+Between reading `currentVersion` and writing your update, a concurrent writer can slip
+in and change the resource, and a naive `get(); check; set()` sequence lets both writers
+succeed (the exact lost update the pattern exists to prevent). `SettingsController` above
+guards against this with a compare-and-swap retry loop around the whole read-check-write
+sequence — `settings.compareAndSet(current, updated)` — so a losing writer's *next* loop
+iteration re-reads the now-current version and `requireIfMatch` throws
+`ETagMismatchException` for it too, the same `409` a sequential stale write gets. Do the
+same for a real, database-backed resource: an `UPDATE ... WHERE version = ?` guarded on
+the version you read (checking the affected-row count), not a plain
+`SELECT` then `UPDATE`.
+
 ## Testing it
 
 Unit-level, directly against `ETagSupport` — the real test from
@@ -145,7 +165,7 @@ Unit-level, directly against `ETagSupport` — the real test from
 Full-stack, against the real `SettingsController` above — the real test from
 [`SettingsControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L65-L83 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L68-L86 -->
 ```kotlin
     @Test
     fun `a write with a stale If-Match is rejected as a version conflict`() {
@@ -165,6 +185,43 @@ Full-stack, against the real `SettingsController` above — the real test from
 
         assertThat(put.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(put.body).contains("web.etag.version_mismatch")
+    }
+```
+
+And the concurrency proof — two threads racing the same valid `If-Match`, exactly one wins:
+
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L88-L118 -->
+```kotlin
+    @Test
+    fun `two concurrent writes with the same valid If-Match - only one succeeds`() {
+        val get =
+            restTemplate.exchange(
+                "/api/v1/settings",
+                HttpMethod.GET,
+                HttpEntity<Void>(authHeaders()),
+                String::class.java,
+            )
+        val etag = get.headers.getFirst(HttpHeaders.ETAG)
+        val headers =
+            authHeaders().apply {
+                contentType = MediaType.APPLICATION_JSON
+                set(HttpHeaders.IF_MATCH, etag)
+            }
+        val body = HttpEntity("""{"message":"Concurrent"}""", headers)
+        val barrier = CyclicBarrier(2)
+        val executor = Executors.newFixedThreadPool(2)
+
+        val results =
+            listOf(1, 2)
+                .map {
+                    executor.submit<HttpStatusCode> {
+                        barrier.await()
+                        restTemplate.exchange("/api/v1/settings", HttpMethod.PUT, body, String::class.java).statusCode
+                    }
+                }.map { it.get() }
+        executor.shutdown()
+
+        assertThat(results).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT)
     }
 ```
 

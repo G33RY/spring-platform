@@ -130,14 +130,19 @@ do.
 
 ## Testing it
 
+The real test, from [`PlatformWebSchemaInitializerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/schema/PlatformWebSchemaInitializerTest.kt):
+
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/schema/PlatformWebSchemaInitializerTest.kt#L35-L43 -->
 ```kotlin
-@Test
-fun `validate fails boot naming the property when a migration is pending`() {
-    assertThatThrownBy { PlatformWebSchemaInitializer(dataSource, SchemaManagement.VALIDATE) }
-        .isInstanceOf(IllegalStateException::class.java)
-        .hasMessageContaining("platform.web.schema.management")
-        .hasMessageContaining("pending")
-}
+    @Test
+    fun `validate on a fresh schema fails boot naming the property when a migration is pending`() {
+        assertThatThrownBy { PlatformWebSchemaInitializer(dataSource, SchemaManagement.VALIDATE) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("platform.web.schema.management")
+            .hasMessageContaining("pending")
+
+        assertThat(tableExists("idempotency_keys")).isFalse()
+    }
 ```
 
 Drive a real database (Testcontainers Postgres) for this — the check reads live schema

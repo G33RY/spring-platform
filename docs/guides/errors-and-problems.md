@@ -17,35 +17,49 @@ domain exception cross a module boundary (thrown in `platform-core`, rendered in
 
 ### Throwing a domain error
 
+`examples/single-tenant`'s `OrdersController` declares its own error catalogue and
+throws both shapes — a default-derived message, and an overridden one:
+
+<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt#L57-L66 -->
 ```kotlin
-enum class AccountError(
+/** This app's own domain error catalogue - see docs/guides/errors-and-problems.md. */
+enum class OrderError(
     override val code: String,
     override val status: Int,
 ) : ErrorType {
-    NOT_FOUND("account.not_found", 404),
+    NOT_FOUND("orders.not_found", HTTP_NOT_FOUND),
+    INVALID_AMOUNT("orders.invalid_amount", HTTP_UNPROCESSABLE_ENTITY) {
+        override val message = "Charge amount must be positive"
+    },
 }
-
-throw PlatformException(AccountError.NOT_FOUND, properties = mapOf("accountId" to id))
 ```
 
-You don't have to supply a message — `ErrorType.message` derives one from the code's
-last dot-segment: `"account.not_found"` → `"Not found"` (underscores become spaces, only
-the first character is capitalized). Override `message` on the enum constant when the
-derived sentence isn't good enough:
+(`HTTP_NOT_FOUND`/`HTTP_UNPROCESSABLE_ENTITY` are private `404`/`422` constants declared
+just above this enum — detekt's `MagicNumber` rule applies to example code too.)
 
+You don't have to supply a message — `ErrorType.message` derives one from the code's
+last dot-segment: `"orders.not_found"` → `"Not found"` (underscores become spaces, only
+the first character is capitalized), which is exactly what `OrderError.NOT_FOUND` relies
+on. `INVALID_AMOUNT` overrides `message` directly on the enum constant, in a per-entry
+class body, when the derived sentence isn't good enough. Both are thrown the same way:
+
+<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt#L43-L51 -->
 ```kotlin
-enum class BillingError(
-    override val code: String,
-    override val status: Int,
-    override val message: String,
-) : ErrorType {
-    RATE_LIMITED("billing.rate_limited", 429, "Too many requests — try again shortly"),
-}
+    @GetMapping("/orders/{id}")
+    @HasAuthority("app:orders:charge")
+    fun get(
+        @PathVariable id: String,
+    ): ChargeResponse {
+        val charge = charges[id]
+        if (charge != null) return charge
+        throw PlatformException(OrderError.NOT_FOUND, properties = mapOf("orderId" to id))
+    }
 ```
 
 Only declare a subclass of `PlatformException` when a payload shape recurs at multiple
 throw sites (see `InvalidCursorException`, `ETagMismatchException` in the platform
-itself). A one-off error just throws `PlatformException(SomeError.CODE)` directly.
+itself). A one-off error just throws `PlatformException(SomeError.CODE)` directly, as
+`OrderError.INVALID_AMOUNT` does in `OrdersController.charge`.
 
 **`properties` goes to the wire verbatim.** Before adding one, ask: would I be happy to
 see this map in a screenshot on a public forum? Never put internal state or another
@@ -65,18 +79,22 @@ Content-Type: application/problem+json
   "title": "Not Found",
   "status": 404,
   "detail": "Not found",
-  "code": "account.not_found",
+  "code": "orders.not_found",
   "timestamp": "2026-08-28T12:00:00Z",
-  "accountId": "42"
+  "orderId": "does-not-exist"
 }
 ```
 
+This is `GET /api/v1/orders/does-not-exist` against `examples/single-tenant`'s
+`OrdersController` (below), captured byte-for-byte by
+`OrdersControllerTest`'s `looking up an unknown order returns a not-found domain error`.
 `code` and `timestamp` (from the injected `Clock`) are always present, and `traceId` is
 present only when a `Tracer` bean reports a current span (Jackson's `NON_NULL` inclusion
 drops it otherwise). The standard RFC 9457 `type`/`title`/`status` members that
-`ProblemDetail.forStatusAndDetail` emits are always present; every entry in `properties` is copied onto the
-body directly (`"accountId"` above). `detail` is `ErrorType.message`, which defaults to a
-title-cased rendering of the code's last segment (`account.not_found` → `Not found`).
+`ProblemDetail.forStatusAndDetail` emits are always present; every entry in `properties`
+is copied onto the body directly (`"orderId"` above). `detail` is `ErrorType.message`,
+which defaults to a title-cased rendering of the code's last segment
+(`orders.not_found` → `Not found`).
 
 ## Every status `FrameworkExceptionHandler` produces
 
@@ -90,17 +108,15 @@ title-cased rendering of the code's last segment (`account.not_found` → `Not f
 | `ErrorResponseException` | keeps `ex.statusCode` | `request.rejected` | `ex.body.detail` or `"Request failed"` | Generic pass-through for Spring's own status-carrying exceptions. |
 | Anything else (`Exception`) | 500 | `internal` | `"An unexpected error occurred."` (fixed string) | Full exception logged server-side at `ERROR`; **nothing** from it — not the message, class, or stack — reaches the client. |
 
-### Example: a domain exception from `platform-core` renders correctly with zero coupling
+### A library exception renders correctly with zero coupling
 
-```kotlin
-@GetMapping("/things")
-fun list(@RequestParam cursor: String): Things =
-    CursorCodec(signingKey).decode(Cursor(cursor)).let { /* ... */ }
-```
-
-A tampered `cursor` throws `platform-core`'s `InvalidCursorException` (a
-`PlatformException`, `code = "paging.invalid_cursor"`, status `400`) — `FrameworkExceptionHandler`
-renders it correctly without ever importing anything from `paging`.
+`platform-core`'s own `InvalidCursorException` (see [Pagination](pagination.md)) is a
+`PlatformException` with `code = "paging.invalid_cursor"`, status `400` — thrown deep
+inside `CursorCodec.decode` when a client-supplied cursor is tampered with or malformed.
+`FrameworkExceptionHandler` renders it correctly with no special case: it only ever
+matches on `PlatformException`, never on any specific `ErrorType`, so a domain exception
+crosses from `platform-core` into `platform-web`'s rendering layer without either module
+importing the other's types.
 
 ## Jackson defaults
 
@@ -128,14 +144,26 @@ coexist with it fine.
 
 ## Testing it
 
+The library's own test of this exact rendering, from
+[`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt):
+
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L145-L154 -->
 ```kotlin
-mockMvc.perform(get("/test/platform-exception"))
-    .andExpect(status().isNotFound)
-    .andExpect(jsonPath("$.code").value("test.thing.not_found"))
+    @Test
+    fun `PlatformException renders with its error's status, code and properties`() {
+        mockMvc
+            .perform(get("/test/platform-exception"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("test.thing.not_found"))
+            .andExpect(jsonPath("$.detail").value("Thing not found"))
+            .andExpect(jsonPath("$.id").value("42"))
+            .andExpect(jsonPath("$.timestamp").value("2026-08-28T12:00:00Z"))
+    }
 ```
 
-Use `MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(FrameworkExceptionHandler(problems))`
-with an explicitly-built `ObjectMapper` (see above) as your message converter.
+Built with `MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(FrameworkExceptionHandler(problems))`
+and an explicitly-built `ObjectMapper` (see above) as the message converter — see the
+full test class for that setup.
 
 ## Gotchas
 

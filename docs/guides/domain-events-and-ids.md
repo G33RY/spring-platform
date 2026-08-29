@@ -13,13 +13,31 @@ type without runtime cost.
 
 ### How
 
+A real, compiling implementation from
+[`examples/single-tenant`](../../examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/ChargeCompleted.kt)
+— not wired to a publisher (this example has no broker/outbox), but a genuine
+`DomainEvent`:
+
+<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/ChargeCompleted.kt -->
 ```kotlin
-data class AccountCreated(
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.core.event.DomainEvent
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * A domain event this app could publish after a successful charge - see
+ * docs/guides/domain-events-and-ids.md. Not actually published anywhere (this example
+ * has no broker/outbox wiring); it exists to show a real, compiling `DomainEvent`
+ * implementation.
+ */
+data class ChargeCompleted(
     override val eventId: UUID,
     override val occurredAt: Instant,
     override val version: Int = 1,
-    val accountId: AccountId,
-    val email: String,
+    val orderId: String,
+    val amount: Int,
 ) : DomainEvent
 ```
 
@@ -48,12 +66,21 @@ call site, in *your* code, since `DomainEvent` itself has no constructor to inje
 
 ### Testing it
 
-Use [`MutableClock`](clock.md) to assert `occurredAt` deterministically:
+Use [`MutableClock`](clock.md) to assert `occurredAt` deterministically — the real test
+from
+[`ChargeCompletedTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ChargeCompletedTest.kt):
 
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ChargeCompletedTest.kt#L11-L19 -->
 ```kotlin
-val clock = MutableClock().apply { fixedAt(Instant.parse("2026-01-01T00:00:00Z")) }
-val event = AccountCreated(eventId = UUID.randomUUID(), occurredAt = clock.instant(), accountId = id, email = "a@b.com")
-assertThat(event.occurredAt).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"))
+    @Test
+    fun `occurredAt comes from the injected clock`() {
+        val clock = MutableClock().apply { fixedAt(Instant.parse("2026-01-01T00:00:00Z")) }
+
+        val event =
+            ChargeCompleted(eventId = UUID.randomUUID(), occurredAt = clock.instant(), orderId = "42", amount = 1000)
+
+        assertThat(event.occurredAt).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"))
+    }
 ```
 
 ## `deterministicId`

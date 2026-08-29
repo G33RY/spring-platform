@@ -38,11 +38,17 @@ class SettingsController {
         @RequestBody request: UpdateSettingsRequest,
         httpRequest: HttpServletRequest,
     ): SettingsResponse {
-        val current = settings.get()
-        ETagSupport.requireIfMatch(httpRequest, current.version)
-        val updated = Settings(version = current.version + 1, message = request.message)
-        settings.set(updated)
-        return SettingsResponse(updated.message)
+        while (true) {
+            val current = settings.get()
+            ETagSupport.requireIfMatch(httpRequest, current.version)
+            val updated = Settings(version = current.version + 1, message = request.message)
+            if (settings.compareAndSet(current, updated)) {
+                return SettingsResponse(updated.message)
+            }
+            // Another writer won the race between our read and our write - requireIfMatch
+            // on the next loop iteration sees the new version and throws
+            // ETagMismatchException, the same 409 a sequential stale write gets.
+        }
     }
 }
 

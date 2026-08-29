@@ -1,6 +1,7 @@
 package com.g33ry.platform.examples.singletenant
 
 import com.g33ry.platform.security.edge.LocalTokenMinter
+import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -19,7 +20,11 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.util.UUID
 
-/** Exercises the Idempotency-Key filter against a real endpoint - see docs/guides/idempotency.md. */
+/**
+ * Exercises the Idempotency-Key filter against a real endpoint - see
+ * docs/guides/idempotency.md - and the @Observed annotation - see
+ * docs/guides/observability.md.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 @Testcontainers
@@ -29,6 +34,9 @@ class OrdersControllerTest {
 
     @Autowired
     private lateinit var localTokenMinter: LocalTokenMinter
+
+    @Autowired
+    private lateinit var meterRegistry: MeterRegistry
 
     private fun jsonHeaders(token: String): HttpHeaders =
         HttpHeaders().apply {
@@ -104,6 +112,59 @@ class OrdersControllerTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat(response.body).contains("auth.forbidden")
+        // @HasAuthority is method security: the denial is an AccessDeniedException thrown
+        // inside the controller call, rendered by FrameworkExceptionHandler.onDenied() -
+        // not by this app's CustomAccessDeniedConfiguration override, which only applies
+        // to a denial at the filter-chain level. See CustomAccessDeniedConfigurationTest
+        // and docs/guides/overriding-beans.md.
+    }
+
+    @Test
+    fun `looking up an unknown order returns a not-found domain error`() {
+        val token = localTokenMinter.mintForHuman("demo@example.com")
+
+        val response =
+            restTemplate.exchange(
+                "/api/v1/orders/does-not-exist",
+                HttpMethod.GET,
+                HttpEntity<Void>(jsonHeaders(token)),
+                String::class.java,
+            )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(response.body).contains("orders.not_found").contains("does-not-exist")
+    }
+
+    @Test
+    fun `charging a non-positive amount is rejected with the overridden error message`() {
+        val token = localTokenMinter.mintForHuman("demo@example.com")
+        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
+
+        val response =
+            restTemplate.exchange(
+                "/api/v1/orders/5/charge",
+                HttpMethod.POST,
+                HttpEntity("""{"amount":0}""", headers),
+                String::class.java,
+            )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
+        assertThat(response.body).contains("orders.invalid_amount").contains("Charge amount must be positive")
+    }
+
+    @Test
+    fun `a charge is observed as an orders_charge timer`() {
+        val token = localTokenMinter.mintForHuman("demo@example.com")
+        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
+
+        restTemplate.exchange(
+            "/api/v1/orders/6/charge",
+            HttpMethod.POST,
+            HttpEntity("""{"amount":1000}""", headers),
+            String::class.java,
+        )
+
+        assertThat(meterRegistry.find("orders.charge").timer()).isNotNull()
     }
 
     private companion object {

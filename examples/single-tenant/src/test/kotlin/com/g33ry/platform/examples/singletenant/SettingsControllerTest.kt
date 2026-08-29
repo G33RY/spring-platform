@@ -10,6 +10,7 @@ import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -17,6 +18,8 @@ import org.springframework.test.context.DynamicPropertySource
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
 
 /** Exercises ETagSupport's If-Match optimistic locking against a real endpoint - see docs/guides/etag.md. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -80,6 +83,38 @@ class SettingsControllerTest {
 
         assertThat(put.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(put.body).contains("web.etag.version_mismatch")
+    }
+
+    @Test
+    fun `two concurrent writes with the same valid If-Match - only one succeeds`() {
+        val get =
+            restTemplate.exchange(
+                "/api/v1/settings",
+                HttpMethod.GET,
+                HttpEntity<Void>(authHeaders()),
+                String::class.java,
+            )
+        val etag = get.headers.getFirst(HttpHeaders.ETAG)
+        val headers =
+            authHeaders().apply {
+                contentType = MediaType.APPLICATION_JSON
+                set(HttpHeaders.IF_MATCH, etag)
+            }
+        val body = HttpEntity("""{"message":"Concurrent"}""", headers)
+        val barrier = CyclicBarrier(2)
+        val executor = Executors.newFixedThreadPool(2)
+
+        val results =
+            listOf(1, 2)
+                .map {
+                    executor.submit<HttpStatusCode> {
+                        barrier.await()
+                        restTemplate.exchange("/api/v1/settings", HttpMethod.PUT, body, String::class.java).statusCode
+                    }
+                }.map { it.get() }
+        executor.shutdown()
+
+        assertThat(results).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT)
     }
 
     private companion object {
