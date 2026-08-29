@@ -36,23 +36,25 @@ class PlatformSecuritySchemaInitializer(
 ) {
     init {
         if (management != SchemaManagement.NONE) {
-            val flyway = buildFlyway(dataSource)
             when (management) {
-                SchemaManagement.VALIDATE -> validate(flyway)
-                SchemaManagement.MIGRATE -> flyway.migrate()
+                SchemaManagement.VALIDATE -> validate(buildFlyway(dataSource, baselineVersion = "0"))
+                SchemaManagement.MIGRATE -> buildFlyway(dataSource, resolveBaselineVersion(dataSource)).migrate()
                 SchemaManagement.NONE -> Unit
             }
         }
     }
 
-    private fun buildFlyway(dataSource: DataSource): Flyway =
+    private fun buildFlyway(
+        dataSource: DataSource,
+        baselineVersion: String,
+    ): Flyway =
         Flyway
             .configure()
             .dataSource(dataSource)
             .locations(LOCATION)
             .table(HISTORY_TABLE)
             .baselineOnMigrate(true)
-            .baselineVersion(resolveBaselineVersion(dataSource))
+            .baselineVersion(baselineVersion)
             .load()
 
     private fun resolveBaselineVersion(dataSource: DataSource): String {
