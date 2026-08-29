@@ -1,6 +1,7 @@
 package com.g33ry.platform.web.schema
 
 import org.flywaydb.core.Flyway
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import javax.sql.DataSource
@@ -103,6 +104,6 @@ class PlatformWebSchemaInitializer(
     }
 
     private companion object {
-        val log = LoggerFactory.getLogger(PlatformWebSchemaInitializer::class.java)
+        val log: Logger = LoggerFactory.getLogger(PlatformWebSchemaInitializer::class.java)
     }
 }

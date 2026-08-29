@@ -1,6 +1,7 @@
 package com.g33ry.platform.security.schema
 
 import org.flywaydb.core.Flyway
+import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import javax.sql.DataSource
@@ -104,6 +105,6 @@ class PlatformSecuritySchemaInitializer(
     }
 
     private companion object {
-        val log = LoggerFactory.getLogger(PlatformSecuritySchemaInitializer::class.java)
+        val log: Logger = LoggerFactory.getLogger(PlatformSecuritySchemaInitializer::class.java)
     }
 }
