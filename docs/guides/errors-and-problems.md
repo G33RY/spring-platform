@@ -61,15 +61,22 @@ HTTP/1.1 404 Not Found
 Content-Type: application/problem+json
 
 {
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "Not found",
   "code": "account.not_found",
-  "detail": "Thing not found",
-  "id": "42",
-  "timestamp": "2026-08-28T12:00:00Z"
+  "traceId": null,
+  "timestamp": "2026-08-28T12:00:00Z",
+  "accountId": "42"
 }
 ```
 
 `code`, `traceId` (`null` if no tracing), and `timestamp` (from the injected `Clock`) are
-always present; every entry in `properties` is copied onto the body directly (`"id"` above).
+always present, as are the standard RFC 9457 `type`/`title`/`status` members that
+`ProblemDetail.forStatusAndDetail` emits; every entry in `properties` is copied onto the
+body directly (`"accountId"` above). `detail` is `ErrorType.message`, which defaults to a
+title-cased rendering of the code's last segment (`account.not_found` → `Not found`).
 
 ## Every status `FrameworkExceptionHandler` produces
 

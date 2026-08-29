@@ -196,7 +196,7 @@ interface IdempotencyStore {
     fun release(scope: IdempotencyScope)
 }
 data class IdempotencyScope(val key: String, val principalSubject: String, val endpoint: String)
-data class StoredResponse(val statusCode: Int, val contentType: String?, val body: ByteArray, val headers: Map<String, List<String>> = emptyMap())
+class StoredResponse(val statusCode: Int, val contentType: String?, val body: ByteArray, val headers: Map<String, List<String>> = emptyMap()) // plain class with hand-written equals/hashCode over the ByteArray body
 sealed interface IdempotencyBeginResult {
     data object Began : IdempotencyBeginResult
     data object InProgress : IdempotencyBeginResult

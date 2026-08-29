@@ -97,13 +97,13 @@ CREATE TABLE role_permissions (role_name text NOT NULL REFERENCES roles (name) O
 CREATE TABLE user_roles (subject text NOT NULL, role_name text NOT NULL REFERENCES roles (name), PRIMARY KEY (subject, role_name));
 ```
 
-Full column reference: [`docs/reference/schema.md`](../reference/schema.md#roles-role_permissions-user_roles-platform-security).
+Full column reference: [`docs/reference/schema.md`](../reference/schema.md#roles--role_permissions--user_roles-platform-security).
 
 **Important**: this schema is read **only at boot**, by `PermissionRegistry`'s
 consistency check — nothing in `platform-security` joins `user_roles`/`role_permissions`
 at request time to compute a caller's live authorities. If you want these tables to be
 the actual source of `AppPrincipal.authorities`, your own
-[`PrincipalDirectory`](authentication.md#principaldirectory-you-implement-this)
+[`PrincipalDirectory`](authentication.md#principaldirectory--you-implement-this)
 implementation must query them itself (directly, or through your own cached read model)
 — the library only uses them to catch a typo or a stale reference before it reaches
 production.

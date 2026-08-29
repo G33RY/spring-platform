@@ -53,8 +53,15 @@ None — `ETagSupport` is a plain Kotlin `object`, called directly. No bean, no 
 
 ```json
 HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+
 {
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
   "code": "web.etag.version_mismatch",
+  "traceId": null,
+  "timestamp": "2026-08-28T12:00:00Z",
   "detail": "The resource has been modified since it was last read",
   "expectedETag": "\"42\"",
   "providedIfMatch": "\"41\""

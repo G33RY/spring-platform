@@ -62,7 +62,8 @@ Activation requires a `JdbcTemplate` bean on the context (typically via
 `spring-boot-starter-jdbc` plus a configured `DataSource`) — no `JdbcTemplate` means no
 `IdempotencyStore`, which means the filter never registers, and `@RequiresIdempotencyKey`
 endpoints silently accept requests with no key. Confirm activation by checking for the
-`idempotencyKeyFilter` bean, or logging `PlatformWebAutoConfiguration` at `DEBUG`.
+`idempotencyKeyFilter` bean (e.g. via the `beans` actuator endpoint or the
+`ConditionEvaluationReport` printed at `DEBUG` with `debug=true`).
 
 ## Behaviour under failure
 

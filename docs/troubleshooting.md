@@ -33,9 +33,9 @@ deployment's active profiles.
 **Fix**: set `platform.security.access.team-domain` and `platform.security.access.aud-tag`.
 See [Authentication](guides/authentication.md#browser-via-cloudflare-access).
 
-### `platform-web schema has N pending migration(s) (V1, ...) - run with platform.web.schema.management=migrate as a migrate-as-job step before starting the application, or set platform.web.schema.management=none to skip this check`
+### `platform-web schema has N pending migration(s) (1, ...) - run with platform.web.schema.management=migrate as a migrate-as-job step before starting the application, or set platform.web.schema.management=none to skip this check`
 
-### `platform-security schema has N pending migration(s) (V1, ...) - run with platform.security.schema.management=migrate as a migrate-as-job step before starting the application, or set platform.security.schema.management=none to skip this check`
+### `platform-security schema has N pending migration(s) (1, ...) - run with platform.security.schema.management=migrate as a migrate-as-job step before starting the application, or set platform.security.schema.management=none to skip this check`
 
 **Cause**: `platform.web.schema.management` (or `.security.`) defaulted to `validate`
 against a database with no `idempotency_keys`/`roles` table yet, or a new version added

@@ -9,7 +9,7 @@ without Spring Boot, and a full worked-example walkthrough.
 | --- | --- | --- |
 | `IdempotencyStore` | A non-JDBC backing store (Redis, DynamoDB, ...) | [Idempotency](guides/idempotency.md#custom-idempotencystore-implementations) |
 | `RequestContextContributor` | Extra MDC keys (tenant, region, feature cohort) | [Observability](guides/observability.md#the-request-context-mdc-filter) |
-| `PrincipalDirectory` | Your own user/service-account store | [Authentication](guides/authentication.md#principaldirectory-you-implement-this) |
+| `PrincipalDirectory` | Your own user/service-account store | [Authentication](guides/authentication.md#principaldirectory--you-implement-this) |
 | `ClaimsPrincipalConverter` subclass | A fourth authentication edge, or non-standard claim mapping | See below |
 | `ErrorType` / `PlatformException` subclass | Your own domain error catalogue | [Errors and Problems](guides/errors-and-problems.md) |
 | Any `@ConditionalOnMissingBean` bean | Anything | [Overriding beans](guides/overriding-beans.md) — the full table |
@@ -38,10 +38,12 @@ class AcmeSsoEdgeConfiguration {
 ```
 
 `EdgeConfigurationGuard`'s `KNOWN_EDGES` set is fixed to the library's three values, so a
-custom edge value fails that guard's "unrecognized edge" check — either override the
-`edgeConfigurationGuard` bean (see [Overriding beans](guides/overriding-beans.md)) with
-your own that accepts the extra value, or don't rely on `platform.security.edge` at all
-for a fourth edge (gate your `@Configuration` on a different property instead).
+custom edge value fails that guard's "unrecognized edge" check, and the check cannot be
+relaxed by overriding the bean: `EdgeConfigurationGuard` is a final class whose only
+constructor runs the `KNOWN_EDGES` check in `init`, and the `@ConditionalOnMissingBean`
+is type-scoped, so any replacement bean must be that same class and throws the same way.
+Keep `platform.security.edge` set to one of the three known values and gate your fourth
+edge's `@Configuration` on a different property instead.
 
 ### Embedding without Spring Boot
 
@@ -296,8 +298,8 @@ class ArchitectureTest {
 | Module | platform-core | platform-web | platform-security | platform-observability | Applies Spring Boot plugin | Publishes |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | platform-core | — | — | — | — | no | yes |
-| platform-web | api (main) | — | — | test + testFixtures only | no | yes |
-| platform-security | api (main) | implementation (main) | — | test + testFixtures only | no | yes |
+| platform-web | api (main) | — | — | test source set (consumes observability's testFixtures) | no | yes |
+| platform-security | api (main) | implementation (main) | — | test source set (consumes observability's testFixtures) | no | yes |
 | platform-observability | api (main) | — | — | — | no | yes |
 | examples/single-tenant | implementation | implementation | implementation | implementation | **yes** | no (`Not published`) |
 | examples/multi-tenant | implementation | implementation | implementation | implementation | **yes** | no (`Not published`) |

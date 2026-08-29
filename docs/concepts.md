@@ -38,6 +38,7 @@ sequenceDiagram
         Edge-->>Client: 401
     end
     Edge->>MDC: authenticated request, AppPrincipal on SecurityContext
+    Note over MDC,Idem: both are plain Filter beans with no @Order - their relative order is unspecified
     MDC->>MDC: stamp principal.subject (+ any custom contributors) onto MDC
     MDC->>Idem: (only if Idempotency-Key present or required)
     Idem->>Controller: proceed (or 400/409/422/replay)
@@ -74,8 +75,9 @@ know the specific error's name. See [Errors and Problems](guides/errors-and-prob
 **`Permission` / `PermissionSet` / `@HasAuthority`** — your app declares a typed
 `Permission` enum and exposes it as a `PermissionSet` bean; `@HasAuthority("...")` on a
 controller method checks a caller's authorities against it, and
-`PermissionRegistry` cross-checks every declared authority against every endpoint and
-every role at boot. See [Authorization](guides/authorization.md).
+`PermissionRegistry` checks at boot that every authority referenced by a
+`@HasAuthority` value or a `role_permissions` row is declared in the `PermissionSet` (the
+reverse — a declared permission nobody uses — is deliberately not an error). See [Authorization](guides/authorization.md).
 
 **Idempotency scope** — the triple `(Idempotency-Key header, caller subject, resolved
 endpoint)` that identifies one dedupe "slot." See [Idempotency](guides/idempotency.md).

@@ -6,7 +6,7 @@
 
 Four small Kotlin / Spring Boot library artifacts that every backend project in this
 organisation consumes: a tenant-agnostic core, a web layer, a security edge, and
-observability wiring. Each is independently versioned and published to GitHub Packages.
+observability wiring. All four share one version and are published together to GitHub Packages.
 Full documentation lives in [`docs/`](docs/index.md); this page is the ten-minute quick
 start.
 
@@ -35,6 +35,7 @@ One endpoint:
 
 ```kotlin
 @RestController
+@RequestMapping("/api/v1")
 class GreetingController {
     @GetMapping("/greeting")
     @HasAuthority("app:greeting:read")
@@ -46,7 +47,7 @@ Run it, mint yourself a local dev token, call it:
 
 ```bash
 ./gradlew bootRun
-curl -H "Authorization: Bearer $(...)" http://localhost:8080/greeting
+curl -H "Authorization: Bearer $(...)" http://localhost:8080/api/v1/greeting
 ```
 
 **Full walkthrough, including GitHub Packages credentials, a `PrincipalDirectory`, and

@@ -31,7 +31,7 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
   `JdbcIdempotencyStore`), ETag helper. Owns and runs its own `idempotency_keys` schema
   migration (`com.g33ry.platform.web.schema`, DDL at
   `platform-web/src/main/resources/platform/web/schema/`) via an optional embedded
-  Flyway instance — see README's "Schema migrations" section for
+  Flyway instance — see `docs/guides/schema-migrations.md` for
   `platform.web.schema.management` and the sharp edges below.
 - `platform-security` — the security edge (`ClaimsPrincipalConverter` and its
   Cloudflare Access / OIDC / local-dev implementations, selected by

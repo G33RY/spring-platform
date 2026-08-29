@@ -57,8 +57,8 @@ the library is lazy and scoped: every `begin` call first deletes expired rows fo
 exact `(idempotency_key, principal_subject, endpoint)` triple only, never a table-wide
 sweep.
 
-**Deprecated resource path**: `classpath:platform/schema/V1__idempotency.sql` — byte-for-byte
-identical DDL, kept unchanged for projects still on the pre-0.3.0 copy-in workflow. Not
+**Deprecated resource path**: `classpath:platform/schema/V1__idempotency.sql` — identical
+DDL (only the header comment differs — the old copy still says "copy this file"), kept unchanged for projects still on the pre-0.3.0 copy-in workflow. Not
 read by the current auto-migration; removed in a future release.
 
 ## `roles` / `role_permissions` / `user_roles` (platform-security)

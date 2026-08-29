@@ -21,8 +21,9 @@ either gate alone:
    `Clock.systemUTC()`, `Clock.systemDefaultZone()`, `Clock.system(ZoneId)` — ten exact
    signatures, configured in [`config/detekt/detekt.yml`](../../config/detekt/detekt.yml).
 2. **`ClockDisciplineTest`** (ArchUnit, over compiled bytecode, one copy per module) —
-   the same ten signatures, checked against everything Spring's default bytecode scan
-   can reach — catches anything detekt's type-resolution pass might miss.
+   the same ten signatures, checked against the module's main classes imported via
+   ArchUnit's `importPackages` (with `DO_NOT_INCLUDE_TESTS`) — catches anything detekt's
+   type-resolution pass might miss.
 
 `platform-core`'s `GateAlignmentTest` reads `config/detekt/detekt.yml` at runtime and
 asserts its forbidden-method list is exactly equal to `ClockDisciplineTest`'s — the two
@@ -137,9 +138,11 @@ after `fixedAt`/`advance` rather than asserting against real wall-clock time.
   a fresh context) rather than assuming isolation.
 - `withZone(zone)` returns a **new** `MutableClock` wrapping the delegate's zone change —
   it does not mutate the receiver.
-- `PlatformClockAutoConfiguration.kt` and every module's `testFixtures/` package are the
-  **only** files exempt from the clock-discipline gates (`MutableClock`'s default
-  constructor argument and `reset()` legitimately construct a real system clock to start
-  from) — nowhere else, including test source outside `testFixtures`, is exempt from the
-  ArchUnit check (only detekt's `ForbiddenMethodCall`, which only ever runs on main
-  sources, naturally skips test code).
+- The exemptions from the clock-discipline gates are by **package**, not by directory:
+  `ClockDisciplineTest` excludes `com.g33ry.platform.observability.time..` (where
+  `PlatformClockAutoConfiguration` lives) and `com.g33ry.platform.observability.test..`
+  (`MutableClock`'s default constructor argument and `reset()` legitimately construct a
+  real system clock to start from). Neither gate scans test source at all: every
+  `ClockDisciplineTest` imports with `DO_NOT_INCLUDE_TESTS`, and detekt's
+  `ForbiddenMethodCall` only runs on main sources (`detektMain`). Main code in any other
+  package has no exemption.

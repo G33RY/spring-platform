@@ -9,7 +9,7 @@ layer.
 | --- | --- | --- |
 | `MutableClock` | `platform-observability` testFixtures | Any test that needs to control "now" — TTL expiry, key rotation, timestamp assertions. |
 | `PlatformSecurityArchRules` | `platform-security` testFixtures | Structural checks over your own app's compiled classes (JWT types stay at the edge, no raw `@PreAuthorize`). |
-| `LocalTokenMinter` | `platform-security` main (autowired when `edge=local`) | Minting real, signed JWTs in an integration test with no external identity provider. |
+| `LocalTokenMinter` | `platform-security` main (autowired when `edge=local` and the `local` or `test` profile is active) | Minting real, signed JWTs in an integration test with no external identity provider. |
 
 ```kotlin
 dependencies {

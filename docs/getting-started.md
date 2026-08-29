@@ -185,9 +185,10 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/greeting
 | --- | --- | --- |
 | Boot fails: `platform.security.edge must be set to one of: [cloudflare, oidc, local]` | `platform.security.edge` unset | Set it — there is no default. |
 | Boot fails: `platform.security.edge=local is only permitted with the 'local' or 'test' profile active` | `edge: local` with no `local`/`test` profile active | Add `spring.profiles.active: local`, or select a different edge. |
-| `401` on every request, even with a token | No `PrincipalDirectory` bean, or your directory returns `null` for this caller | Implement `PrincipalDirectory`; confirm the email/client id matches what your directory provisions. |
+| Context fails to start with `NoSuchBeanDefinitionException` for `PrincipalDirectory` | No `PrincipalDirectory` bean — every edge configuration requires one as a constructor argument | Implement `PrincipalDirectory` and register it as a bean. |
+| `401` on every request, even with a token | Your directory returns `null` for this caller | Confirm the email/client id matches what your directory provisions. |
 | Boot fails: `platform-web schema has 1 pending migration(s)... ` | `platform.web.schema.management` defaulted to `validate` against a fresh database | Set `management: migrate` for first boot (or run it as a separate migrate-as-job step). |
-| `Idempotency-Key` header seemingly ignored | No `JdbcTemplate` bean on the classpath, or `spring.datasource.*` never configured | The filter only registers once a real `JdbcTemplate` exists — check for the `idempotencyKeyFilter` bean. |
+| `Idempotency-Key` header seemingly ignored | No `IdempotencyStore` bean (the default `JdbcIdempotencyStore` needs a `JdbcTemplate`, i.e. `spring.datasource.*` configured), or `platform.web.idempotency.enabled=false` | The filter registers only when an `IdempotencyStore` bean exists and idempotency is enabled (default `true`) — check for the `idempotencyKeyFilter` bean. |
 | `/actuator/health` returns `401` | `platform.security.management.permitted-endpoints` was set to an empty list | An empty list denies *everything*, including the default probes — see [Authorization](guides/authorization.md#management-port). |
 
 More in [Troubleshooting](troubleshooting.md) and [FAQ](faq.md).
