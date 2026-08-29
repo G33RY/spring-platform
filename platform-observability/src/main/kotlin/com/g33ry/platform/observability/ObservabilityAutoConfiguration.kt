@@ -16,7 +16,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Import
 import java.time.Duration
 
 private const val SLO_FAST_MS = 100L
@@ -36,10 +35,11 @@ private val HTTP_SLO_BUCKETS =
  * `spring-boot-starter-aop` to actually enable `@Observed`), the default
  * [RequestContextContributor], and the [RequestContextMdcFilter] that applies every
  * registered contributor. Every bean is `@ConditionalOnMissingBean`, so a consuming
- * project can override any piece.
+ * project can override any piece. The `Clock` bean lives in its own, separately
+ * ordered [com.g33ry.platform.observability.time.PlatformClockAutoConfiguration] —
+ * see that class for why.
  */
 @AutoConfiguration
-@Import(com.g33ry.platform.observability.time.ClockConfiguration::class)
 @EnableConfigurationProperties(PlatformProperties::class)
 class ObservabilityAutoConfiguration {
     @Bean

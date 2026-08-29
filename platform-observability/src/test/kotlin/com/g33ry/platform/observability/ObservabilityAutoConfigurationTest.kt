@@ -2,6 +2,7 @@ package com.g33ry.platform.observability
 
 import com.g33ry.platform.observability.logging.PrincipalRequestContextContributor
 import com.g33ry.platform.observability.logging.RequestContextContributor
+import com.g33ry.platform.observability.time.PlatformClockAutoConfiguration
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.micrometer.observation.ObservationRegistry
 import io.micrometer.observation.aop.ObservedAspect
@@ -18,8 +19,15 @@ import java.time.Clock
 class ObservabilityAutoConfigurationTest {
     private val contextRunner =
         ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(ObservabilityAutoConfiguration::class.java))
-            .withUserConfiguration(MeterRegistryConfiguration::class.java, ObservationRegistryConfiguration::class.java)
+            .withConfiguration(
+                AutoConfigurations.of(
+                    PlatformClockAutoConfiguration::class.java,
+                    ObservabilityAutoConfiguration::class.java,
+                ),
+            ).withUserConfiguration(
+                MeterRegistryConfiguration::class.java,
+                ObservationRegistryConfiguration::class.java,
+            )
 
     @Test
     fun `wires a Clock, the default contributor, and the MDC filter`() {

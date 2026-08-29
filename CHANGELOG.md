@@ -8,6 +8,29 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-08-29
+
+### Fixed
+
+- `platform-web`: `PlatformWebAutoConfiguration` now carries
+  `@AutoConfigureAfter(DataSourceAutoConfiguration::class, JdbcTemplateAutoConfiguration::class)`,
+  fixing a bug where its `jdbcIdempotencyStore` bean's `@ConditionalOnBean(JdbcTemplate::class)`
+  was evaluated before Boot registered its own `JdbcTemplate`, so the condition was
+  always false and the entire `Idempotency-Key` filter silently never registered on a
+  real consumer's classpath — `@RequiresIdempotencyKey` endpoints accepted requests with
+  no key and replays executed twice.
+- `platform-observability`: the `Clock` bean moved out of `ObservabilityAutoConfiguration`
+  into its own `PlatformClockAutoConfiguration`, registered in
+  `AutoConfiguration.imports` with `@AutoConfigureOrder(Ordered.HIGHEST_PRECEDENCE)`, so
+  it is guaranteed to run before any other auto-configuration (in this library or a
+  consumer's) that itself declares `@ConditionalOnMissingBean(Clock::class)`.
+- `platform-core`/`platform-web`: `InvalidCursorException` is now a `PlatformException`
+  (`ErrorType` `paging.invalid_cursor`, `400`) instead of a plain `RuntimeException`, so
+  a tampered or malformed cursor renders as `400` through `FrameworkExceptionHandler`'s
+  generic tier instead of falling through to the catch-all `500`.
+- Publishing: every module now publishes a `-sources.jar` (`withSourcesJar()` in
+  `platform.publishing-conventions`) alongside its main and POM artifacts.
+
 ## [0.2.0] - 2026-08-28
 
 ### Added

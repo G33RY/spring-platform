@@ -35,16 +35,16 @@ style:
         value: 'java.lang.System.currentTimeMillis()'
       - reason: 'Inject Clock; nanoTime is not mockable'
         value: 'java.lang.System.nanoTime()'
-      - reason: 'Only platform-observability''s ClockConfiguration may construct a system clock'
+      - reason: 'Only platform-observability''s PlatformClockAutoConfiguration may construct a system clock'
         value: 'java.time.Clock.systemUTC()'
-      - reason: 'Only platform-observability''s ClockConfiguration may construct a system clock'
+      - reason: 'Only platform-observability''s PlatformClockAutoConfiguration may construct a system clock'
         value: 'java.time.Clock.systemDefaultZone()'
-      - reason: 'Only platform-observability''s ClockConfiguration may construct a system clock'
+      - reason: 'Only platform-observability''s PlatformClockAutoConfiguration may construct a system clock'
         value: 'java.time.Clock.system(java.time.ZoneId)'
     # The one production file allowed to construct the clock (platform-observability's
-    # ClockConfiguration bean), plus every module's testFixtures — MutableClock needs a
-    # real delegate clock to start from, and example apps' local-dev token minting reads
-    # real time too.
+    # PlatformClockAutoConfiguration bean), plus every module's testFixtures —
+    # MutableClock needs a real delegate clock to start from, and example apps'
+    # local-dev token minting reads real time too.
     excludes:
-      - '**/ClockConfiguration.kt'
+      - '**/PlatformClockAutoConfiguration.kt'
       - '**/testFixtures/**'

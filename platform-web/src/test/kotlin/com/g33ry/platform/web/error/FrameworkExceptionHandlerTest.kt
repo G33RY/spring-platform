@@ -6,6 +6,8 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import com.g33ry.platform.core.error.ErrorType
 import com.g33ry.platform.core.error.PlatformException
+import com.g33ry.platform.core.paging.Cursor
+import com.g33ry.platform.core.paging.CursorCodec
 import io.micrometer.tracing.Tracer
 import io.mockk.every
 import io.mockk.mockk
@@ -97,6 +99,12 @@ private class ExceptionThrowingController {
 
     @GetMapping("/boom")
     fun boom(): String = error("secret internal detail that must never leak")
+
+    @GetMapping("/cursor")
+    fun cursor(): String {
+        CursorCodec("signing-key".toByteArray()).decode(Cursor("tampered"))
+        return "unreachable"
+    }
 }
 
 class FrameworkExceptionHandlerTest {
@@ -211,6 +219,14 @@ class FrameworkExceptionHandlerTest {
             .perform(get("/test/error-response"))
             .andExpect(status().isServiceUnavailable)
             .andExpect(jsonPath("$.code").value("request.rejected"))
+    }
+
+    @Test
+    fun `a tampered cursor renders as 400, not the catch-all 500`() {
+        mockMvc
+            .perform(get("/test/cursor"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("paging.invalid_cursor"))
     }
 
     @Test

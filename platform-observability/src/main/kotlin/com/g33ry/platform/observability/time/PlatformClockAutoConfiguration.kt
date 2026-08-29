@@ -1,9 +1,11 @@
 package com.g33ry.platform.observability.time
 
+import org.springframework.boot.autoconfigure.AutoConfiguration
+import org.springframework.boot.autoconfigure.AutoConfigureOrder
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
+import org.springframework.core.Ordered
 import java.time.Clock
 
 /**
@@ -16,9 +18,15 @@ import java.time.Clock
  * configuration overrides this bean (e.g. with [com.g33ry.platform.observability.test.MutableClock],
  * shipped in this artifact's testFixtures) — `@ConditionalOnMissingBean` means any
  * `Clock` bean a project defines itself always wins.
+ *
+ * Its own top-level `@AutoConfiguration`, ordered [Ordered.HIGHEST_PRECEDENCE]: any
+ * other auto-configuration — in this library or a consumer's — that itself declares
+ * `@ConditionalOnMissingBean(Clock::class)` must see this bean already registered, or
+ * that condition evaluates before the `Clock` exists and is silently skipped.
  */
-@Configuration
-class ClockConfiguration {
+@AutoConfiguration
+@AutoConfigureOrder(Ordered.HIGHEST_PRECEDENCE)
+class PlatformClockAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(Clock::class)
     @ConditionalOnProperty(name = ["platform.clock"], havingValue = "system", matchIfMissing = true)

@@ -33,8 +33,10 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
   `platform.security.edge`), `PermissionRegistry`, `@HasAuthority`, the one API
   filter chain plus the management-port chain (`SecurityConfiguration`). Ships
   `PlatformSecurityArchRules` in its `testFixtures`.
-- `platform-observability` — the `Clock` bean (`ClockConfiguration`), common metric
-  tags, HTTP SLO buckets, `ObservedAspect`, the request-context MDC filter
+- `platform-observability` — the `Clock` bean (`PlatformClockAutoConfiguration`, its own
+  `@AutoConfigureOrder(HIGHEST_PRECEDENCE)` auto-configuration so it registers before any
+  other auto-configuration that conditionally depends on a `Clock`), common metric tags,
+  HTTP SLO buckets, `ObservedAspect`, the request-context MDC filter
   (`RequestContextContributor`); ships `MutableClock` in its `testFixtures`.
 - `examples/single-tenant`, `examples/multi-tenant` — runnable Spring Boot apps proving
   both shapes boot on the same libraries; `multi-tenant` is the worked example for
@@ -72,7 +74,7 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
 No `Instant.now()` (or `LocalDate.now()`, `System.currentTimeMillis()`,
 `Clock.systemUTC()`, etc. — the full forbidden list is in
 `config/detekt/detekt.yml`) anywhere in main source, ever. Every timestamp comes from an
-injected `java.time.Clock` bean (`platform-observability`'s `ClockConfiguration`).
+injected `java.time.Clock` bean (`platform-observability`'s `PlatformClockAutoConfiguration`).
 Enforced two independent ways in every module — a `ClockDisciplineTest` (ArchUnit,
 compiled bytecode) and detekt's `ForbiddenMethodCall` (type resolution, `detektMain`
 only) — with a `GateAlignmentTest` in `platform-core` proving the two lists agree.
@@ -145,6 +147,25 @@ allowed hits are KDoc describing this pattern. See
   `platform-web`'s `idempotencyKeyFilter` and `platform-security`'s
   `PermissionRegistry` do this, to find declared authorities/idempotency
   requirements). Inject with `@Qualifier("requestMappingHandlerMapping")`.
+- **`@ConditionalOnBean(SomeType::class)` on an `@AutoConfiguration` bean is evaluated
+  against whatever is registered when THAT auto-configuration class is processed, not
+  against the final context** — with no `@AutoConfigureAfter` pointing at whichever
+  auto-configuration creates `SomeType`, the condition can run first and always see
+  nothing. `platform-web`'s `jdbcIdempotencyStore` (`@ConditionalOnBean(JdbcTemplate::class)`)
+  needs `@AutoConfigureAfter(DataSourceAutoConfiguration::class, JdbcTemplateAutoConfiguration::class)`
+  on `PlatformWebAutoConfiguration` for this reason. When adding a new
+  `@ConditionalOnBean` to any module's auto-configuration, check whether the bean it
+  depends on comes from another auto-configuration and add the matching
+  `@AutoConfigureAfter` — test with the real producing auto-configuration in the
+  `ApplicationContextRunner`, not a bean supplied directly in test config, or the
+  ordering bug goes unnoticed (see `platform-web`'s
+  `IdempotencyAutoConfigurationOrderingTest` vs. `PlatformWebAutoConfigurationTest`).
+- **`DataSourceAutoConfiguration`'s `PooledDataSourceCondition` needs a connection-pool
+  implementation (HikariCP, Tomcat, dbcp2, or Oracle UCP) on the classpath** to build a
+  `DataSource` from `spring.datasource.*` properties — `platform-web` depends on plain
+  `spring-jdbc`, not `spring-boot-starter-jdbc`, so it doesn't pull one in transitively.
+  A test that drives `DataSourceAutoConfiguration` directly (rather than supplying its
+  own `JdbcTemplate`/`DataSource` bean) needs `testImplementation(libs.hikaricp)`.
 
 ## Maintaining this file
 

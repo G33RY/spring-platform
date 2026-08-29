@@ -38,6 +38,11 @@ dependencies {
     testImplementation(libs.archunit.junit5)
     testImplementation(libs.micrometer.tracing)
     testImplementation(libs.postgresql)
+    // DataSourceAutoConfiguration's PooledDataSourceCondition needs a connection-pool
+    // implementation on the classpath to create a DataSource from spring.datasource.*
+    // properties - platform-web itself depends on plain spring-jdbc (not
+    // spring-boot-starter-jdbc, which would pull this in transitively).
+    testImplementation(libs.hikaricp)
     testImplementation(platform(libs.testcontainers.bom))
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)

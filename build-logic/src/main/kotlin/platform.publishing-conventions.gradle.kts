@@ -1,5 +1,10 @@
 plugins {
+    java
     `maven-publish`
+}
+
+java {
+    withSourcesJar()
 }
 
 publishing {

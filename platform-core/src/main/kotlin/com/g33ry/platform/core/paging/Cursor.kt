@@ -1,5 +1,7 @@
 package com.g33ry.platform.core.paging
 
+import com.g33ry.platform.core.error.ErrorType
+import com.g33ry.platform.core.error.PlatformException
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets.UTF_8
@@ -9,6 +11,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 private const val ALGORITHM = "HmacSHA256"
+private const val HTTP_BAD_REQUEST = 400
 private val ENCODER: Base64.Encoder = Base64.getUrlEncoder().withoutPadding()
 private val DECODER: Base64.Decoder = Base64.getUrlDecoder()
 
@@ -24,14 +27,23 @@ value class Cursor(
     val token: String,
 )
 
+enum class CursorError(
+    override val code: String,
+    override val status: Int,
+) : ErrorType {
+    INVALID_CURSOR("paging.invalid_cursor", HTTP_BAD_REQUEST),
+}
+
 /**
  * A [Cursor] whose signature does not verify against the current or any previous key,
  * or whose token is not well-formed. Thrown for both a tampered cursor and a garbled
- * or expired one — a client-supplied cursor is untrusted input either way.
+ * or expired one — a client-supplied cursor is untrusted input either way. A
+ * [PlatformException] so a web layer's generic exception-handling tier renders it as
+ * `400` — this is caller (client) error, not a server fault.
  */
 class InvalidCursorException(
     message: String,
-) : RuntimeException(message)
+) : PlatformException(CursorError.INVALID_CURSOR, message)
 
 /**
  * Signs and verifies [Cursor]s with HMAC-SHA256.

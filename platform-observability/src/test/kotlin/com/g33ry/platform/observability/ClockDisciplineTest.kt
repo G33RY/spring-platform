@@ -14,15 +14,15 @@ import java.time.ZonedDateTime
 
 /**
  * The clock rule, enforced against compiled bytecode. The two sanctioned exceptions are
- * [com.g33ry.platform.observability.time.ClockConfiguration] (the one production file
- * allowed to construct a system clock) and this module's own testFixtures
- * ([com.g33ry.platform.observability.test.MutableClock] needs a real delegate to start
- * from). See platform-core's `GateAlignmentTest` for the proof that detekt's
- * `ForbiddenMethodCall` forbids the same signatures.
+ * [com.g33ry.platform.observability.time.PlatformClockAutoConfiguration] (the one
+ * production file allowed to construct a system clock) and this module's own
+ * testFixtures ([com.g33ry.platform.observability.test.MutableClock] needs a real
+ * delegate to start from). See platform-core's `GateAlignmentTest` for the proof that
+ * detekt's `ForbiddenMethodCall` forbids the same signatures.
  */
 class ClockDisciplineTest {
     @Test
-    fun `nobody outside ClockConfiguration or testFixtures calls the system clock`() {
+    fun `nobody outside PlatformClockAutoConfiguration or testFixtures calls the system clock`() {
         val classes =
             ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
