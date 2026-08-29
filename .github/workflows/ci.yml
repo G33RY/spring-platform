@@ -34,6 +34,12 @@ jobs:
       - name: Run ./gradlew check
         run: ./gradlew check --stacktrace
 
+      # Every <!-- include: path -->-marked code sample in docs/ must be a byte-for-byte
+      # copy of the source it cites, so a doc sample can never silently drift from the
+      # compiling code it claims to show. See scripts/verify_doc_includes.py.
+      - name: Verify doc code samples match their source
+        run: python3 scripts/verify_doc_includes.py
+
       # Proves publish.yml's own `./gradlew check publish` will actually work on
       # a tagged release — every publication resolves and writes to the local
       # repository, without needing GitHub Packages credentials in this job.

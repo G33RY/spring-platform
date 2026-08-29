@@ -209,13 +209,29 @@ testImplementation(testFixtures("com.g33ry.platform:platform-security:<version>"
 
 ## Testing it
 
+`examples/single-tenant`'s `reporting-service` principal holds `app:greeting:read` but
+not `app:orders:charge` (see [`InMemoryPrincipalDirectory`](authentication.md#principaldirectory-you-implement-this))
+— [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt)
+uses exactly that to prove a valid-but-under-permissioned caller gets `403`:
+
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L92-L107 -->
 ```kotlin
-@Test
-fun `an endpoint with the wrong authority is forbidden`() {
-    val token = localTokenMinter.mintForHuman("read-only-user@example.com")
-    val response = restTemplate.exchange("/api/v1/admin", HttpMethod.POST, HttpEntity(headers), String::class.java)
-    assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
-}
+    @Test
+    fun `a caller without the charge authority is forbidden`() {
+        val token = localTokenMinter.mintForService("reporting-service")
+        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
+
+        val response =
+            restTemplate.exchange(
+                "/api/v1/orders/4/charge",
+                HttpMethod.POST,
+                HttpEntity("""{"amount":1000}""", headers),
+                String::class.java,
+            )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.body).contains("auth.forbidden")
+    }
 ```
 
 See [`PlatformSecurityIntegrationTest`](../../platform-security/src/test/kotlin/com/g33ry/platform/security/PlatformSecurityIntegrationTest.kt)

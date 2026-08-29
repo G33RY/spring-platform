@@ -33,17 +33,50 @@ collides.
 
 ## How
 
+The real endpoint below is from [`examples/single-tenant`](../../examples/single-tenant) — it compiles as part of this repository's own build, and [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt) exercises every case on this page against it.
+
+<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt -->
 ```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.security.authz.HasAuthority
+import com.g33ry.platform.web.idempotency.RequiresIdempotencyKey
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+/**
+ * Demonstrates the Idempotency-Key filter on a write endpoint - see
+ * docs/guides/idempotency.md. A real charge would call out to a payment provider; this
+ * one just echoes the amount back, in-memory, to keep the example self-contained.
+ */
 @RestController
+@RequestMapping("/api/v1")
 class OrdersController {
     @PostMapping("/orders/{id}/charge")
+    @HasAuthority("app:orders:charge")
     @RequiresIdempotencyKey
-    fun charge(@PathVariable id: String, @RequestBody request: ChargeRequest): ChargeResponse { /* ... */ }
+    fun charge(
+        @PathVariable id: String,
+        @RequestBody request: ChargeRequest,
+    ): ChargeResponse = ChargeResponse(orderId = id, amount = request.amount, status = "CHARGED")
 }
+
+data class ChargeRequest(
+    val amount: Int,
+)
+
+data class ChargeResponse(
+    val orderId: String,
+    val amount: Int,
+    val status: String,
+)
 ```
 
 ```bash
-curl -X POST /orders/1/charge -H "Idempotency-Key: 6f8a..." -d '{"amount":1000}'
+curl -X POST /api/v1/orders/1/charge -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: 6f8a..." -H "Content-Type: application/json" -d '{"amount":1000}'
 ```
 
 Without `@RequiresIdempotencyKey`, a request missing the header simply proceeds with no
@@ -128,35 +161,56 @@ index for that job — this is explicitly stated in the DDL's own comment.
 
 ## Testing it
 
+Full-stack tests against the real `OrdersController` above, from
+[`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt):
+
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L39-L52 -->
 ```kotlin
-private lateinit var clock: MutableClock
+    @Test
+    fun `a retry with the same key and body replays the original response`() {
+        val token = localTokenMinter.mintForHuman("demo@example.com")
+        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
+        val body = HttpEntity("""{"amount":1000}""", headers)
 
-@BeforeEach
-fun setUp() {
-    clock = MutableClock().apply { fixedAt(Instant.parse("2026-08-28T12:00:00Z")) }
-}
+        val first = restTemplate.exchange("/api/v1/orders/1/charge", HttpMethod.POST, body, String::class.java)
+        assertThat(first.statusCode).isEqualTo(HttpStatus.OK)
 
-@Test
-fun `a retry with the same key and body replays the original response`() {
-    val first = mockMvc.perform(post("/orders/1/charge").header("Idempotency-Key", "k1").content(body))
-        .andExpect(status().isCreated).andReturn()
-    val second = mockMvc.perform(post("/orders/1/charge").header("Idempotency-Key", "k1").content(body))
-        .andExpect(status().isCreated)
-        .andExpect(header().string("Idempotent-Replayed", "true"))
-        .andReturn()
-    assertThat(second.response.contentAsByteArray).isEqualTo(first.response.contentAsByteArray)
-}
-
-@Test
-fun `an expired completed row is not replayed - a new attempt reprocesses`() {
-    // ... seed a COMPLETED row via store.begin/store.complete at clock's current instant ...
-    clock.advance(Duration.ofHours(24).plusSeconds(1))
-    // ... the same key now reprocesses instead of replaying ...
-}
+        val second = restTemplate.exchange("/api/v1/orders/1/charge", HttpMethod.POST, body, String::class.java)
+        assertThat(second.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(second.headers.getFirst("Idempotent-Replayed")).isEqualTo("true")
+        assertThat(second.body).isEqualTo(first.body)
+    }
 ```
 
-See [Testing](../testing.md) for the general pattern of driving `MutableClock` across a
-sequence of requests.
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L54-L75 -->
+```kotlin
+    @Test
+    fun `the same key with a different body is rejected as a payload mismatch`() {
+        val token = localTokenMinter.mintForHuman("demo@example.com")
+        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
+
+        restTemplate.exchange(
+            "/api/v1/orders/2/charge",
+            HttpMethod.POST,
+            HttpEntity("""{"amount":1000}""", headers),
+            String::class.java,
+        )
+        val second =
+            restTemplate.exchange(
+                "/api/v1/orders/2/charge",
+                HttpMethod.POST,
+                HttpEntity("""{"amount":2000}""", headers),
+                String::class.java,
+            )
+
+        assertThat(second.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
+        assertThat(second.body).contains("request.idempotency_payload_mismatch")
+    }
+```
+
+The same test class also covers a missing-key `400` and a missing-authority `403` — see
+the full file. For controlling *time* across a test (TTL expiry, key rotation), see
+[Clock discipline](clock.md#mutableclock-in-tests) and [Testing](../testing.md).
 
 ## Gotchas
 

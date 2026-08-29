@@ -77,6 +77,12 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
   `OutOfMemoryError: Metaspace` during detekt's type-resolution pass (`detektMain`);
   384m is the minimum found to make `./gradlew check` pass. Heap stays at 768m. If
   detekt OOMs again after adding modules, raise metaspace first, not heap.
+- **Doc code samples**: any code sample in `docs/` that claims to be real (not
+  explicitly illustrative) must be a literal excerpt of a file under `examples/` or a
+  test, marked with `<!-- include: path[#Lx-Ly] -->` immediately before its fence.
+  `python3 scripts/verify_doc_includes.py` (also run in CI) fails if the fenced content
+  drifts from the cited source — when you change a file a doc excerpt cites, either the
+  excerpt or the line-range in its marker needs updating too.
 
 ## The clock rule
 

@@ -179,7 +179,15 @@ class GreetingController {
 ```
 
 Provisions two callers in `InMemoryPrincipalDirectory`: a human (`demo@example.com`) and
-a service client (`reporting-service`), both granted `app:greeting:read`.
+a service client (`reporting-service`). `demo@example.com` additionally holds
+`app:orders:charge` and `app:settings:manage`; `reporting-service` does not — so the app
+also has two more endpoints demonstrating features this page's siblings cover in depth:
+`OrdersController` (`POST /api/v1/orders/{id}/charge`, `@RequiresIdempotencyKey` — see
+[Idempotency](guides/idempotency.md)) and `SettingsController` (`GET`/`PUT /api/v1/settings`,
+`ETagSupport` — see [ETag](guides/etag.md)). Both are exercised end to end by
+`OrdersControllerTest` and `SettingsControllerTest`, including the `403` a caller without
+the right authority gets from `OrdersController` (see
+[Authorization: Testing it](guides/authorization.md#testing-it)).
 
 ### multi-tenant: the same shape, plus three tenancy pieces
 
@@ -243,20 +251,31 @@ service caller, and that an unprovisioned-but-validly-signed token gets `401` wi
 
 multi-tenant's test is the direct proof of tenant isolation:
 
+<!-- include: examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/MultiTenantApplicationTest.kt#L30-L52 -->
 ```kotlin
-@Test
-fun `an acme caller sees only acme's notes`() {
-    val token = localTokenMinter.mintForHuman("acme-demo@example.com")
-    val response = restTemplate.exchange("/api/v1/notes", HttpMethod.GET, HttpEntity(headers), String::class.java)
-    assertThat(response.body).contains("Acme").doesNotContain("Globex")
-}
+    @Test
+    fun `an acme caller sees only acme's notes`() {
+        val token = localTokenMinter.mintForHuman("acme-demo@example.com")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
 
-@Test
-fun `a globex caller sees a disjoint set of notes from acme`() {
-    val token = localTokenMinter.mintForHuman("globex-demo@example.com")
-    val response = restTemplate.exchange("/api/v1/notes", HttpMethod.GET, HttpEntity(headers), String::class.java)
-    assertThat(response.body).contains("Globex").doesNotContain("Acme")
-}
+        val response =
+            restTemplate.exchange("/api/v1/notes", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("Acme").doesNotContain("Globex")
+    }
+
+    @Test
+    fun `a globex caller sees a disjoint set of notes from acme`() {
+        val token = localTokenMinter.mintForHuman("globex-demo@example.com")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+
+        val response =
+            restTemplate.exchange("/api/v1/notes", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("Globex").doesNotContain("Acme")
+    }
 ```
 
 ### Run them

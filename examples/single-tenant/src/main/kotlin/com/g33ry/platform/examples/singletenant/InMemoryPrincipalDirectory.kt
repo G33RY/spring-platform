@@ -18,7 +18,12 @@ class InMemoryPrincipalDirectory : PrincipalDirectory {
                 AppPrincipal(
                     subject = "demo@example.com",
                     kind = PrincipalKind.HUMAN,
-                    authorities = setOf(AppPermission.GREETING_READ.authority),
+                    authorities =
+                        setOf(
+                            AppPermission.GREETING_READ.authority,
+                            AppPermission.ORDERS_CHARGE.authority,
+                            AppPermission.SETTINGS_MANAGE.authority,
+                        ),
                 ),
         )
 

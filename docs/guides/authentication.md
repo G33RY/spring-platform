@@ -190,15 +190,54 @@ interface PrincipalDirectory {
 ```
 
 This library **never provides an implementation** — it only calls yours with a verified
-claim and renders whatever `AppPrincipal` comes back:
+claim and renders whatever `AppPrincipal` comes back. The real implementation from
+[`examples/single-tenant`](../../examples/single-tenant), hardcoded for the example but
+otherwise no different in kind from a production app backed by a real user store:
 
+<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/InMemoryPrincipalDirectory.kt -->
 ```kotlin
-@Component
-class MyPrincipalDirectory(private val users: UserRepository) : PrincipalDirectory {
-    override fun findHumanByEmail(email: String): AppPrincipal? =
-        users.findByEmail(email)?.let { AppPrincipal(subject = it.email, kind = PrincipalKind.HUMAN, authorities = it.authorities()) }
+package com.g33ry.platform.examples.singletenant
 
-    override fun findServiceClient(clientId: String): AppPrincipal? = null // this app has no service callers
+import com.g33ry.platform.core.security.AppPrincipal
+import com.g33ry.platform.core.security.PrincipalKind
+import com.g33ry.platform.security.edge.PrincipalDirectory
+import org.springframework.stereotype.Component
+
+/**
+ * A hardcoded directory for this example. A real app backs [PrincipalDirectory] with its
+ * own user store — this library never looks permissions up itself, so this class is
+ * entirely application code, no different in kind from what a production app writes.
+ */
+@Component
+class InMemoryPrincipalDirectory : PrincipalDirectory {
+    private val humans =
+        mapOf(
+            "demo@example.com" to
+                AppPrincipal(
+                    subject = "demo@example.com",
+                    kind = PrincipalKind.HUMAN,
+                    authorities =
+                        setOf(
+                            AppPermission.GREETING_READ.authority,
+                            AppPermission.ORDERS_CHARGE.authority,
+                            AppPermission.SETTINGS_MANAGE.authority,
+                        ),
+                ),
+        )
+
+    private val services =
+        mapOf(
+            "reporting-service" to
+                AppPrincipal(
+                    subject = "reporting-service",
+                    kind = PrincipalKind.SERVICE,
+                    authorities = setOf(AppPermission.GREETING_READ.authority),
+                ),
+        )
+
+    override fun findHumanByEmail(email: String): AppPrincipal? = humans[email]
+
+    override fun findServiceClient(clientId: String): AppPrincipal? = services[clientId]
 }
 ```
 
@@ -236,24 +275,25 @@ provisioned." `403` covers: valid, provisioned, but missing the required authori
 
 ## Testing it
 
-```kotlin
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("local")
-class MyApplicationTest {
-    @Autowired lateinit var localTokenMinter: LocalTokenMinter
-    @Autowired lateinit var restTemplate: TestRestTemplate
+The real test from [`SingleTenantApplicationTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt):
 
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt#L31-L41 -->
+```kotlin
     @Test
-    fun `authorized caller succeeds`() {
+    fun `boots and serves the greeting endpoint for an authorized principal`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
         val headers = HttpHeaders().apply { setBearerAuth(token) }
-        val response = restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        val response =
+            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("demo@example.com")
     }
-}
 ```
 
-The full working example: [`examples/single-tenant`](../../examples/single-tenant) — see
+The full working example, including the `@SpringBootTest`/`@Testcontainers` class
+setup: [`examples/single-tenant`](../../examples/single-tenant) — see
 [Worked example](../advanced.md#worked-example-walkthrough).
 
 ## Gotchas
