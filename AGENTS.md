@@ -10,7 +10,9 @@ artifacts every backend project in this organisation consumes: `platform-core` (
 Spring dependency), `platform-web`, `platform-security`, `platform-observability`. Full
 design rationale: [`docs/adr/0001-design.md`](docs/adr/0001-design.md). The
 tenant-agnostic design rule (the one rule that shapes every artifact): see
-[`docs/tenancy.md`](docs/tenancy.md). User-facing usage: [`README.md`](README.md).
+[`docs/tenancy.md`](docs/tenancy.md). User-facing usage: [`README.md`](README.md). Full
+developer documentation (a guide per feature, config/API/schema reference, operations,
+testing, troubleshooting): [`docs/index.md`](docs/index.md).
 
 This repository's build, quality, and publishing conventions deliberately mirror its
 sibling library [`durable-tasks`](https://github.com/G33RY/durable-tasks) — same

@@ -1,0 +1,236 @@
+# Authorization
+
+Module: `platform-security` (`com.g33ry.platform.security.authz`,
+`com.g33ry.platform.security.chain`).
+
+Once a request has an `AppPrincipal` (see [Authentication](authentication.md)), two
+questions remain: does *this endpoint* require a specific authority, and does the
+*caller* hold it? spring-platform answers both at compile-ish time (a typo'd authority
+string fails your build's boot smoke test, not a customer's request) and at request time
+(a `@PreAuthorize` check Spring Security already knows how to enforce).
+
+## `@HasAuthority`
+
+### Why
+
+A raw `@PreAuthorize("hasAuthority('...')")` string is unchecked — nothing catches a
+typo, a stale authority after a rename, or an endpoint that requires a permission your
+app never declared. `@HasAuthority` is a templated meta-annotation over the same
+mechanism, PLUS a boot-time catalogue check.
+
+### How
+
+```kotlin
+@RestController
+@RequestMapping("/api/v1")
+class GreetingController {
+    @GetMapping("/greeting")
+    @HasAuthority("app:greeting:read")
+    fun greeting(principal: AppPrincipal): GreetingResponse = GreetingResponse("Hello, ${principal.subject}")
+}
+```
+
+`@HasAuthority("app:greeting:read")` **is** `@PreAuthorize("hasAuthority('app:greeting:read')")`
+— no custom `AuthorizationManager`, no per-call SpEL. It can target a method or an
+entire class (every endpoint in the class then requires that authority). An endpoint
+with no `@HasAuthority` still requires authentication (default-deny — see below), just
+no specific authority.
+
+### Declaring your permission catalogue
+
+```kotlin
+enum class AppPermission(override val authority: String) : Permission {
+    GREETING_READ("app:greeting:read"),
+}
+
+@Configuration
+class AppPermissionsConfiguration {
+    @Bean
+    fun appPermissions(): PermissionSet = PermissionSet(AppPermission.entries)
+}
+```
+
+`Permission` (one property, `authority: String`) lives in `platform-core` — no instances
+ship with the library. Each module or app declares its own catalogue as a typed enum
+implementing it, and exposes it as a `PermissionSet` bean. Every `PermissionSet` bean in
+the context is collected at boot.
+
+## `PermissionRegistry`
+
+### What it validates
+
+`PermissionRegistry` is an `ApplicationRunner` — it runs before the application is
+marked ready, so a failing check never serves a single request. It validates **two**
+directions:
+
+1. **Every authority in `role_permissions` is declared.** If a role grants an authority
+   no `PermissionSet` bean declares:
+   ```
+   Unknown authorities in role_permissions: [test:unknown]
+   ```
+2. **Every `@HasAuthority` on a mapped endpoint is declared** (checked on the method,
+   and — for a class-level annotation — on the declaring bean's type):
+   ```
+   Endpoints require undeclared authorities: [test:unmapped]
+   ```
+
+It does **not** check the reverse: a declared permission no role currently grants is
+fine — roles are composed in an admin screen after deploy, so an unused-so-far
+permission is a normal, expected state right after adding a feature.
+
+### Configuration
+
+No property — `PermissionRegistry` is unconditional whenever `platform-security` is on
+the classpath (override the bean with `@ConditionalOnMissingBean` if you need to
+customize it).
+
+### Behaviour under failure
+
+Both checks throw `IllegalStateException` from `run()` — the Spring context fails to
+start, with the exact message above. There is no partial-start / degraded mode.
+
+## The roles schema — how an app composes roles
+
+```sql
+CREATE TABLE roles (name text PRIMARY KEY, description text NOT NULL, system boolean NOT NULL DEFAULT false);
+CREATE TABLE role_permissions (role_name text NOT NULL REFERENCES roles (name) ON DELETE CASCADE, authority text NOT NULL, PRIMARY KEY (role_name, authority));
+CREATE TABLE user_roles (subject text NOT NULL, role_name text NOT NULL REFERENCES roles (name), PRIMARY KEY (subject, role_name));
+```
+
+Full column reference: [`docs/reference/schema.md`](../reference/schema.md#roles-role_permissions-user_roles-platform-security).
+
+**Important**: this schema is read **only at boot**, by `PermissionRegistry`'s
+consistency check — nothing in `platform-security` joins `user_roles`/`role_permissions`
+at request time to compute a caller's live authorities. If you want these tables to be
+the actual source of `AppPrincipal.authorities`, your own
+[`PrincipalDirectory`](authentication.md#principaldirectory-you-implement-this)
+implementation must query them itself (directly, or through your own cached read model)
+— the library only uses them to catch a typo or a stale reference before it reaches
+production.
+
+## The API chain
+
+One `SecurityFilterChain`, active in every environment, for every edge:
+
+- **Stateless**: `SessionCreationPolicy.STATELESS` — no session, no cookie-based auth.
+- **CSRF disabled** — safe *only* because authentication is a header the browser never
+  adds by itself (no cookie fallback, no session). Re-enable it yourself if either
+  changes for your deployment.
+- **Security headers**: `Content-Security-Policy: default-src 'none'`, HSTS with
+  `includeSubDomains`, `X-Frame-Options: DENY`.
+- **CORS**: built from `platform.security.cors.*` (see below).
+- **Default-deny**: `anyRequest().authenticated()` — a new endpoint is closed until you
+  explicitly relax it. The failure mode of forgetting to add `@HasAuthority` is a
+  support ticket ("I get a 401"), not a breach.
+- **401/403** both render as `Problems`/`ProblemDetail`, wired to both the
+  OAuth2-resource-server entry point (the token-present failure path: bad signature,
+  expired, not provisioned) and the general `exceptionHandling` entry point (the
+  no-token path) — so a denial looks identical no matter which layer produced it.
+
+If no edge is selected, `apiChain`'s required `EdgeJwtCustomizer` constructor parameter
+has no bean to inject — the context fails to start. It never silently opens.
+
+### CORS
+
+```yaml
+platform:
+  security:
+    cors:
+      allowed-origins: ["https://app.example.com"]
+      allowed-methods: [GET, POST, PUT, PATCH, DELETE]  # default
+      allowed-headers: ["*"]                             # default
+      allow-credentials: false                            # default
+```
+
+`allowed-origins` defaults to an empty list — meaning no cross-origin browser access is
+configured until you set it.
+
+## Management port
+
+The management chain (Actuator, on `management.server.port`) is evaluated **first**,
+matched by `EndpointRequest.toAnyEndpoint()` rather than by port — Spring Boot does not
+isolate filter chains per port, so both chains see every request regardless of which
+port it arrived on.
+
+```yaml
+platform:
+  security:
+    management:
+      permitted-endpoints: [health, info, prometheus, durabletasks]  # default: [health, info, prometheus]
+```
+
+Everything on the allow-list is open with **no authentication**; everything else on this
+chain is a hard `denyAll()`. Widen the list deliberately, for a deployment where the
+management port is genuinely network-restricted (reachable only inside the
+cluster/VPC) — never expose it publicly.
+
+**An empty list denies everything, including `health`** — it does not fall back to
+"match everything." (`EndpointRequest.to(vararg)` called with an empty array actually
+means "match every mapped endpoint," which is the opposite of what an empty allow-list
+should mean — platform-security special-cases this with its own never-match matcher.
+See [Troubleshooting](../troubleshooting.md) if `/actuator/health` unexpectedly 401s.)
+
+## `PlatformSecurityArchRules`
+
+Shipped in `platform-security`'s `testFixtures` — two structural rules you can run
+against your **own** application's compiled classes, the same way the library runs them
+against itself:
+
+```kotlin
+class ArchitectureTest {
+    private val classes = ClassFileImporter()
+        .withImportOption(ImportOption.DoNotIncludeTests())
+        .importPackages("com.acme.myapp")
+
+    @Test
+    fun `no JWT type leaks outside an edge package`() {
+        PlatformSecurityArchRules.jwtStaysAtTheEdge.check(classes)
+    }
+
+    @Test
+    fun `no raw PreAuthorize outside an authz package`() {
+        PlatformSecurityArchRules.noRawPreAuthorize.check(classes)
+    }
+}
+```
+
+| Rule | Enforces | Because |
+| --- | --- | --- |
+| `jwtStaysAtTheEdge` | No class outside a package with an `edge` segment (`..edge..`) depends on any `org.springframework.security.oauth2..` type. | Only the edge adapter should know how callers authenticate. |
+| `noRawPreAuthorize` | No class outside a package with an `authz` segment (`..authz..`) depends on `@PreAuthorize`/`@PostAuthorize`. | A raw `@PreAuthorize` bypasses `PermissionRegistry`'s catalogue check — always use `@HasAuthority`. |
+
+Add the dependency and match the same package-naming convention (put your edge
+implementations under a package segment literally named `edge`, your authorization code
+under `authz`) for these rules to mean anything against your own code:
+
+```kotlin
+testImplementation(testFixtures("com.g33ry.platform:platform-security:<version>"))
+```
+
+## Testing it
+
+```kotlin
+@Test
+fun `an endpoint with the wrong authority is forbidden`() {
+    val token = localTokenMinter.mintForHuman("read-only-user@example.com")
+    val response = restTemplate.exchange("/api/v1/admin", HttpMethod.POST, HttpEntity(headers), String::class.java)
+    assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+}
+```
+
+See [`PlatformSecurityIntegrationTest`](../../platform-security/src/test/kotlin/com/g33ry/platform/security/PlatformSecurityIntegrationTest.kt)
+for the library's own full-chain test, and [Testing](../testing.md) for the general
+pattern.
+
+## Gotchas
+
+- `@HasAuthority`'s value is a plain string, not a typed `Permission` reference — a
+  Kotlin/Java annotation attribute can't be an interface type. Safety comes entirely
+  from `PermissionRegistry`'s boot-time check, not from the compiler.
+- If you inject `RequestMappingHandlerMapping` yourself (as `PermissionRegistry` does),
+  qualify it: `@Qualifier("requestMappingHandlerMapping")`. Actuator's
+  `@ControllerEndpoint` support registers a second bean of the same type
+  (`controllerEndpointHandlerMapping`), which otherwise makes the injection ambiguous.
+- Widening `permitted-endpoints` is a real security decision, not a config convenience —
+  every id you add there is reachable with **zero** authentication on the management
+  port.

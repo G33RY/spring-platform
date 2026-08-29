@@ -1,0 +1,326 @@
+# API reference
+
+The public types in each module, grouped by package, with their contracts: what a
+`null` return means, thread-safety, and when an exception is thrown. This page favors
+precision over prose — for the "why" and worked examples, see the linked guide.
+
+## `platform-core`
+
+No Spring dependency. Every type here is safe to use from a batch job, a CLI, or any
+non-Spring service.
+
+### `com.g33ry.platform.core.error`
+
+**`ErrorType`** — interface.
+```kotlin
+interface ErrorType {
+    val code: String
+    val status: Int
+    val message: String // default: code's last dot-segment, underscores→spaces, first char capitalized
+}
+```
+`status` is a plain `Int`, not `HttpStatus` — platform-core has no Spring dependency;
+`platform-web`'s renderer converts with `HttpStatus.valueOf(errorType.status)`.
+Implementations are expected to be `enum class`es — immutable, thread-safe by
+construction. `message` has a working default; override it to supply your own sentence.
+
+**`PlatformException`** — `open class`, extends `RuntimeException`.
+```kotlin
+open class PlatformException(
+    val errorType: ErrorType,
+    override val message: String = errorType.message,
+    val properties: Map<String, Any?> = emptyMap(),
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
+```
+`properties` goes to the wire **verbatim** via `platform-web`'s `Problems` — never put
+internal state or another user's data in it. Subclass only when a payload shape
+recurs across multiple throw sites (see `InvalidCursorException`, `ETagMismatchException`);
+an error with no extra data just throws `PlatformException(SomeError.CODE)` directly. No
+`equals`/`hashCode` override. See [Errors and Problems](../guides/errors-and-problems.md).
+
+### `com.g33ry.platform.core.security`
+
+**`Permission`** — interface, one property: `val authority: String`. No instances live
+in `platform-core` — each module/app declares its own catalogue as a typed enum
+implementing this.
+
+**`PrincipalKind`** — enum, exactly `HUMAN` and `SERVICE`.
+
+**`AppPrincipal`** — `data class`.
+```kotlin
+data class AppPrincipal(
+    val subject: String,
+    val kind: PrincipalKind,
+    val authorities: Set<String> = emptySet(),
+    val attributes: Map<String, String> = emptyMap(),
+) {
+    fun has(permission: Permission): Boolean
+    fun attribute(key: String): String?           // null if absent
+    fun requireAttribute(key: String): String      // throws NoSuchElementException("Missing required AppPrincipal attribute \"$key\"") if absent
+    override fun toString(): String                // subject → ***, attributes → keys only
+}
+```
+Immutable if constructed with genuinely immutable `authorities`/`attributes` collections
+(Kotlin's `Set`/`Map` typing is read-only, not deep-immutable). `equals`/`hashCode` are
+**not** masked — only `toString()` is; never log an `AppPrincipal` via anything other
+than its own `toString()`. See [Authentication](../guides/authentication.md).
+
+### `com.g33ry.platform.core.money`
+
+**`Money`** — plain class (not a data class), `Comparable<Money>`.
+```kotlin
+class Money(val amount: BigDecimal, val currency: Currency) : Comparable<Money> {
+    operator fun plus(other: Money): Money   // throws CurrencyMismatchException cross-currency
+    operator fun minus(other: Money): Money  // throws CurrencyMismatchException cross-currency
+    operator fun unaryMinus(): Money
+    operator fun times(factor: BigDecimal): Money
+    operator fun times(factor: Int): Money
+    override fun compareTo(other: Money): Int // throws CurrencyMismatchException cross-currency
+    override fun equals(other: Any?): Boolean // numeric value (BigDecimal.compareTo) + currency, not BigDecimal.equals
+    companion object {
+        fun of(amount: String, currencyCode: String): Money
+        fun zero(currency: Currency): Money
+    }
+}
+
+class CurrencyMismatchException(left: Currency, right: Currency) : IllegalArgumentException
+```
+No `div`. No rounding or scale normalization anywhere — raw `BigDecimal` arithmetic;
+callers own their own rounding policy. Immutable, thread-safe. See
+[Money](../guides/money.md).
+
+### `com.g33ry.platform.core.paging`
+
+**`Cursor`** — `@JvmInline value class(val token: String)`. Opaque; the only legal
+operations are `CursorCodec.encode`/`decode`.
+
+**`CursorError`** / **`InvalidCursorException`**:
+```kotlin
+enum class CursorError(override val code: String, override val status: Int) : ErrorType {
+    INVALID_CURSOR("paging.invalid_cursor", 400),
+}
+class InvalidCursorException(message: String) : PlatformException(CursorError.INVALID_CURSOR, message)
+```
+
+**`CursorCodec`**:
+```kotlin
+class CursorCodec(
+    private val currentKey: ByteArray,
+    private val previousKeys: List<ByteArray> = emptyList(),
+) {
+    fun encode(values: Map<String, String>): Cursor              // always signs with currentKey
+    fun decode(cursor: Cursor): Map<String, String>               // throws InvalidCursorException on any failure
+}
+```
+Verification checks `currentKey` first, then every `previousKeys` entry in order —
+enables key rotation with no invalidation window. Every failure path (malformed token,
+malformed base64, signature matches no known key) throws `InvalidCursorException`, never
+a raw exception type. `CursorCodec` does not defensively copy its key `ByteArray`s —
+don't mutate a key array after construction. See [Pagination](../guides/pagination.md).
+
+### `com.g33ry.platform.core.event`
+
+**`DomainEvent`** — interface, no default implementations:
+```kotlin
+interface DomainEvent {
+    val eventId: UUID       // stable identity, for dedup on the consuming side
+    val occurredAt: Instant // from an injected Clock — never Instant.now()
+    val version: Int        // schema version, incremented on a breaking payload change
+}
+```
+Implementations add their own payload fields. The clock-discipline gates apply to
+whatever constructs a concrete implementation, not to this interface. See
+[Domain events and ids](../guides/domain-events-and-ids.md).
+
+### `com.g33ry.platform.core.id`
+
+**`deterministicId`** — top-level function:
+```kotlin
+fun deterministicId(namespace: String, id: String): UUID
+```
+`UUID.nameUUIDFromBytes("$namespace:$id".toByteArray(UTF_8))` — pure, deterministic, no
+randomness. The `:` delimiter is part of the hashed input, so `("ab","c")` and
+`("a","bc")` never collide despite sharing raw characters.
+
+**`Identifier`** — marker interface plus two JDBC extension functions, no Spring
+dependency:
+```kotlin
+interface Identifier { val value: UUID }
+fun PreparedStatement.setIdentifier(parameterIndex: Int, id: Identifier)
+fun <T : Identifier> ResultSet.getIdentifier(columnLabel: String, factory: (UUID) -> T): T
+```
+Intended pattern: `@JvmInline value class AccountId(val value: UUID) : Identifier`.
+Implementing `Identifier` is optional — it exists only to make the two helpers work
+generically; do not introduce a shared open/abstract identifier base class instead
+(a value class can't extend one, and it would make ids interchangeable again). Jackson
+needs no extra code as long as the wrapped `value` is non-null (`UUID`, never `UUID?`).
+
+## `platform-web`
+
+### `com.g33ry.platform.web.error`
+
+**`Problems`** — the one `ProblemDetail` builder:
+```kotlin
+class Problems(private val clock: Clock, private val tracerProvider: ObjectProvider<Tracer>) {
+    fun of(status: HttpStatus, detail: String, code: String, extra: ProblemDetail.() -> Unit = {}): ProblemDetail
+}
+```
+Always sets `code`, `traceId` (`null` if no `Tracer` bean or no current span — never
+throws), `timestamp` (`Instant.now(clock)`). `extra` runs last, letting you add fields.
+
+**`FrameworkExceptionHandler`** — `@RestControllerAdvice`. See
+[Errors and Problems](../guides/errors-and-problems.md) for the full status table; every
+handler here returns a `ProblemDetail`, never throws further.
+
+### `com.g33ry.platform.web.etag`
+
+```kotlin
+object ETagSupport {
+    fun toETag(version: Any): String                                   // "\"$version\""
+    fun requireIfMatch(request: HttpServletRequest, currentVersion: Any) // throws ETagMismatchException on mismatch
+}
+class ETagMismatchException(expectedETag: String, providedIfMatch: String?) : PlatformException(ETagError.VERSION_MISMATCH, ...)
+```
+Missing `If-Match` header: treated as unconditional, no exception — enforce presence
+separately if a write must always be conditional. `If-Match: *` always passes.
+
+### `com.g33ry.platform.web.idempotency`
+
+```kotlin
+annotation class RequiresIdempotencyKey  // @Target(FUNCTION, CLASS)
+
+interface IdempotencyStore {
+    fun begin(scope: IdempotencyScope, requestHash: String, now: Instant, ttl: Duration): IdempotencyBeginResult
+    fun complete(scope: IdempotencyScope, response: StoredResponse, now: Instant)
+    fun release(scope: IdempotencyScope)
+}
+data class IdempotencyScope(val key: String, val principalSubject: String, val endpoint: String)
+data class StoredResponse(val statusCode: Int, val contentType: String?, val body: ByteArray, val headers: Map<String, List<String>> = emptyMap())
+sealed interface IdempotencyBeginResult {
+    data object Began : IdempotencyBeginResult
+    data object InProgress : IdempotencyBeginResult
+    data class Completed(val requestHash: String, val response: StoredResponse) : IdempotencyBeginResult
+}
+```
+`begin` **must** be atomic against concurrent callers for the same scope (a DB unique
+constraint, a `SETNX`, ...) — a custom `IdempotencyStore` implementation owns that
+guarantee; the interface only specifies the outcome. `JdbcIdempotencyStore` is the
+shipped implementation. See [Idempotency](../guides/idempotency.md) for the complete
+request-flow, status-code, and TTL contract.
+
+### `com.g33ry.platform.web.security`
+
+**`AppPrincipalArgumentResolver`** — `HandlerMethodArgumentResolver`, type-based (matches
+any controller parameter typed `AppPrincipal`, no annotation needed). Throws
+`IllegalStateException` if no `AppPrincipal` is on the `SecurityContext` — never returns
+`null`. An endpoint reaching a controller is expected to already be behind
+platform-security's default-deny chain; a missing principal here is a wiring bug.
+
+### `com.g33ry.platform.web.schema`
+
+```kotlin
+enum class SchemaManagement { NONE, VALIDATE, MIGRATE }
+class PlatformWebSchemaInitializer(dataSource: DataSource, management: SchemaManagement) // side effect runs in init{}
+```
+See [Schema migrations](../guides/schema-migrations.md).
+
+## `platform-security`
+
+### `com.g33ry.platform.security.authz`
+
+```kotlin
+@Target(FUNCTION, CLASS) @Retention(RUNTIME) @PreAuthorize("hasAuthority('{value}')")
+annotation class HasAuthority(val value: String)
+
+class PermissionSet(val permissions: Collection<Permission>)
+
+class PermissionRegistry(
+    sets: List<PermissionSet>,
+    private val roleAuthorityReader: RoleAuthorityReader,
+    private val handlerMapping: RequestMappingHandlerMapping,
+) : ApplicationRunner {
+    val known: Map<String, Permission>
+}
+```
+`PermissionRegistry` runs before the app is marked ready; it throws `IllegalStateException`
+(never serves a request) on either an undeclared authority in `role_permissions` or an
+undeclared `@HasAuthority` value on a mapped endpoint. It does **not** warn about a
+declared permission no role currently grants. See
+[Authorization](../guides/authorization.md).
+
+### `com.g33ry.platform.security.edge`
+
+```kotlin
+interface PrincipalDirectory {
+    fun findHumanByEmail(email: String): AppPrincipal?   // null = authenticated at the edge, not provisioned here
+    fun findServiceClient(clientId: String): AppPrincipal?
+}
+
+open class ClaimsPrincipalConverter(private val directory: PrincipalDirectory) : Converter<Jwt, AbstractAuthenticationToken> {
+    final override fun convert(source: Jwt): AbstractAuthenticationToken // throws NotProvisionedException if extractPrincipal returns null
+    protected open fun extractPrincipal(jwt: Jwt, directory: PrincipalDirectory): AppPrincipal? // base: jwt.subject → findHumanByEmail
+}
+
+class LocalTokenMinter(private val signingKey: RSAKey, private val clock: Clock, private val issuer: String, private val audience: String) {
+    fun mintForHuman(email: String, ttl: Duration = Duration.ofHours(1)): String
+    fun mintForService(clientId: String, ttl: Duration = Duration.ofHours(1)): String
+}
+```
+**`PrincipalDirectory` is never implemented by this library** — you provide it, backed by
+your own user/service-account store. A `null` return means "authenticated at the edge,
+not provisioned in this application" and renders as `401`. No caching is done by the
+library — it's called once per authenticated request (the chain is stateless); cache
+inside your own implementation if the lookup is expensive. `ClaimsPrincipalConverter.convert`
+is `final`; only `extractPrincipal` is overridable per edge. See
+[Authentication](../guides/authentication.md).
+
+### `com.g33ry.platform.security.schema`
+
+Same shape as `platform-web`'s — `SchemaManagement` enum,
+`PlatformSecuritySchemaInitializer`. See [Schema migrations](../guides/schema-migrations.md).
+
+### `com.g33ry.platform.security.test` (testFixtures)
+
+```kotlin
+object PlatformSecurityArchRules {
+    val jwtStaysAtTheEdge: ArchRule    // no class outside a `..edge..` package may depend on org.springframework.security.oauth2..
+    val noRawPreAuthorize: ArchRule    // no class outside a `..authz..` package may depend on @PreAuthorize/@PostAuthorize
+}
+```
+Run against your own compiled classes with `ClassFileImporter().importPackages("your.app.package")`.
+See [Authorization](../guides/authorization.md#platformsecurityarchrules).
+
+## `platform-observability`
+
+### `com.g33ry.platform.observability.logging`
+
+```kotlin
+fun interface RequestContextContributor {
+    fun contribute(request: HttpServletRequest): Map<String, String> // empty map contributes nothing
+}
+class PrincipalRequestContextContributor : RequestContextContributor // adds "principal.subject" only, when authenticated
+```
+Register additional `RequestContextContributor` beans (any name) to add MDC keys — every
+bean of this type in the context is applied; this is the seam a multi-tenant project
+uses to add a `tenant` key. See [Observability](../guides/observability.md) and
+[`docs/tenancy.md`](../tenancy.md).
+
+### `com.g33ry.platform.observability.test` (testFixtures)
+
+```kotlin
+class MutableClock(private var delegate: Clock = Clock.systemUTC()) : Clock() {
+    fun fixedAt(instant: Instant, zone: ZoneId = ZoneOffset.UTC)
+    fun advance(by: Duration)
+    fun reset()
+}
+```
+One instance per test/context — if several components share a Spring context, they
+share this clock; reset between tests rather than relying on a fresh instance. See
+[Testing](../testing.md).
+
+## Full-text KDoc
+
+Every type above carries its own KDoc in source with the exact rationale behind each
+design choice — this reference summarizes contracts; read the source (linked from each
+guide page) for the "why" behind a specific line.

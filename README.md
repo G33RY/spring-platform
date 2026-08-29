@@ -1,17 +1,56 @@
 # spring-platform
 
+[![CI](https://github.com/G33RY/spring-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/G33RY/spring-platform/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/license-Apache%202.0-informational)](https://www.apache.org/licenses/LICENSE-2.0)
+
 Four small Kotlin / Spring Boot library artifacts that every backend project in this
 organisation consumes: a tenant-agnostic core, a web layer, a security edge, and
-observability wiring. Each is independently versioned and published to GitHub
-Packages.
+observability wiring. Each is independently versioned and published to GitHub Packages.
+Full documentation lives in [`docs/`](docs/index.md); this page is the ten-minute quick
+start.
 
-## The one design rule: tenant-agnostic
+## Quick start
 
-Nothing in these libraries requires a tenant. A single-tenant app uses every type
-as-is; a multi-tenant app carries its tenant through the same types without forking
-them. `AppPrincipal` has no `tenantId` field — a multi-tenant project adds one as an
-extension property over its `attributes` map. See [`docs/tenancy.md`](docs/tenancy.md)
-for the full pattern and worked example.
+Add the modules you need (there is no BOM — pin each version directly):
+
+```kotlin
+dependencies {
+    implementation("com.g33ry.platform:platform-core:0.3.0")
+    implementation("com.g33ry.platform:platform-web:0.3.0")
+    implementation("com.g33ry.platform:platform-security:0.3.0")
+    implementation("com.g33ry.platform:platform-observability:0.3.0")
+}
+```
+
+One property, to select the local-dev security edge:
+
+```yaml
+platform:
+  security:
+    edge: local
+```
+
+One endpoint:
+
+```kotlin
+@RestController
+class GreetingController {
+    @GetMapping("/greeting")
+    @HasAuthority("app:greeting:read")
+    fun greeting(principal: AppPrincipal): String = "Hello, ${principal.subject}"
+}
+```
+
+Run it, mint yourself a local dev token, call it:
+
+```bash
+./gradlew bootRun
+curl -H "Authorization: Bearer $(...)" http://localhost:8080/greeting
+```
+
+**Full walkthrough, including GitHub Packages credentials, a `PrincipalDirectory`, and
+what you should see at each step**: [`docs/getting-started.md`](docs/getting-started.md).
 
 ## Modules
 
@@ -23,109 +62,53 @@ for the full pattern and worked example.
 - **`platform-web`** — `Problems` (RFC 9457 `ProblemDetail`), the three-tier
   `FrameworkExceptionHandler`, Jackson defaults (non-null, ISO dates, tolerant reader),
   the `AppPrincipal` argument resolver, the `Idempotency-Key` filter (with a JDBC
-  `IdempotencyStore` and its DDL shipped as a resource), and an ETag/If-Match helper for
+  `IdempotencyStore` and its own schema migration), and an ETag/If-Match helper for
   optimistic locking.
 - **`platform-security`** — the `@HasAuthority` meta-annotation, `PermissionRegistry`,
   the one API security chain plus the management-port chain, `ClaimsPrincipalConverter`,
-  and the Cloudflare Access / OIDC / local-dev edges.
+  the Cloudflare Access / OIDC / local-dev edges, and its own schema migration for
+  `roles`/`role_permissions`/`user_roles`.
 - **`platform-observability`** — the `Clock` bean (`platform.clock=system` by default),
   common metric tags, HTTP SLO histogram buckets, `ObservedAspect`, and the
   request-context MDC logging filter (pluggable `RequestContextContributor`s; the
   default adds `principal.subject` only).
 
-## Schema migrations
+## Feature map
 
-The `Idempotency-Key` filter activates automatically once a `JdbcTemplate` bean is on
-the context — typically via `spring-boot-starter-jdbc` plus a configured
-`DataSource` — and `platform.web.idempotency.enabled` is not `false`. No `JdbcTemplate`
-means no `IdempotencyStore`, which means the filter never registers: `@RequiresIdempotencyKey`
-endpoints accept requests with no key. Confirm activation by checking for the
-`idempotencyKeyFilter` bean, or logging `PlatformWebAutoConfiguration` at `DEBUG` during
-startup.
+Every feature this library has, linked to the page that covers it in full — why it
+exists, how to use it with real code, every config option, what happens on failure, and
+how to test it.
 
-`platform-web` (the `idempotency_keys` table) and `platform-security` (`roles` /
-`role_permissions` / `user_roles`) each own and run their own schema migration, through
-their own embedded Flyway instance and history table, independent of the application's
-own migrations and of each other. Flyway is an optional dependency: add `flyway-core`
-and `flyway-database-postgresql` to your application (nothing changes for a consumer
-that doesn't) and set one property per module:
-
-| Property | Values (default `validate`) | Effect |
+| Feature | Module | Page |
 | --- | --- | --- |
-| `platform.web.schema.management` | `none` \| `validate` \| `migrate` | idempotency schema |
-| `platform.security.schema.management` | `none` \| `validate` \| `migrate` | roles schema |
+| Errors: `ErrorType`, `PlatformException`, `Problems`, `FrameworkExceptionHandler` | core, web | [`guides/errors-and-problems.md`](docs/guides/errors-and-problems.md) |
+| `Money` | core | [`guides/money.md`](docs/guides/money.md) |
+| Keyset pagination: `Cursor` / `CursorCodec` | core | [`guides/pagination.md`](docs/guides/pagination.md) |
+| `DomainEvent`, `deterministicId`, `Identifier` | core | [`guides/domain-events-and-ids.md`](docs/guides/domain-events-and-ids.md) |
+| Clock discipline, `MutableClock` | observability | [`guides/clock.md`](docs/guides/clock.md) |
+| Authentication: `AppPrincipal`, edges (Cloudflare/OIDC/local), `PrincipalDirectory` | core, security | [`guides/authentication.md`](docs/guides/authentication.md) |
+| Authorization: `@HasAuthority`, `PermissionRegistry`, roles schema, chains, CORS | security | [`guides/authorization.md`](docs/guides/authorization.md) |
+| `Idempotency-Key` filter | web | [`guides/idempotency.md`](docs/guides/idempotency.md) |
+| ETag / `If-Match` optimistic locking | web | [`guides/etag.md`](docs/guides/etag.md) |
+| Metric tags, SLO buckets, `ObservedAspect`, MDC request context | observability | [`guides/observability.md`](docs/guides/observability.md) |
+| Schema migrations (`platform.web.schema.management`, `platform.security.schema.management`) | web, security | [`guides/schema-migrations.md`](docs/guides/schema-migrations.md) |
+| Overriding any auto-configured bean | all | [`guides/overriding-beans.md`](docs/guides/overriding-beans.md) |
+| Tenancy (single- vs. multi-tenant) | — | [`docs/tenancy.md`](docs/tenancy.md) |
+| Every property, every type | — | [`reference/configuration.md`](docs/reference/configuration.md), [`reference/api.md`](docs/reference/api.md), [`reference/schema.md`](docs/reference/schema.md) |
 
-`validate` (the default, safe for normal application boot) fails the boot with a clear
-message naming the property if a migration is pending. `migrate` runs pending
-migrations — run it as its own migrate-as-job step before starting the application
-(`--platform.web.schema.management=migrate --platform.security.schema.management=migrate`),
-not as part of normal boot. `none` skips the check entirely. Each module's own schema
-migration always completes before the application's own Flyway and before that
-module's beans that read the schema at startup.
+## Which page should I read?
 
-A project that already copied `V1__idempotency.sql` / `V1__roles.sql` into its own
-Flyway migrations directory (the pre-0.3.0 instruction) is detected automatically: the
-first `migrate` baselines at the version already applied instead of re-running (and
-failing on) the `CREATE TABLE`.
-
-A project that ALSO runs its own Flyway migrations against the same database (rather
-than, like the examples, having none of its own) needs its own
-`spring.flyway.baseline-on-migrate=true`: from the application's Flyway instance's
-point of view, the schema is "non-empty with no history table" the first time it runs,
-because the library tables were created by a different Flyway instance with a
-different history table.
-
-**Schema files are immutable once released**: a future change ships as `V2__...`,
-never an edit to `V1`.
-
-**Deprecated**: the old shared resource paths
-([`platform-web/.../platform/schema/V1__idempotency.sql`](platform-web/src/main/resources/platform/schema/V1__idempotency.sql),
-[`platform-security/.../platform/schema/V1__roles.sql`](platform-security/src/main/resources/platform/schema/V1__roles.sql))
-are kept, unchanged, for one more release for projects still on the copy-in workflow,
-but are no longer what the auto-migration above reads from (that's
-`platform/web/schema/` and `platform/security/schema/` respectively) and will be
-removed in a future release. New consumers should use the properties above instead of
-copying anything.
-
-## Selecting a security edge (platform-security)
-
-Set `platform.security.edge` to exactly one of `cloudflare`, `oidc`, or `local`. There
-is no default — an unset or unrecognized value refuses to boot
-(`EdgeConfigurationGuard`), and `edge=local` additionally refuses to boot unless the
-`local` or `test` Spring profile is active, so a copy-pasted local config can't reach
-production silently.
-
-| `edge` value | Use when | Extra required properties |
-| --- | --- | --- |
-| `cloudflare` | Behind Cloudflare Access | `platform.security.access.team-domain`, `platform.security.access.aud-tag` |
-| `oidc` | Behind a generic OIDC-compliant identity provider | standard `spring.security.oauth2.resourceserver.jwt.*` properties |
-| `local` | Local development / manual testing only | none — mints tokens itself via `LocalTokenMinter` against a committed dev JWK |
-
-All three edges converge on the same `Converter<Jwt, AbstractAuthenticationToken>`
-seam (`ClaimsPrincipalConverter`); nothing downstream of that converter — controllers,
-`@HasAuthority` checks, services — changes based on which edge is active. A verified
-claim is turned into an `AppPrincipal` by your own `PrincipalDirectory`
-implementation, which this library never provides — it only calls it.
-
-## Management port (platform-security)
-
-The management chain (Actuator, on the internal `management.server.port`) permits
-exactly the endpoint ids listed in `platform.security.management.permitted-endpoints`
-— default `["health", "info", "prometheus"]` — with no authentication, and requires
-authentication for every other endpoint.
-
-The management port is expected to be network-restricted (reachable only from inside
-the cluster/VPC, never exposed publicly). Adding a write-capable endpoint — for
-example `durabletasks`, to reach the durable-tasks Actuator endpoint — to this list is
-the operator's explicit choice, made only for a deployment where that restriction
-genuinely holds:
-
-```yaml
-platform:
-  security:
-    management:
-      permitted-endpoints: [health, info, prometheus, durabletasks]
-```
+| You are... | Start with |
+| --- | --- |
+| New to this library | [`docs/getting-started.md`](docs/getting-started.md), then [`docs/concepts.md`](docs/concepts.md) |
+| Adding a specific feature to an existing app | The feature map above |
+| Looking for an exact property, type, or table | [`docs/reference/`](docs/reference/) |
+| Deploying or operating a service that uses this library | [`docs/operations.md`](docs/operations.md) |
+| Writing tests against a service that uses this library | [`docs/testing.md`](docs/testing.md) |
+| Debugging an exact error message | [`docs/troubleshooting.md`](docs/troubleshooting.md) |
+| Wondering why a design decision was made | [`docs/faq.md`](docs/faq.md), [`docs/adr/0001-design.md`](docs/adr/0001-design.md) |
+| Building a multi-tenant app on top of this library | [`docs/tenancy.md`](docs/tenancy.md) |
+| Contributing to this repository itself | [`AGENTS.md`](AGENTS.md) |
 
 ## Examples
 
@@ -138,17 +121,8 @@ platform:
 
 Run either with `./gradlew :examples:single-tenant:bootRun` (or `multi-tenant`) against
 a local Postgres, or `./gradlew :examples:single-tenant:test` to run its integration
-test against a Testcontainers-managed one.
-
-## Sampling (platform-observability)
-
-Traces export at 100% from the application (`probability: 1.0`) — the collector is
-where tail sampling happens (every error and every slow request kept, a sample of the
-rest). Head-sampling in the application would drop a trace before the collector ever
-saw it, which defeats keeping every error. This is configuration only: point your
-OTLP exporter at a collector with tail sampling configured; no code in this library is
-involved. A deployment without a tail-sampling collector sets a lower head-sampling
-probability (e.g. `0.1`) and accepts the trade-off.
+test against a Testcontainers-managed one. Full walkthrough of both:
+[`docs/advanced.md#worked-example-walkthrough`](docs/advanced.md#worked-example-walkthrough).
 
 ## Consume from GitHub Packages
 
@@ -174,20 +148,13 @@ dependencyResolutionManagement {
 }
 ```
 
-```kotlin
-// build.gradle.kts
-dependencies {
-    implementation("com.g33ry.platform:platform-core:<version>")
-    implementation("com.g33ry.platform:platform-web:<version>")
-    implementation("com.g33ry.platform:platform-observability:<version>")
-
-    testImplementation(testFixtures("com.g33ry.platform:platform-observability:<version>")) // MutableClock
-}
-```
+Full install instructions, including a working `application.yml` and first-run
+checklist: [`docs/getting-started.md`](docs/getting-started.md).
 
 ## Design
 
 The full design rationale lives in
 [`docs/adr/0001-design.md`](docs/adr/0001-design.md); the tenant-agnostic pattern is
 explained in depth in [`docs/tenancy.md`](docs/tenancy.md). For working on this
-repository, see [`AGENTS.md`](AGENTS.md).
+repository (build, test, release conventions), see [`AGENTS.md`](AGENTS.md). See
+[`CHANGELOG.md`](CHANGELOG.md) for release history.

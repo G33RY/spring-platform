@@ -8,6 +8,16 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+### Added
+
+- Full developer documentation set under `docs/`: a per-module guide for every feature
+  (basic to advanced), a configuration/API/schema reference generated from the
+  properties classes and source, an operations runbook, a testing guide, an advanced
+  guide (extension points, tenancy, the worked-example walkthrough), and
+  troubleshooting/FAQ pages with exact error messages. The README is now the front door
+  with a 10-minute quick start and a feature map linking every feature to its page. No
+  code changes.
+
 ## [0.3.0] - 2026-08-29
 
 ### Added
