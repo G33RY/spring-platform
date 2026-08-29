@@ -66,15 +66,15 @@ Content-Type: application/problem+json
   "status": 404,
   "detail": "Not found",
   "code": "account.not_found",
-  "traceId": null,
   "timestamp": "2026-08-28T12:00:00Z",
   "accountId": "42"
 }
 ```
 
-`code`, `traceId` (`null` if no tracing), and `timestamp` (from the injected `Clock`) are
-always present, as are the standard RFC 9457 `type`/`title`/`status` members that
-`ProblemDetail.forStatusAndDetail` emits; every entry in `properties` is copied onto the
+`code` and `timestamp` (from the injected `Clock`) are always present, and `traceId` is
+present only when a `Tracer` bean reports a current span (Jackson's `NON_NULL` inclusion
+drops it otherwise). The standard RFC 9457 `type`/`title`/`status` members that
+`ProblemDetail.forStatusAndDetail` emits are always present; every entry in `properties` is copied onto the
 body directly (`"accountId"` above). `detail` is `ErrorType.message`, which defaults to a
 title-cased rendering of the code's last segment (`account.not_found` → `Not found`).
 

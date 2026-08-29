@@ -60,7 +60,6 @@ Content-Type: application/problem+json
   "title": "Conflict",
   "status": 409,
   "code": "web.etag.version_mismatch",
-  "traceId": null,
   "timestamp": "2026-08-28T12:00:00Z",
   "detail": "The resource has been modified since it was last read",
   "expectedETag": "\"42\"",

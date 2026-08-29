@@ -38,8 +38,8 @@ once the first tagged release ships.
   The idempotency schema moved to `platform/web/schema/V1__idempotency.sql` and the
   roles schema to `platform/security/schema/V1__roles.sql`; the old shared
   `platform/schema/V1__idempotency.sql` / `platform/schema/V1__roles.sql` paths are
-  kept, unchanged, for one more release and are deprecated. See docs/guides/schema-migrations.md ("Schema
-  migrations" section. `examples/single-tenant` and `examples/multi-tenant` no longer
+  kept, unchanged, for one more release and are deprecated. See docs/guides/schema-migrations.md.
+  `examples/single-tenant` and `examples/multi-tenant` no longer
   carry copied migration files, relying on the properties instead.
 
 ## [0.2.1] - 2026-08-29
