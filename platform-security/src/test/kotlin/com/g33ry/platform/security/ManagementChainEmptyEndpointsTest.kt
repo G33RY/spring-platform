@@ -3,6 +3,7 @@ package com.g33ry.platform.security
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.core.security.AppPrincipal
 import com.g33ry.platform.security.edge.PrincipalDirectory
+import com.g33ry.platform.security.schema.SchemaManagement
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.postgresql.Driver
@@ -43,6 +44,16 @@ import javax.sql.DataSource
         // management chain itself actually reads permitted-endpoints from.
         "platform.security.edge=local",
         "management.endpoints.web.exposure.include=health",
+        // Not platform.security.schema.management: this test overrides the
+        // PlatformSecurityProperties bean directly below, and re-binding a nested
+        // property from an environment source onto an already-constructed Kotlin data
+        // class bean needs a setter, which data classes don't have - set via the
+        // constructor call instead.
+        "platform.web.schema.management=none",
+        // Flyway is now on the test classpath (for the schema-management feature
+        // itself), which would otherwise auto-activate Boot's own default app-level
+        // Flyway against the schema this test set up by hand.
+        "spring.flyway.enabled=false",
     ],
 )
 @Testcontainers
@@ -67,6 +78,13 @@ class ManagementChainEmptyEndpointsTest {
             PlatformSecurityProperties(
                 edge = PlatformSecurityProperties.EDGE_LOCAL,
                 management = PlatformSecurityProperties.Management(permittedEndpoints = emptyList()),
+                // This test sets up the roles schema itself via raw SQL (setUpSchema
+                // below), unrelated to the schema-management feature under test
+                // elsewhere - set here rather than via @TestPropertySource, since
+                // re-binding a nested property from an environment source onto this
+                // already-constructed bean would need a setter Kotlin data classes
+                // don't have.
+                schema = PlatformSecurityProperties.Schema(management = SchemaManagement.NONE),
             )
 
         @Bean

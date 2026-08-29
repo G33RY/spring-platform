@@ -7,12 +7,19 @@ spring:
     url: jdbc:postgresql://localhost:5432/single_tenant
     username: postgres
     password: postgres
+  # This app has no schema of its own - both its tables come from platform-web and
+  # platform-security's own Flyway instances below, so the app's own Flyway is unused.
   flyway:
-    enabled: true
+    enabled: false
 
 platform:
   security:
     edge: local
+    schema:
+      management: migrate
+  web:
+    schema:
+      management: migrate
 
 management:
   server:

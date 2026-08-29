@@ -8,6 +8,30 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-08-29
+
+### Added
+
+- `platform-web` and `platform-security` now own and run their own schema migrations
+  through an optional, embedded Flyway instance each, instead of shipping DDL for
+  consumers to copy into their own migrations directory. Governed by
+  `platform.web.schema.management` and `platform.security.schema.management`
+  (`none` | `validate` | `migrate`, default `validate`), each with its own history
+  table (`platform_web_schema_history`, `platform_security_schema_history`) so neither
+  shares a version line with the application or with each other. Flyway is an optional
+  (`compileOnly` + `@ConditionalOnClass`) dependency of both modules, so a consumer
+  without `flyway-core` on the classpath is unaffected. Each module's schema migration
+  is ordered to complete before the application's own Flyway and before that module's
+  beans that read the schema at startup (`IdempotencyStore`, `PermissionRegistry`), and
+  a consumer who already copied the old SQL into their own migrations is detected and
+  baselined automatically instead of re-running (and failing on) the `CREATE TABLE`.
+  The idempotency schema moved to `platform/web/schema/V1__idempotency.sql` and the
+  roles schema to `platform/security/schema/V1__roles.sql`; the old shared
+  `platform/schema/V1__idempotency.sql` / `platform/schema/V1__roles.sql` paths are
+  kept, unchanged, for one more release and are deprecated. See README's "Schema
+  migrations" section. `examples/single-tenant` and `examples/multi-tenant` no longer
+  carry copied migration files, relying on the properties instead.
+
 ## [0.2.1] - 2026-08-29
 
 ### Fixed

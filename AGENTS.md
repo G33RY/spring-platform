@@ -26,13 +26,20 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
   `DomainEvent`, `deterministicId`, and the `Identifier` JDBC helper.
 - `platform-web` — `Problems`/`FrameworkExceptionHandler` (RFC 9457), Jackson defaults,
   the `AppPrincipal` argument resolver, the Idempotency-Key filter (`IdempotencyStore`,
-  `JdbcIdempotencyStore`, DDL at `platform-web/src/main/resources/platform/schema/`),
-  ETag helper.
+  `JdbcIdempotencyStore`), ETag helper. Owns and runs its own `idempotency_keys` schema
+  migration (`com.g33ry.platform.web.schema`, DDL at
+  `platform-web/src/main/resources/platform/web/schema/`) via an optional embedded
+  Flyway instance — see README's "Schema migrations" section for
+  `platform.web.schema.management` and the sharp edges below.
 - `platform-security` — the security edge (`ClaimsPrincipalConverter` and its
   Cloudflare Access / OIDC / local-dev implementations, selected by
   `platform.security.edge`), `PermissionRegistry`, `@HasAuthority`, the one API
   filter chain plus the management-port chain (`SecurityConfiguration`). Ships
-  `PlatformSecurityArchRules` in its `testFixtures`.
+  `PlatformSecurityArchRules` in its `testFixtures`. Owns and runs its own
+  `roles`/`role_permissions`/`user_roles` schema migration
+  (`com.g33ry.platform.security.schema`, same design as `platform-web`'s, own
+  `platform.security.schema.management` property and history table) via an optional
+  embedded Flyway instance.
 - `platform-observability` — the `Clock` bean (`PlatformClockAutoConfiguration`, its own
   `@AutoConfigureOrder(HIGHEST_PRECEDENCE)` auto-configuration so it registers before any
   other auto-configuration that conditionally depends on a `Clock`), common metric tags,
@@ -166,6 +173,50 @@ allowed hits are KDoc describing this pattern. See
   `spring-jdbc`, not `spring-boot-starter-jdbc`, so it doesn't pull one in transitively.
   A test that drives `DataSourceAutoConfiguration` directly (rather than supplying its
   own `JdbcTemplate`/`DataSource` bean) needs `testImplementation(libs.hikaricp)`.
+- **`Flyway.validate()` throws on a PENDING migration by default, before your own check
+  ever runs, and its message never names your property** — `flyway.info().pending()`
+  must be checked (and a clear message naming the property raised) BEFORE calling
+  `flyway.validate()`, not after, in `PlatformWebSchemaInitializer`/
+  `PlatformSecuritySchemaInitializer`'s `validate` mode.
+- **A test migration file versioned `V1__...` silently never runs against a Flyway
+  instance configured with `baselineOnMigrate(true)`** if nothing else sets
+  `baselineVersion` — Flyway's own default baseline version is `"1"`, so baselining
+  treats a same-numbered `V1` as already covered and skips it with no error. Both
+  `PlatformWebSchemaOrderingTest` and `PlatformSecuritySchemaOrderingTest`'s synthetic
+  application-owned migration files are named `V2__...` for this reason, even though
+  nothing else in that test uses `V1`.
+- **The moment `flyway-core` is on ANY module's test classpath, Boot's own
+  `FlywayAutoConfiguration` auto-activates for every `@EnableAutoConfiguration` test
+  that supplies a `DataSource` bean** — including pre-existing `platform-security`
+  tests (`PlatformSecurityIntegrationTest`, `ManagementChain*EndpointsTest`) that seed
+  their schema by hand via raw SQL and never intended to touch Flyway. Boot's app-level
+  Flyway then fails with "Found non-empty schema... but no schema history table"
+  against that hand-seeded schema. Fix at the test, not the library: add
+  `spring.flyway.enabled=false` (and `platform.web.schema.management=none` /
+  `platform.security.schema.management=none`) to any test that manages its own schema.
+- **A consuming application that runs its OWN Flyway against the same database as
+  platform-web's/platform-security's schema needs `spring.flyway.baseline-on-migrate=true`
+  itself** — from the app's Flyway instance's point of view (its own, separate history
+  table), the schema is "non-empty with no history table" the first time it runs,
+  because the library tables were created by a different Flyway instance entirely. See
+  `PlatformWebSchemaOrderingTest`/`PlatformSecuritySchemaOrderingTest` and README.
+- **Re-binding a nested `@ConfigurationProperties` value from an environment property
+  onto an ALREADY-CONSTRUCTED bean (e.g. a test's `@Bean @Primary fun
+  platformSecurityProperties()` override) throws `IllegalStateException: No setter
+  found for property` the moment any environment key exists under that nested prefix**
+  — `ConfigurationPropertiesBindingPostProcessor` falls back to JavaBean (setter-based)
+  binding for a bean it didn't construct itself, and a Kotlin data class's nested `val`
+  aggregate has none. `ManagementChainEmptyEndpointsTest` sets its `schema` field
+  directly in the constructor call instead of via `@TestPropertySource` for this
+  reason. A plain top-level scalar `val` (e.g. `edge`) is silently tolerated the same
+  way; only a nested aggregate throws.
+- **Two `@AutoConfiguration` classes' companion-object static `@Bean` factory methods
+  must have distinct names across modules**, even when each returns a
+  module-specific `BeanFactoryPostProcessor` type — `platform-web`'s and
+  `platform-security`'s schema-ordering post-processor beans are named
+  `webSchemaOrdering`/`securitySchemaOrdering` (not a shared generic name) because a
+  real consumer loads both auto-configurations together, and two bean *definitions*
+  with the same name is a hard `BeanDefinitionOverrideException`, not a silent merge.
 
 ## Maintaining this file
 
