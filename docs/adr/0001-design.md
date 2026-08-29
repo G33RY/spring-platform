@@ -100,7 +100,7 @@ under the same key, replay of the original status, headers, and body (marked
 
 No `Instant.now()` (or any of the similar static "now" calls) anywhere in main
 source. Every timestamp comes from an injected `java.time.Clock`
-(`platform-observability`'s `ClockConfiguration`), enforced two independent ways —
+(`platform-observability`'s `PlatformClockAutoConfiguration`), enforced two independent ways —
 detekt's `ForbiddenMethodCall` at type-resolution time and an ArchUnit test over
 compiled bytecode — with a `GateAlignmentTest` proving the two enforcement
 mechanisms agree on the same forbidden-call list. This is what makes `MutableClock`
