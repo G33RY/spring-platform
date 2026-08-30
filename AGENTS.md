@@ -10,7 +10,9 @@ artifacts every backend project in this organisation consumes: `platform-core` (
 Spring dependency), `platform-web`, `platform-security`, `platform-observability`. Full
 design rationale: [`docs/adr/0001-design.md`](docs/adr/0001-design.md). The
 tenant-agnostic design rule (the one rule that shapes every artifact): see
-[`docs/tenancy.md`](docs/tenancy.md). User-facing usage: [`README.md`](README.md).
+[`docs/tenancy.md`](docs/tenancy.md). User-facing usage: [`README.md`](README.md). Full
+developer documentation (a guide per feature, config/API/schema reference, operations,
+testing, troubleshooting): [`docs/index.md`](docs/index.md).
 
 This repository's build, quality, and publishing conventions deliberately mirror its
 sibling library [`durable-tasks`](https://github.com/G33RY/durable-tasks) — same
@@ -29,7 +31,7 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
   `JdbcIdempotencyStore`), ETag helper. Owns and runs its own `idempotency_keys` schema
   migration (`com.g33ry.platform.web.schema`, DDL at
   `platform-web/src/main/resources/platform/web/schema/`) via an optional embedded
-  Flyway instance — see README's "Schema migrations" section for
+  Flyway instance — see `docs/guides/schema-migrations.md` for
   `platform.web.schema.management` and the sharp edges below.
 - `platform-security` — the security edge (`ClaimsPrincipalConverter` and its
   Cloudflare Access / OIDC / local-dev implementations, selected by
@@ -75,6 +77,12 @@ explained below, that repository's `AGENTS.md` is the other half of the story.
   `OutOfMemoryError: Metaspace` during detekt's type-resolution pass (`detektMain`);
   384m is the minimum found to make `./gradlew check` pass. Heap stays at 768m. If
   detekt OOMs again after adding modules, raise metaspace first, not heap.
+- **Doc code samples**: any code sample in `docs/` that claims to be real (not
+  explicitly illustrative) must be a literal excerpt of a file under `examples/` or a
+  test, marked with `<!-- include: path[#Lx-Ly] -->` immediately before its fence.
+  `python3 scripts/verify_doc_includes.py` (also run in CI) fails if the fenced content
+  drifts from the cited source — when you change a file a doc excerpt cites, either the
+  excerpt or the line-range in its marker needs updating too.
 
 ## The clock rule
 

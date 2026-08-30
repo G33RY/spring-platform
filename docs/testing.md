@@ -1,0 +1,253 @@
+# Testing an application that uses spring-platform
+
+Fixtures shipped, deterministic-clock patterns, and full worked test examples for each
+layer.
+
+## What's shipped
+
+| Fixture | From | Use for |
+| --- | --- | --- |
+| `MutableClock` | `platform-observability` testFixtures | Any test that needs to control "now" — TTL expiry, key rotation, timestamp assertions. |
+| `PlatformSecurityArchRules` | `platform-security` testFixtures | Structural checks over your own app's compiled classes (JWT types stay at the edge, no raw `@PreAuthorize`). |
+| `LocalTokenMinter` | `platform-security` main (autowired when `edge=local` and the `local` or `test` profile is active) | Minting real, signed JWTs in an integration test with no external identity provider. |
+
+```kotlin
+dependencies {
+    testImplementation(testFixtures("com.g33ry.platform:platform-observability:<version>"))
+    testImplementation(testFixtures("com.g33ry.platform:platform-security:<version>"))
+}
+```
+
+## Deterministic clock in tests
+
+```kotlin
+@TestConfiguration
+class ClockTestConfiguration {
+    @Bean
+    @Primary
+    fun clock(): MutableClock = MutableClock()
+}
+```
+
+```kotlin
+@Autowired lateinit var clock: MutableClock
+
+@BeforeEach
+fun setUp() {
+    clock.fixedAt(Instant.parse("2026-08-28T12:00:00Z"))
+}
+
+@Test
+fun `an idempotency record expires after its TTL`() {
+    // ... POST with Idempotency-Key: k1 ...
+    clock.advance(Duration.ofHours(24).plusSeconds(1))
+    // ... same key now reprocesses instead of replaying ...
+}
+```
+
+A plain unit test that only needs one fixed instant can just pass `Clock.fixed(...)`
+directly — reach for `MutableClock` when a test needs to advance time across a sequence
+of operations. See [Clock discipline](guides/clock.md).
+
+## Integration tests with Testcontainers
+
+The pattern both worked examples use — a real Postgres per test class, dynamic
+datasource properties, `local` edge for token minting. The real file, in full, from
+[`examples/single-tenant`](../examples/single-tenant):
+
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt -->
+```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.security.edge.LocalTokenMinter
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.client.TestRestTemplate
+import org.springframework.http.HttpEntity
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.junit.jupiter.Container
+import org.testcontainers.junit.jupiter.Testcontainers
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("local")
+@Testcontainers
+class SingleTenantApplicationTest {
+    @Autowired
+    private lateinit var restTemplate: TestRestTemplate
+
+    @Autowired
+    private lateinit var localTokenMinter: LocalTokenMinter
+
+    @Test
+    fun `boots and serves the greeting endpoint for an authorized principal`() {
+        val token = localTokenMinter.mintForHuman("demo@example.com")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+
+        val response =
+            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("demo@example.com")
+    }
+
+    @Test
+    fun `serves the greeting endpoint for an authorized service client`() {
+        val token = localTokenMinter.mintForService("reporting-service")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+
+        val response =
+            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("reporting-service")
+    }
+
+    @Test
+    fun `rejects a request with no token`() {
+        val response = restTemplate.getForEntity("/api/v1/greeting", String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+    }
+
+    @Test
+    fun `rejects a token for a caller not provisioned in this application`() {
+        val token = localTokenMinter.mintForHuman("nobody@example.com")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+
+        val response =
+            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+        assertThat(response.headers.contentType?.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue()
+        assertThat(response.body).contains("auth.unauthorized")
+    }
+
+    private companion object {
+        @Container
+        @JvmStatic
+        val postgres = PostgreSQLContainer("postgres:17-alpine")
+
+        @DynamicPropertySource
+        @JvmStatic
+        fun postgresProperties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url", postgres::getJdbcUrl)
+            registry.add("spring.datasource.username", postgres::getUsername)
+            registry.add("spring.datasource.password", postgres::getPassword)
+        }
+    }
+}
+```
+
+Required test dependencies:
+
+```kotlin
+testImplementation(platform(libs.testcontainers.bom))
+testImplementation(libs.testcontainers.postgresql)
+testImplementation(libs.testcontainers.junit.jupiter)
+testImplementation(libs.spring.boot.testcontainers)
+```
+
+## Testing exception rendering
+
+Build your `ObjectMapper` explicitly — a bare `ObjectMapper()` silently breaks
+`FrameworkExceptionHandler` assertions (see the gotcha in
+[Errors and Problems](guides/errors-and-problems.md#behaviour-under-failure)):
+
+```kotlin
+val objectMapper = ObjectMapper()
+    .registerKotlinModule()
+    .registerModule(JavaTimeModule())
+    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+
+mockMvc.perform(get("/api/v1/orders/does-not-exist"))
+    .andExpect(status().isNotFound)
+    .andExpect(jsonPath("$.code").value("orders.not_found"))
+```
+
+(Real endpoint and error code — see [`OrdersController`](guides/idempotency.md#how) and
+[Errors and Problems: throwing a domain error](guides/errors-and-problems.md#throwing-a-domain-error).)
+
+## Testing authorization structurally
+
+The real file from
+[`examples/single-tenant`](../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt)
+— substitute your own package for `com.g33ry.platform.examples.singletenant`:
+
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt -->
+```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.security.test.PlatformSecurityArchRules
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
+import org.junit.jupiter.api.Test
+
+/** The pattern a consuming project follows: run the published rules over its own classes. */
+class ArchitectureTest {
+    private val classes =
+        ClassFileImporter()
+            .withImportOption(ImportOption.DoNotIncludeTests())
+            .importPackages("com.g33ry.platform.examples.singletenant")
+
+    @Test
+    fun `no JWT type leaks outside an edge package`() {
+        PlatformSecurityArchRules.jwtStaysAtTheEdge.check(classes)
+    }
+
+    @Test
+    fun `no raw PreAuthorize outside an authz package`() {
+        PlatformSecurityArchRules.noRawPreAuthorize.check(classes)
+    }
+}
+```
+
+## Testing idempotency directly against the store
+
+Seeding a row directly (bypassing HTTP) is often the fastest way to set up an
+in-progress/expired-row scenario:
+
+```kotlin
+store.begin(
+    IdempotencyScope(key = "key-4", principalSubject = "anonymous", endpoint = "com.acme.OrdersController#charge"),
+    requestHash = "some-hash",
+    now = clock.instant(),
+    ttl = Duration.ofHours(24),
+)
+// a request with the same key now sees IdempotencyBeginResult.InProgress -> 409
+```
+
+## Testing money and cursors (pure unit tests, no Spring context needed)
+
+```kotlin
+assertThat(Money.of("1.10", "USD")).isEqualTo(Money.of("1.1", "USD"))
+
+val codec = CursorCodec(currentKey = "test-key".toByteArray())
+val cursor = codec.encode(mapOf("id" to "42"))
+assertThat(codec.decode(cursor)).isEqualTo(mapOf("id" to "42"))
+```
+
+`platform-core` has zero Spring dependency — none of its types need a Spring context to
+test.
+
+## CI note
+
+This repository's own host is memory-constrained: run one Gradle invocation at a time,
+and `./gradlew --stop` between a long compile phase and a long test phase if you're
+working in this repo itself (see [`AGENTS.md`](../AGENTS.md)). This doesn't apply to a
+consuming project unless it inherits the same constraint.
+
+## See also
+
+- [Clock discipline](guides/clock.md) for the full `MutableClock` API.
+- [Authorization](guides/authorization.md#platformsecurityarchrules) for `PlatformSecurityArchRules`.
+- [Advanced: worked example](advanced.md#worked-example-walkthrough) for the two
+  examples' complete test suites.

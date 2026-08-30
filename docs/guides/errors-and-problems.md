@@ -1,0 +1,178 @@
+# Errors and Problems
+
+Modules: `platform-core` (`ErrorType`, `PlatformException`), `platform-web` (`Problems`,
+`FrameworkExceptionHandler`, Jackson defaults).
+
+## Why
+
+Every error a backend returns is either domain-specific ("this account was not found")
+or generic ("your request body is malformed"). Without a shared shape, every project
+invents its own JSON error envelope, and every client has to special-case it. spring-platform
+renders **every** error — from a typo'd request body to an unhandled crash — as a single
+[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) `ProblemDetail`, and lets a
+domain exception cross a module boundary (thrown in `platform-core`, rendered in
+`platform-web`) without either side knowing the other's types.
+
+## How
+
+### Throwing a domain error
+
+`examples/single-tenant`'s `OrdersController` declares its own error catalogue and
+throws both shapes — a default-derived message, and an overridden one:
+
+<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt#L57-L66 -->
+```kotlin
+/** This app's own domain error catalogue - see docs/guides/errors-and-problems.md. */
+enum class OrderError(
+    override val code: String,
+    override val status: Int,
+) : ErrorType {
+    NOT_FOUND("orders.not_found", HTTP_NOT_FOUND),
+    INVALID_AMOUNT("orders.invalid_amount", HTTP_UNPROCESSABLE_ENTITY) {
+        override val message = "Charge amount must be positive"
+    },
+}
+```
+
+(`HTTP_NOT_FOUND`/`HTTP_UNPROCESSABLE_ENTITY` are private `404`/`422` constants declared
+just above this enum — detekt's `MagicNumber` rule applies to example code too.)
+
+You don't have to supply a message — `ErrorType.message` derives one from the code's
+last dot-segment: `"orders.not_found"` → `"Not found"` (underscores become spaces, only
+the first character is capitalized), which is exactly what `OrderError.NOT_FOUND` relies
+on. `INVALID_AMOUNT` overrides `message` directly on the enum constant, in a per-entry
+class body, when the derived sentence isn't good enough. Both are thrown the same way:
+
+<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt#L43-L51 -->
+```kotlin
+    @GetMapping("/orders/{id}")
+    @HasAuthority("app:orders:charge")
+    fun get(
+        @PathVariable id: String,
+    ): ChargeResponse {
+        val charge = charges[id]
+        if (charge != null) return charge
+        throw PlatformException(OrderError.NOT_FOUND, properties = mapOf("orderId" to id))
+    }
+```
+
+Only declare a subclass of `PlatformException` when a payload shape recurs at multiple
+throw sites (see `InvalidCursorException`, `ETagMismatchException` in the platform
+itself). A one-off error just throws `PlatformException(SomeError.CODE)` directly, as
+`OrderError.INVALID_AMOUNT` does in `OrdersController.charge`.
+
+**`properties` goes to the wire verbatim.** Before adding one, ask: would I be happy to
+see this map in a screenshot on a public forum? Never put internal state or another
+user's data in it.
+
+### What the client receives
+
+`FrameworkExceptionHandler` (a `@RestControllerAdvice`) catches every `PlatformException`
+and renders it through `Problems`:
+
+```json
+HTTP/1.1 404 Not Found
+Content-Type: application/problem+json
+
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "Not found",
+  "code": "orders.not_found",
+  "timestamp": "2026-08-28T12:00:00Z",
+  "orderId": "does-not-exist"
+}
+```
+
+This is `GET /api/v1/orders/does-not-exist` against `examples/single-tenant`'s
+`OrdersController` (below), captured byte-for-byte by
+`OrdersControllerTest`'s `looking up an unknown order returns a not-found domain error`.
+`code` and `timestamp` (from the injected `Clock`) are always present, and `traceId` is
+present only when a `Tracer` bean reports a current span (Jackson's `NON_NULL` inclusion
+drops it otherwise). The standard RFC 9457 `type`/`title`/`status` members that
+`ProblemDetail.forStatusAndDetail` emits are always present; every entry in `properties`
+is copied onto the body directly (`"orderId"` above). `detail` is `ErrorType.message`,
+which defaults to a title-cased rendering of the code's last segment
+(`orders.not_found` → `Not found`).
+
+## Every status `FrameworkExceptionHandler` produces
+
+| Exception | Status | `code` | `detail` | Notes |
+| --- | --- | --- | --- | --- |
+| `PlatformException` | `ex.errorType.status` | `ex.errorType.code` | `ex.message` (defaults to `errorType.message`) | Every `ex.properties` entry copied onto the body. Logged at `INFO`: `"Handled {code}"` — never the stack. |
+| `MethodArgumentNotValidException` (Jakarta Validation) | 400 | `request.invalid` | `"Request validation failed"` | `violations`: `[{"field": ..., "message": ...}]`, one per failed field. |
+| `HttpMessageNotReadableException` — malformed body, or a Kotlin non-null reference field missing entirely | 400 | `request.malformed` | `"Request body could not be read"` | `field` is set only when the cause is `MismatchedInputException` (the missing-Kotlin-field case) — joins the JSON path with `.`, e.g. `"name"`. Non-JSON bodies get no `field`. |
+| `AccessDeniedException` (thrown inside a controller) | 403 | `auth.forbidden` | `"Forbidden"` | Same shape a filter-level 403 produces — a controller-level denial never falls through to the 500 catch-all. |
+| `AuthenticationException` (thrown inside a controller) | 401 | `auth.unauthorized` | `"Unauthorized"` | |
+| `ErrorResponseException` | keeps `ex.statusCode` | `request.rejected` | `ex.body.detail` or `"Request failed"` | Generic pass-through for Spring's own status-carrying exceptions. |
+| Anything else (`Exception`) | 500 | `internal` | `"An unexpected error occurred."` (fixed string) | Full exception logged server-side at `ERROR`; **nothing** from it — not the message, class, or stack — reaches the client. |
+
+### A library exception renders correctly with zero coupling
+
+`platform-core`'s own `InvalidCursorException` (see [Pagination](pagination.md)) is a
+`PlatformException` with `code = "paging.invalid_cursor"`, status `400` — thrown deep
+inside `CursorCodec.decode` when a client-supplied cursor is tampered with or malformed.
+`FrameworkExceptionHandler` renders it correctly with no special case: it only ever
+matches on `PlatformException`, never on any specific `ErrorType`, so a domain exception
+crosses from `platform-core` into `platform-web`'s rendering layer without either module
+importing the other's types.
+
+## Jackson defaults
+
+`platform-web` auto-configures a `Jackson2ObjectMapperBuilderCustomizer`:
+
+- `null`-valued fields are omitted from output (`NON_NULL`).
+- Dates/times serialize as ISO-8601 strings, not epoch-millis arrays.
+- **Tolerant reader**: `FAIL_ON_UNKNOWN_PROPERTIES` is disabled — an unrecognized JSON
+  property in a request body does not fail deserialization.
+
+Override this bean (name `platformJacksonCustomizer`) if you need different behavior;
+it's name-scoped so other, unrelated `Jackson2ObjectMapperBuilderCustomizer` beans
+coexist with it fine.
+
+## Behaviour under failure
+
+- A 500 never leaks an internal detail — the client sees only the fixed string
+  `"An unexpected error occurred."` regardless of what the underlying exception said.
+- Building your own test `ObjectMapper` to assert against these bodies? Register
+  `jackson-datatype-jsr310` explicitly (`.registerKotlinModule()` +
+  `.registerModule(JavaTimeModule())`) — a bare `ObjectMapper()` makes
+  `ExceptionHandlerExceptionResolver` fail to *write* the `timestamp` property, catch
+  that failure silently, and rethrow the **original** exception, which looks exactly
+  like "the advice never matched" rather than a serialization gap.
+
+## Testing it
+
+The library's own test of this exact rendering, from
+[`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt):
+
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L145-L154 -->
+```kotlin
+    @Test
+    fun `PlatformException renders with its error's status, code and properties`() {
+        mockMvc
+            .perform(get("/test/platform-exception"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("test.thing.not_found"))
+            .andExpect(jsonPath("$.detail").value("Thing not found"))
+            .andExpect(jsonPath("$.id").value("42"))
+            .andExpect(jsonPath("$.timestamp").value("2026-08-28T12:00:00Z"))
+    }
+```
+
+Built with `MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(FrameworkExceptionHandler(problems))`
+and an explicitly-built `ObjectMapper` (see above) as the message converter — see the
+full test class for that setup.
+
+## Gotchas
+
+- A missing **primitive** Kotlin constructor parameter (`Int`, `Long`, `Boolean`, ...)
+  does **not** trigger the `HttpMessageNotReadableException`/`MismatchedInputException`
+  path — jackson-module-kotlin has no Jackson-observable "absent" state for a primitive,
+  so it silently deserializes to `0`. Use a reference type (`String`, a boxed wrapper,
+  another object) if you need the missing-field detection to fire.
+- A field declared **nullable** with `@field:NotNull` and omitted from the JSON body is
+  caught by Jakarta Validation (`onValidation`, 400/`request.invalid`), not by the
+  malformed-body handler — only a non-null Kotlin **reference type** missing entirely
+  triggers `request.malformed`.

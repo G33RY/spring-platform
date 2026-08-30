@@ -10,6 +10,8 @@ enum class AppPermission(
     override val authority: String,
 ) : Permission {
     GREETING_READ("app:greeting:read"),
+    ORDERS_CHARGE("app:orders:charge"),
+    SETTINGS_MANAGE("app:settings:manage"),
 }
 
 @Configuration

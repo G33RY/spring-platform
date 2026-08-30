@@ -1,0 +1,343 @@
+# Advanced
+
+Extension points, multi-instance behavior, tenancy, performance tuning, embedding
+without Spring Boot, and a full worked-example walkthrough.
+
+## Custom policies and extension points
+
+| Seam | What you plug in | Where |
+| --- | --- | --- |
+| `IdempotencyStore` | A non-JDBC backing store (Redis, DynamoDB, ...) | [Idempotency](guides/idempotency.md#custom-idempotencystore-implementations) |
+| `RequestContextContributor` | Extra MDC keys (tenant, region, feature cohort) | [Observability](guides/observability.md#the-request-context-mdc-filter) |
+| `PrincipalDirectory` | Your own user/service-account store | [Authentication](guides/authentication.md#principaldirectory--you-implement-this) |
+| `ClaimsPrincipalConverter` subclass | A fourth authentication edge, or non-standard claim mapping | See below |
+| `ErrorType` / `PlatformException` subclass | Your own domain error catalogue | [Errors and Problems](guides/errors-and-problems.md) |
+| Any `@ConditionalOnMissingBean` bean | Anything | [Overriding beans](guides/overriding-beans.md) — the full table |
+
+### Adding a fourth authentication edge
+
+The library ships three (`cloudflare`, `oidc`, `local`), but the seam is a plain
+`Converter<Jwt, AbstractAuthenticationToken>` — nothing stops you from adding your own
+`@Configuration` that provides a `JwtDecoder`, optionally a `BearerTokenResolver`, and a
+`ClaimsPrincipalConverter` subclass, the same shape `CloudflareAccessConfiguration` and
+`OidcEdgeConfiguration` already use (see [`docs/reference/api.md`](reference/api.md#platform-security)
+for both contracts). No fourth edge exists anywhere in this repository to point at, so
+there is no real file to cite here — build one following the two shipped edges as your
+template, and note the constraint below before you do.
+
+`EdgeConfigurationGuard`'s `KNOWN_EDGES` set is fixed to the library's three values, so a
+fourth edge **cannot** be selected via `platform.security.edge` — a custom value fails
+that guard's "unrecognized edge" check, and the check cannot be relaxed by overriding the
+bean: `EdgeConfigurationGuard` is a final class whose only constructor runs the
+`KNOWN_EDGES` check in `init`, and the `@ConditionalOnMissingBean` is type-scoped, so any
+replacement bean must be that same class and throws the same way. Gate your fourth edge's
+`@Configuration` on a different property of your own instead, and leave
+`platform.security.edge` set to one of the three known values.
+
+### Embedding without Spring Boot
+
+`platform-core` has **no Spring dependency at all** — every type in it (`ErrorType`,
+`PlatformException`, `AppPrincipal`, `Money`, `Cursor`/`CursorCodec`, `DomainEvent`,
+`deterministicId`, `Identifier`) works identically in a plain JVM application, a CLI, or
+a non-Spring service. Depend on `platform-core` alone:
+
+```kotlin
+dependencies {
+    implementation("com.g33ry.platform:platform-core:0.3.0")
+}
+```
+
+The other three modules are Spring-Boot-auto-configuration-shaped and assume a Spring
+context — they are not designed to be embedded piecemeal outside one.
+
+## Multi-instance behavior
+
+- **Idempotency**: safe across replicas by construction — the dedupe primitive is a
+  database-level unique constraint (`uq_idempotency_scope`), not in-process state. Two
+  replicas racing to `begin` the same scope: one gets `Began`, the other reads back
+  `InProgress`/`Completed`.
+- **Schema migration**: `migrate` mode is safe to run from multiple instances
+  concurrently (Flyway's own locking handles that), but running it as a **separate**
+  migrate-as-job step — not as part of every replica's boot — avoids every replica
+  racing to acquire that lock at once during a rolling deploy. See
+  [Operations: migrate-as-job](operations.md#migrate-as-job).
+- **`PermissionRegistry`**: runs independently on every instance at boot (it's an
+  `ApplicationRunner`, not a distributed lock) — a validation failure on one instance
+  fails that instance's boot; it does not coordinate with sibling instances.
+- **`MutableClock`**: test-only, single-JVM — irrelevant to production multi-instance
+  behavior.
+
+## Tenancy
+
+spring-platform is deliberately **tenant-agnostic**: no module has a `tenantId` field or
+type anywhere in `src/main`. The full pattern — worked from
+[`examples/multi-tenant`](../examples/multi-tenant) — lives in
+[`docs/tenancy.md`](tenancy.md). In short, a multi-tenant project adds exactly three
+things, all in its own code:
+
+1. A `TenantId` value class and an `AppPrincipal.tenantId` extension property built on
+   `requireAttribute("tenant")`.
+2. A `PrincipalDirectory` implementation that populates the `tenant` attribute per
+   principal.
+3. Data access scoped by `principal.tenantId` at the boundary — generalized in a real
+   Postgres-backed project into a row-level-security policy, using
+   `RequestContextContributor` or a JDBC connection interceptor as the seam that sets a
+   session-level `app.tenant_id`.
+
+Read [`docs/tenancy.md`](tenancy.md) for the full write-up, including the optional
+ArchUnit rule pattern for enforcing tenant-scoped parameters structurally.
+
+## Performance tuning
+
+- **HTTP SLO buckets** (`httpServerRequestsSloCustomizer`) are fixed at 100ms/500ms/2s
+  and not configurable via a property — override the `httpServerRequestsSloCustomizer`
+  bean if your SLOs use different boundaries.
+- **Idempotency-Key filter** reads the full request body into memory to compute a
+  SHA-256 hash (`request.inputStream.readBytes()`) — for very large request bodies on
+  idempotent-write endpoints, this is a real memory cost per in-flight request; keep
+  idempotent endpoints to reasonably small payloads, or don't mark large-upload
+  endpoints `@RequiresIdempotencyKey`.
+- **`PrincipalDirectory` is called once per authenticated request**, with no caching by
+  the library — if your lookup hits a database or a remote service, cache inside your
+  own implementation (mind the staleness window a cache introduces for role changes).
+- **Common metric tags** (`environment`) apply to every meter — this is standard
+  Micrometer overhead, not something this library adds on top.
+- The Gradle build itself is tuned for a memory-constrained CI host (see
+  [`AGENTS.md`](../AGENTS.md)) — this doesn't affect a consuming application's runtime
+  performance, only how the library itself is built.
+
+## Worked example walkthrough
+
+Both [`examples/single-tenant`](../examples/single-tenant) and
+[`examples/multi-tenant`](../examples/multi-tenant) are complete, runnable Spring Boot
+apps proving all four modules boot together. Read them side by side — the diff between
+the two IS the tenancy pattern.
+
+### Shared shape
+
+Both apps have the identical structure: one permission enum + `PermissionSet` bean, one
+`PrincipalDirectory` implementation, one controller, one `application.yml`, one
+`ArchitectureTest`, one full-stack `@SpringBootTest` with Testcontainers Postgres.
+
+```yaml
+# examples/single-tenant/src/main/resources/application.yml
+spring:
+  application:
+    name: single-tenant-example
+  profiles:
+    active: local
+  datasource:
+    url: jdbc:postgresql://localhost:5432/single_tenant
+    username: postgres
+    password: postgres
+  flyway:
+    enabled: false
+
+platform:
+  security:
+    edge: local
+    schema:
+      management: migrate
+  web:
+    schema:
+      management: migrate
+
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+```
+
+`examples/multi-tenant`'s `application.yml` is byte-for-byte identical except the
+application name and database name — **no tenancy-related property exists anywhere in
+configuration**; the entire pattern is application code.
+
+### single-tenant: `GreetingController`
+
+```kotlin
+@RestController
+@RequestMapping("/api/v1")
+class GreetingController {
+    @GetMapping("/greeting")
+    @HasAuthority("app:greeting:read")
+    fun greeting(principal: AppPrincipal): GreetingResponse = GreetingResponse("Hello, ${principal.subject}")
+}
+```
+
+Provisions two callers in `InMemoryPrincipalDirectory`: a human (`demo@example.com`) and
+a service client (`reporting-service`). `demo@example.com` additionally holds
+`app:orders:charge` and `app:settings:manage`; `reporting-service` does not — so the app
+also has two more endpoints demonstrating features this page's siblings cover in depth:
+`OrdersController` (`POST /api/v1/orders/{id}/charge`, `@RequiresIdempotencyKey` — see
+[Idempotency](guides/idempotency.md)) and `SettingsController` (`GET`/`PUT /api/v1/settings`,
+`ETagSupport` — see [ETag](guides/etag.md)). Both are exercised end to end by
+`OrdersControllerTest` and `SettingsControllerTest`, including the `403` a caller without
+the right authority gets from `OrdersController` (see
+[Authorization: Testing it](guides/authorization.md#testing-it)).
+
+### multi-tenant: the same shape, plus three tenancy pieces
+
+**`TenantId`** — defined entirely in application code:
+
+```kotlin
+@JvmInline
+value class TenantId(val value: String)
+```
+
+**`AppPrincipal.tenantId`** — the one line that adds multi-tenancy on top of a
+tenant-agnostic library:
+
+```kotlin
+val AppPrincipal.tenantId: TenantId
+    get() = TenantId(requireAttribute("tenant"))
+```
+
+**`NotesController`** — scopes data by the verified principal's own tenant, never by a
+request parameter (so tenant scoping can't be spoofed by the caller):
+
+```kotlin
+@RestController
+@RequestMapping("/api/v1")
+class NotesController(private val notes: TenantNotesRepository) {
+    @GetMapping("/notes")
+    @HasAuthority("app:notes:read")
+    fun notes(principal: AppPrincipal): NotesResponse = NotesResponse(notes.findAllFor(principal.tenantId))
+}
+```
+
+**`InMemoryPrincipalDirectory`** — sets the `tenant` attribute per principal:
+
+```kotlin
+AppPrincipal(
+    subject = "acme-demo@example.com",
+    kind = PrincipalKind.HUMAN,
+    authorities = setOf(AppPermission.NOTES_READ.authority),
+    attributes = mapOf("tenant" to "acme"),
+)
+```
+
+### Integration tests
+
+Both apps follow the identical Testcontainers pattern:
+
+```kotlin
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("local")
+@Testcontainers
+class SingleTenantApplicationTest {
+    @Autowired private lateinit var restTemplate: TestRestTemplate
+    @Autowired private lateinit var localTokenMinter: LocalTokenMinter
+    // ... @Container postgres, @DynamicPropertySource wiring ...
+}
+```
+
+single-tenant's test asserts the subject echoes back correctly for both a human and a
+service caller, and that an unprovisioned-but-validly-signed token gets `401` with
+`code=auth.unauthorized`.
+
+multi-tenant's test is the direct proof of tenant isolation:
+
+<!-- include: examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/MultiTenantApplicationTest.kt#L30-L52 -->
+```kotlin
+    @Test
+    fun `an acme caller sees only acme's notes`() {
+        val token = localTokenMinter.mintForHuman("acme-demo@example.com")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+
+        val response =
+            restTemplate.exchange("/api/v1/notes", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("Acme").doesNotContain("Globex")
+    }
+
+    @Test
+    fun `a globex caller sees a disjoint set of notes from acme`() {
+        val token = localTokenMinter.mintForHuman("globex-demo@example.com")
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+
+        val response =
+            restTemplate.exchange("/api/v1/notes", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).contains("Globex").doesNotContain("Acme")
+    }
+```
+
+### Run them
+
+```bash
+docker run -d --name single-tenant-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=single_tenant -p 5432:5432 postgres:17-alpine
+./gradlew :examples:single-tenant:bootRun
+
+# in another terminal, against multi_tenant on the same or another Postgres:
+./gradlew :examples:multi-tenant:bootRun
+
+# integration tests need no external Postgres - Testcontainers manages its own:
+./gradlew :examples:single-tenant:test
+./gradlew :examples:multi-tenant:test
+```
+
+### `ArchitectureTest` — both examples
+
+Identical structure in both examples, importing each one's own package — the real file
+from single-tenant:
+
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt -->
+```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.security.test.PlatformSecurityArchRules
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
+import org.junit.jupiter.api.Test
+
+/** The pattern a consuming project follows: run the published rules over its own classes. */
+class ArchitectureTest {
+    private val classes =
+        ClassFileImporter()
+            .withImportOption(ImportOption.DoNotIncludeTests())
+            .importPackages("com.g33ry.platform.examples.singletenant")
+
+    @Test
+    fun `no JWT type leaks outside an edge package`() {
+        PlatformSecurityArchRules.jwtStaysAtTheEdge.check(classes)
+    }
+
+    @Test
+    fun `no raw PreAuthorize outside an authz package`() {
+        PlatformSecurityArchRules.noRawPreAuthorize.check(classes)
+    }
+}
+```
+
+## Module dependency matrix
+
+| Module | platform-core | platform-web | platform-security | platform-observability | Applies Spring Boot plugin | Publishes |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| platform-core | — | — | — | — | no | yes |
+| platform-web | api (main) | — | — | test source set (consumes observability's testFixtures) | no | yes |
+| platform-security | api (main) | implementation (main) | — | test source set (consumes observability's testFixtures) | no | yes |
+| platform-observability | api (main) | — | — | — | no | yes |
+| examples/single-tenant | implementation | implementation | implementation | implementation | **yes** | no (`Not published`) |
+| examples/multi-tenant | implementation | implementation | implementation | implementation | **yes** | no (`Not published`) |
+
+Notes:
+
+- Only the two examples apply the actual Spring Boot Gradle plugin (`bootRun`/`bootJar`)
+  — the four library modules use only `platform.spring-conventions` (a Spring Boot BOM
+  import for dependency versions), never the plugin itself.
+- `platform-security` depends on `platform-web` internally (for `Problems`, to render
+  its own 401/403) but does **not** re-export it as `api` — a consumer that wants
+  platform-web's public API directly (e.g. `Problems`, `ETagSupport`) must add
+  `platform-web` explicitly, which both examples do.
+- `platform-observability` is a `test`+`testFixtures`-only dependency of both
+  `platform-web` and `platform-security` (for `MutableClock` in their own test suites) —
+  it is not on their **main** compile classpath; a real application still adds it
+  explicitly for the `Clock` bean and MDC filter.
+
+See [`docs/reference/api.md`](reference/api.md) for the full type-level contract of
+every public type these modules expose.
