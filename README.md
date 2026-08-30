@@ -1,7 +1,7 @@
 # spring-platform
 
 [![CI](https://github.com/G33RY/spring-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/G33RY/spring-platform/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.4.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache%202.0-informational)](https://www.apache.org/licenses/LICENSE-2.0)
 
 Four small Kotlin / Spring Boot library artifacts that every backend project in this
@@ -17,10 +17,10 @@ Add the modules you need (there is no BOM — pin each version directly):
 
 ```kotlin
 dependencies {
-    implementation("com.g33ry.platform:platform-core:0.4.0")
-    implementation("com.g33ry.platform:platform-web:0.4.0")
-    implementation("com.g33ry.platform:platform-security:0.4.0")
-    implementation("com.g33ry.platform:platform-observability:0.4.0")
+    implementation("com.g33ry.platform:platform-core:0.5.0")
+    implementation("com.g33ry.platform:platform-web:0.5.0")
+    implementation("com.g33ry.platform:platform-security:0.5.0")
+    implementation("com.g33ry.platform:platform-observability:0.5.0")
 }
 ```
 

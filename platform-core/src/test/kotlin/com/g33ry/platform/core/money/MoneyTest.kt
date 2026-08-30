@@ -140,11 +140,4 @@ class MoneyTest {
         assertThat(Money(BigDecimal("19.995"), usd).scaledToCurrencyOrSelf())
             .isEqualTo(Money(BigDecimal("20.00"), usd))
     }
-
-    @Test
-    @Suppress("DEPRECATION")
-    fun `deprecated java-Currency constructor still works`() {
-        val money = Money(BigDecimal("10.00"), java.util.Currency.getInstance("USD"))
-        assertThat(money).isEqualTo(Money.of("10.00", "USD"))
-    }
 }

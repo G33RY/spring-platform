@@ -20,6 +20,31 @@ sibling library [`durable-tasks`](https://github.com/G33RY/durable-tasks) — sa
 structure, same clock discipline. When in doubt about a build-logic decision not
 explained below, that repository's `AGENTS.md` is the other half of the story.
 
+## Documentation is part of the change
+
+Any change to public API, behaviour, `@ConfigurationProperties`, schema, or version is
+**incomplete** until every affected page under `docs/`, plus `README.md` and
+`CHANGELOG.md`, is updated in the **same commit**. A PR that cannot name the pages it
+updated — or state that none apply, and why — is not done.
+
+This is enforced mechanically, not left to convention: `scripts/check-docs-current.py`
+(wired into `./gradlew check` as `:checkDocsCurrent`, and into CI) asserts —
+
+- the version in `README.md`'s badge matches every `com.g33ry.platform:<artifact>:X.Y.Z`
+  dependency-coordinate mention across `docs/` and `README.md`, and no stale coordinate
+  pin of this library survives a version bump;
+- every public top-level Kotlin type declared under a module's `src/main` is named at
+  least once under `docs/` — or listed in `scripts/check-docs-current-allowlist.txt`
+  with a reason, for a type that is public purely because Spring requires it (no
+  public method or property a consumer actually uses);
+- every `@ConfigurationProperties` leaf property's full dotted path
+  (`platform.web.idempotency.enabled`, not just the field name) appears in
+  `docs/reference/configuration.md`.
+
+Run it directly with `python3 scripts/check-docs-current.py` while iterating — it names
+the exact file to edit for each failure. `docs/kotlin-backend-foundation.md` is the
+captain's own document and is out of scope for this check and for library PRs generally.
+
 ## Layout
 
 - `platform-core` — pure Kotlin, no Spring dependency at all (jackson-annotations only).

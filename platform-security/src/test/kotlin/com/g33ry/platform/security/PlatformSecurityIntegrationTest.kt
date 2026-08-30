@@ -208,7 +208,7 @@ class PlatformSecurityIntegrationTest {
 
         private fun readSchemaDdl(): List<String> =
             PlatformSecurityIntegrationTest::class.java
-                .getResourceAsStream("/platform/schema/V1__roles.sql")!!
+                .getResourceAsStream("/platform/security/schema/V1__roles.sql")!!
                 .bufferedReader()
                 .readText()
                 .split(";")

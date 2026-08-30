@@ -18,13 +18,6 @@ class Money(
     val amount: BigDecimal,
     val currency: CurrencyCode,
 ) : Comparable<Money> {
-    @Deprecated(
-        "Money's currency is now CurrencyCode, not java.util.Currency. This constructor is " +
-            "removed in 0.5.0 — migrate to Money(amount, CurrencyCode) or Money.of(amount, \"EUR\").",
-        ReplaceWith("Money(amount, CurrencyCode.of(currency.currencyCode))"),
-    )
-    constructor(amount: BigDecimal, currency: java.util.Currency) : this(amount, CurrencyCode.of(currency.currencyCode))
-
     operator fun plus(other: Money): Money = combine(other) { a, b -> a + b }
 
     operator fun minus(other: Money): Money = combine(other) { a, b -> a - b }

@@ -139,7 +139,7 @@ class ManagementChainEmptyEndpointsTest {
 
         private fun readSchemaDdl(): List<String> =
             ManagementChainEmptyEndpointsTest::class.java
-                .getResourceAsStream("/platform/schema/V1__roles.sql")!!
+                .getResourceAsStream("/platform/security/schema/V1__roles.sql")!!
                 .bufferedReader()
                 .readText()
                 .split(";")
