@@ -10,6 +10,16 @@ unequal because of `BigDecimal.equals`'s scale sensitivity. `Money` pairs an amo
 its currency and enforces same-currency arithmetic, without imposing a rounding policy
 your domain doesn't need.
 
+The currency itself is `CurrencyCode`, a closed enum, not a raw `String` or
+`java.util.Currency`. A `String` currency lets a typo (`"USD "`, `"usd"`, `"UDS"`) sit
+silently in a database column until it blows up an equality check or a payment call; an
+enum makes that a compile error everywhere except the one place a currency genuinely
+starts life as text — a request body or a config value. `java.util.Currency` itself
+isn't used directly because it's a JDK type with JDK-version-dependent contents (the set
+of known currencies, and which ones are considered current, changes between JDK
+releases) — `CurrencyCode` pins a specific, tested, versioned set that ships and evolves
+with this library instead.
+
 ## How
 
 ```kotlin
@@ -27,13 +37,160 @@ Money.of("1.10", "USD") == Money.of("1.1", "USD")  // true — numeric value, no
 `Money.zero(currency)` is a convenient starting point for folding a list:
 
 ```kotlin
-val orderTotal = lineItems.fold(Money.zero(usd)) { acc, item -> acc + item.price }
+val orderTotal = lineItems.fold(Money.zero(CurrencyCode.USD)) { acc, item -> acc + item.price }
 ```
+
+## `CurrencyCode`
+
+`CurrencyCode` is an `enum class` with one constant per active ISO 4217 currency code —
+171 constants. Each constant carries:
+
+```kotlin
+enum class CurrencyCode(
+    val numericCode: Int,             // ISO 4217 numeric code, e.g. 840 for USD
+    val defaultFractionDigits: Int?,  // minor units: 0 for JPY, 2 for most, 3 for BHD/KWD, null for fund codes
+    val displayName: String,          // English name, e.g. "US Dollar"
+) {
+    USD(840, 2, "US Dollar"),
+    EUR(978, 2, "Euro"),
+    JPY(392, 0, "Japanese Yen"),
+    // ... every other active ISO 4217 code
+}
+```
+
+`code` (the alphabetic code, e.g. `"USD"`) is a computed property equal to the
+constant's own `name` — there's no separate field to fall out of sync.
+`toJavaCurrency()` converts to `java.util.Currency` for interop with JDK APIs
+(`NumberFormat`, for instance) that expect it.
+
+Where the 171-constant list came from, and what it deliberately excludes (precious
+metals, the testing code, the small number of IMF/bond-market "fund" codes that don't
+map to `java.util.Currency`), is documented on `CurrencyCode`'s own KDoc in
+`platform-core/src/main/kotlin/com/g33ry/platform/core/money/CurrencyCode.kt` — read it
+before assuming a code you expect is (or isn't) present.
+
+### Resolving a code
+
+```kotlin
+val currency = CurrencyCode.of("EUR")        // CurrencyCode.EUR
+val maybe = CurrencyCode.ofOrNull("ZZZ")      // null, does not throw
+```
+
+`of` throws `PlatformException(MoneyError.UNKNOWN_CURRENCY)` (`money.unknown_currency`,
+400) for a code it doesn't recognise — never `IllegalArgumentException` — so a bad
+currency code arriving in a request body renders as a normal RFC 9457 problem response
+through `platform-web`'s `FrameworkExceptionHandler`, the same as any other domain
+error. Use `ofOrNull` when you want to branch on validity yourself instead of catching
+an exception.
+
+## Minor units and rounding
+
+`defaultFractionDigits` is the currency's minor-unit count from ISO 4217 — how many
+decimal places a normally-presented amount has. `scaledToCurrency` scales a `Money`'s
+amount to that count:
+
+```kotlin
+Money.of("19.995", "USD").scaledToCurrency()                       // 20.00 USD (HALF_EVEN)
+Money.of("19.995", "USD").scaledToCurrency(RoundingMode.DOWN)       // 19.99 USD
+Money.of("125", "JPY").scaledToCurrency()                          // 125 JPY (0 fraction digits)
+```
+
+**`Money` never calls this implicitly.** Every arithmetic operation (`plus`, `minus`,
+`times`, `unaryMinus`) preserves whatever scale `BigDecimal` arithmetic naturally
+produces — call `scaledToCurrency` yourself at the point in your domain where an amount
+needs to become presentable or storable (e.g. right before writing to a `numeric(19,4)`
+column, or right before rendering to a customer).
+
+### Currencies with no minor unit
+
+Seven active ISO 4217 "fund" codes (`XBA`–`XBD`, `XDR`, `XSU`, `XUA`) have no defined
+minor unit: their `defaultFractionDigits` is `null` (`hasMinorUnit` is `false`). There
+is no correct scale to round such an amount to, so `scaledToCurrency` **throws**
+`PlatformException(MoneyError.NO_MINOR_UNIT)` (`money.no_minor_unit`, 500 — it's a
+programming error, not bad input) rather than silently producing a wrong value. If
+you're processing mixed currencies and want fund-code amounts passed through unchanged,
+use `scaledToCurrencyOrSelf(rounding)` — it returns `this` when `hasMinorUnit` is
+`false` and delegates to `scaledToCurrency` otherwise.
+
+## Putting `Money` on the wire
+
+`platform-core` has no Jackson dependency (and never will — see
+[the tenancy rule](../tenancy.md) for why every module here stays deliberately
+narrow), so `Money` itself isn't directly `@JsonCreator`/`@JsonProperty`-annotated. The
+recommended pattern is a small DTO in your own project: a `String` for the amount
+(never a JSON number — floating-point can't represent every decimal value exactly) and
+`CurrencyCode` for the currency, which Jackson serializes as its enum name with no extra
+module needed on top of whatever Jackson setup your project already has.
+
+<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/MoneyDto.kt -->
+```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.core.money.CurrencyCode
+import com.g33ry.platform.core.money.Money
+
+/**
+ * The recommended shape for putting a [Money] value on the wire - see
+ * docs/guides/money.md. `amount` stays a `String` (never a JSON number - floating-point
+ * can't represent every decimal value exactly, e.g. `0.1 + 0.2`) and `currency` is
+ * [CurrencyCode] itself, which Jackson serializes as its name with no extra module
+ * needed - `platform-core` stays Jackson-free.
+ */
+data class MoneyDto(
+    val amount: String,
+    val currency: CurrencyCode,
+)
+
+fun Money.toDto(): MoneyDto = MoneyDto(amount.toPlainString(), currency)
+
+fun MoneyDto.toMoney(): Money = Money.of(amount, currency)
+```
+
+Round-trips as `{"amount":"10.00","currency":"EUR"}`:
+
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/MoneyDtoTest.kt -->
+```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import com.g33ry.platform.core.money.CurrencyCode
+import com.g33ry.platform.core.money.Money
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+
+class MoneyDtoTest {
+    private val objectMapper = ObjectMapper().registerKotlinModule()
+
+    @Test
+    fun `a Money-carrying DTO round-trips through JSON as amount and currency name`() {
+        val money = Money(BigDecimal("10.00"), CurrencyCode.EUR)
+
+        val json = objectMapper.writeValueAsString(money.toDto())
+
+        assertThat(json).isEqualTo("""{"amount":"10.00","currency":"EUR"}""")
+        assertThat(objectMapper.readValue(json, MoneyDto::class.java).toMoney()).isEqualTo(money)
+    }
+}
+```
+
+## Migrating from 0.3.x
+
+0.4.0 replaced `Money`'s `java.util.Currency` currency with `CurrencyCode`:
+
+- `Money.of("10.00", "EUR")` (the string overload) still compiles unchanged — it
+  resolves through `CurrencyCode.of` once, at the edge.
+- `Money(amount, Currency.getInstance("EUR"))` becomes
+  `Money(amount, CurrencyCode.EUR)`. A `@Deprecated` secondary constructor taking
+  `java.util.Currency` still compiles (with a warning) in the meantime; it's removed in
+  0.5.0.
+- Any code reading `money.currency.currencyCode` becomes `money.currency.code`.
 
 ## Configuration
 
-None — `Money` has no Spring wiring, no bean, no property. It's a plain value type you
-construct directly.
+None — `Money` and `CurrencyCode` have no Spring wiring, no bean, no property. They're
+plain value types you construct directly.
 
 ## Behaviour under failure
 
@@ -50,10 +207,8 @@ operations by construction.
 
 There is **no rounding, no scale normalization, and no `div` operator**. `10.00 * 3`
 naturally preserves scale to `30.00` because `BigDecimal` arithmetic does, but nothing
-in `Money` enforces a fixed number of decimal places. If your domain needs rounding
-(e.g. always round to 2 decimal places after a percentage calculation), apply
-`BigDecimal.setScale(2, RoundingMode.HALF_EVEN)` (or your policy of choice) to
-`money.amount` yourself and rebuild a `Money` from the result.
+in `Money` enforces a fixed number of decimal places unless you call
+`scaledToCurrency` yourself.
 
 ## Testing it
 
@@ -63,6 +218,10 @@ assertThatThrownBy { Money.of("10", "USD") + Money.of("10", "EUR") }
     .isInstanceOf(CurrencyMismatchException::class.java)
     .hasMessageContaining("USD")
     .hasMessageContaining("EUR")
+assertThatThrownBy { CurrencyCode.of("ZZZ") }
+    .isInstanceOf(PlatformException::class.java)
+    .extracting { (it as PlatformException).errorType }
+    .isEqualTo(MoneyError.UNKNOWN_CURRENCY)
 ```
 
 ## Gotchas
@@ -78,3 +237,9 @@ assertThatThrownBy { Money.of("10", "USD") + Money.of("10", "EUR") }
 - No division operator exists on purpose — dividing money safely requires a rounding
   and remainder-distribution policy this library deliberately doesn't impose. Implement
   it in your own domain if you need it.
+- A small number of active ISO 4217 codes (`XDR`, `CHE`, `CHW`, `CLF`, `COU`, `MXV`,
+  `USN`, `UYI`, `XAD`, `XBA`–`XBD`, `XSU`, `XUA`, `BOV`) are IMF/bond-market/clearing
+  "fund" units, not national currencies — they're included because they're still
+  active ISO 4217 entries. The subset with no defined minor unit
+  (`defaultFractionDigits == null`) makes `scaledToCurrency` throw — see
+  [Currencies with no minor unit](#currencies-with-no-minor-unit) above.

@@ -16,6 +16,11 @@ complexity:
     constructorThreshold: 7
 
 style:
+  MagicNumber:
+    # CurrencyCode's 171 enum constants each carry a numericCode/defaultFractionDigits
+    # literal — that's the data, not a code smell; ignoreEnums scopes the exemption to
+    # enum constant argument lists only, not to arithmetic elsewhere in the codebase.
+    ignoreEnums: true
   ForbiddenMethodCall:
     active: true
     # Full signatures, on purpose: 'java.time.Instant.now' without the parens

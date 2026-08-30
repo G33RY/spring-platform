@@ -132,6 +132,25 @@ write with that. See [ETag](guides/etag.md).
 **Fix**: the client should discard the cursor and restart pagination from the beginning.
 See [Pagination](guides/pagination.md).
 
+### `400 Bad Request`, `code: money.unknown_currency`
+
+**Cause**: `CurrencyCode.of` (directly, or via `Money.of(amount, currencyCode: String)`)
+was called with a code that isn't an active ISO 4217 currency this enum recognises —
+often a typo, a lowercase code, or a withdrawn/historical code.
+**Fix**: validate the code against `CurrencyCode.ofOrNull` client-side, or check
+`CurrencyCode`'s own KDoc for exactly which codes are included. See
+[Money](guides/money.md).
+
+### `500 Internal Server Error`, `code: money.no_minor_unit`
+
+**Cause**: `Money.scaledToCurrency` was called on an amount in a currency with no
+defined minor unit (`CurrencyCode.defaultFractionDigits == null` — the fund codes
+`XBA`–`XBD`, `XDR`, `XSU`, `XUA`); there is no correct scale to round to, so this is a
+programming error at the call site, not bad client input.
+**Fix**: guard the call with `currency.hasMinorUnit`, or use
+`Money.scaledToCurrencyOrSelf`, which passes such amounts through unchanged. See
+[Money](guides/money.md).
+
 ### `500 Internal Server Error`, `code: internal`
 
 **Cause**: an unhandled exception. The body deliberately carries no further detail.

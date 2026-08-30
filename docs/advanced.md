@@ -43,7 +43,7 @@ a non-Spring service. Depend on `platform-core` alone:
 
 ```kotlin
 dependencies {
-    implementation("com.g33ry.platform:platform-core:0.3.0")
+    implementation("com.g33ry.platform:platform-core:0.4.0")
 }
 ```
 
