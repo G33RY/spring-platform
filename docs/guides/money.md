@@ -20,18 +20,24 @@ of known currencies, and which ones are considered current, changes between JDK
 releases) — `CurrencyCode` pins a specific, tested, versioned set that ships and evolves
 with this library instead.
 
+The same principle applies to the amount: a raw `String` amount can carry a typo or a
+locale-formatting mistake (`"19,99"`) just as easily as a raw `String` currency can.
+`BigDecimal` makes an amount a checked, arithmetic-capable value everywhere except the
+one place it genuinely starts life as text — a request body, a config value, a CSV
+import.
+
 ## How
 
 ```kotlin
-val price = Money.of("19.99", "USD")
-val tax = Money.of("1.60", "USD")
+val price = Money(BigDecimal("19.99"), CurrencyCode.USD)
+val tax = Money(BigDecimal("1.60"), CurrencyCode.USD)
 val total = price + tax          // 21.59 USD
 
 val discounted = price * BigDecimal("0.9")
 val negated = -price
 
 price > tax        // true, same-currency comparison
-Money.of("1.10", "USD") == Money.of("1.1", "USD")  // true — numeric value, not BigDecimal.equals
+Money(BigDecimal("1.10"), CurrencyCode.USD) == Money(BigDecimal("1.1"), CurrencyCode.USD)  // true — numeric value, not BigDecimal.equals
 ```
 
 `Money.zero(currency)` is a convenient starting point for folding a list:
@@ -39,6 +45,21 @@ Money.of("1.10", "USD") == Money.of("1.1", "USD")  // true — numeric value, no
 ```kotlin
 val orderTotal = lineItems.fold(Money.zero(CurrencyCode.USD)) { acc, item -> acc + item.price }
 ```
+
+### Parsing at a boundary
+
+`Money.of(amount: String, currency)` and `Money.of(amount: String, currencyCode: String)`
+exist for the one place an amount and/or currency genuinely start life as text — a
+request body, a config value, a CSV import:
+
+```kotlin
+val fromRequest = Money.of("19.99", "USD")            // both amount and currency as text
+val fromDto = Money.of(dto.amount, dto.currency)       // amount as text, currency already typed
+```
+
+Once parsed, keep working with the typed `Money(BigDecimal, CurrencyCode)` form (or
+`Money.of(BigDecimal, CurrencyCode)`, an alias for the same thing) — don't re-parse a
+`BigDecimal` you already have back through the `String` overload.
 
 ## `CurrencyCode`
 
@@ -90,9 +111,9 @@ decimal places a normally-presented amount has. `scaledToCurrency` scales a `Mon
 amount to that count:
 
 ```kotlin
-Money.of("19.995", "USD").scaledToCurrency()                       // 20.00 USD (HALF_EVEN)
-Money.of("19.995", "USD").scaledToCurrency(RoundingMode.DOWN)       // 19.99 USD
-Money.of("125", "JPY").scaledToCurrency()                          // 125 JPY (0 fraction digits)
+Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency()                 // 20.00 USD (HALF_EVEN)
+Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency(RoundingMode.DOWN) // 19.99 USD
+Money(BigDecimal("125"), CurrencyCode.JPY).scaledToCurrency()                    // 125 JPY (0 fraction digits)
 ```
 
 **`Money` never calls this implicitly.** Every arithmetic operation (`plus`, `minus`,
@@ -198,7 +219,7 @@ Combining two different currencies (`+`, `-`, or a comparison) throws
 `CurrencyMismatchException` (an `IllegalArgumentException`), never silently converts:
 
 ```kotlin
-Money.of("10", "USD") + Money.of("10", "EUR")
+Money(BigDecimal.TEN, CurrencyCode.USD) + Money(BigDecimal.TEN, CurrencyCode.EUR)
 // CurrencyMismatchException: Cannot combine USD and EUR
 ```
 
@@ -213,8 +234,8 @@ in `Money` enforces a fixed number of decimal places unless you call
 ## Testing it
 
 ```kotlin
-assertThat(Money.of("19.99", "USD")).isEqualTo(Money.of("19.99", "USD"))
-assertThatThrownBy { Money.of("10", "USD") + Money.of("10", "EUR") }
+assertThat(Money(BigDecimal("19.99"), CurrencyCode.USD)).isEqualTo(Money(BigDecimal("19.99"), CurrencyCode.USD))
+assertThatThrownBy { Money(BigDecimal.TEN, CurrencyCode.USD) + Money(BigDecimal.TEN, CurrencyCode.EUR) }
     .isInstanceOf(CurrencyMismatchException::class.java)
     .hasMessageContaining("USD")
     .hasMessageContaining("EUR")

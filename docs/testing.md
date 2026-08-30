@@ -228,7 +228,7 @@ store.begin(
 ## Testing money and cursors (pure unit tests, no Spring context needed)
 
 ```kotlin
-assertThat(Money.of("1.10", "USD")).isEqualTo(Money.of("1.1", "USD"))
+assertThat(Money(BigDecimal("1.10"), CurrencyCode.USD)).isEqualTo(Money(BigDecimal("1.1"), CurrencyCode.USD))
 
 val codec = CursorCodec(currentKey = "test-key".toByteArray())
 val cursor = codec.encode(mapOf("id" to "42"))

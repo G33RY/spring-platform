@@ -109,8 +109,9 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
     override fun compareTo(other: Money): Int // throws CurrencyMismatchException cross-currency
     override fun equals(other: Any?): Boolean // numeric value (BigDecimal.compareTo) + currency, not BigDecimal.equals
     companion object {
-        fun of(amount: String, currency: CurrencyCode): Money
-        fun of(amount: String, currencyCode: String): Money  // resolves via CurrencyCode.of
+        fun of(amount: BigDecimal, currency: CurrencyCode): Money    // alias for the primary constructor
+        fun of(amount: String, currency: CurrencyCode): Money        // boundary use: amount as text
+        fun of(amount: String, currencyCode: String): Money          // boundary use: amount and currency as text, resolves via CurrencyCode.of
         fun zero(currency: CurrencyCode): Money
     }
 }
