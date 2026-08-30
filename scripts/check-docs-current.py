@@ -70,11 +70,11 @@ def check_versions() -> None:
 
 TYPE_DECL_RE = re.compile(
     r"^(?P<indent>\s*)(?P<modifiers>(?:@\w+(?:\([^)]*\))?\s+)*)"
-    r"(?P<visibility>private|internal|protected)?\s*"
+    r"(?P<visibility>public|private|internal|protected)?\s*"
     r"(?:(?:sealed|abstract|open|final|data|enum|inner|annotation|value|fun)\s+)*"
     r"(?:class|interface|object)\s+(?P<name>[A-Z]\w*)",
 )
-TYPEALIAS_RE = re.compile(r"^\s*(?P<visibility>private|internal)?\s*typealias\s+(?P<name>[A-Z]\w*)")
+TYPEALIAS_RE = re.compile(r"^\s*(?P<visibility>public|private|internal)?\s*typealias\s+(?P<name>[A-Z]\w*)")
 
 
 def load_allowlist() -> set[str]:
@@ -92,11 +92,11 @@ def public_types_in(kt_file: Path) -> list[str]:
     names = []
     for line in kt_file.read_text().splitlines():
         m = TYPE_DECL_RE.match(line)
-        if m and m.group("visibility") is None:
+        if m and m.group("visibility") in (None, "public"):
             names.append(m.group("name"))
             continue
         m = TYPEALIAS_RE.match(line)
-        if m and m.group("visibility") is None:
+        if m and m.group("visibility") in (None, "public"):
             names.append(m.group("name"))
     return names
 
