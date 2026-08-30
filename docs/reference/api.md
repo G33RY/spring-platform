@@ -99,7 +99,6 @@ response.
 **`Money`** — plain class (not a data class), `Comparable<Money>`.
 ```kotlin
 class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Money> {
-    @Deprecated constructor(amount: BigDecimal, currency: java.util.Currency) // removed in 0.5.0
     operator fun plus(other: Money): Money   // throws CurrencyMismatchException cross-currency
     operator fun minus(other: Money): Money  // throws CurrencyMismatchException cross-currency
     operator fun unaryMinus(): Money
@@ -350,6 +349,22 @@ class MutableClock(private var delegate: Clock = Clock.systemUTC()) : Clock() {
 One instance per test/context — if several components share a Spring context, they
 share this clock; reset between tests rather than relying on a fresh instance. See
 [Testing](../testing.md).
+
+## Auto-configuration classes
+
+Each entry point is a `@AutoConfiguration`, discoverable via
+`org.springframework.boot.autoconfigure.AutoConfiguration.imports`; exclude one with
+`@SpringBootApplication(exclude = [SomeAutoConfiguration::class])` if you need to
+replace what it wires with your own beans.
+
+| Class | Module | Wires |
+| --- | --- | --- |
+| `PlatformWebAutoConfiguration` | platform-web | `Problems`, `FrameworkExceptionHandler`, Jackson defaults, the `AppPrincipal` argument resolver, the Idempotency-Key filter. |
+| `PlatformWebSchemaAutoConfiguration` | platform-web | The optional embedded Flyway instance for `idempotency_keys` — see [Schema migrations](../guides/schema-migrations.md). |
+| `PlatformSecurityAutoConfiguration` | platform-security | The API and management filter chains, `PermissionRegistry`, `@HasAuthority` method security. |
+| `PlatformSecuritySchemaAutoConfiguration` | platform-security | The optional embedded Flyway instance for `roles`/`role_permissions`/`user_roles` — see [Schema migrations](../guides/schema-migrations.md). |
+| `ObservabilityAutoConfiguration` | platform-observability | Common metric tags, HTTP SLO buckets, `ObservedAspect`, the request-context MDC filter. |
+| `PlatformClockAutoConfiguration` | platform-observability | The `Clock` bean — see [Clock discipline](../guides/clock.md). |
 
 ## Full-text KDoc
 

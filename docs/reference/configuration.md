@@ -41,7 +41,7 @@ Source: `PlatformSecurityProperties`.
 | `platform.security.cors.allowed-methods` | `List<String>` | `[GET, POST, PUT, PATCH, DELETE]` | Allowed CORS methods. |
 | `platform.security.cors.allowed-headers` | `List<String>` | `[*]` | Allowed CORS request headers. |
 | `platform.security.cors.allow-credentials` | `Boolean` | `false` | Whether the CORS response allows credentials. |
-| `platform.security.access.team-domain` | `String?` | *(none)* | **Required when `edge=cloudflare`.** Your Cloudflare Access team domain, e.g. `acme.cloudflareaccess.com`. Used to build the issuer (`https://{team-domain}`) and JWKS URI. Missing this throws `IllegalArgumentException` at bean-creation time. |
+| `platform.security.access.team-domain` | `String?` | *(none)* | **Required when `edge=cloudflare`.** Your Cloudflare Access team domain, e.g. `acme.cloudflareaccess.com`. Used to build the issuer (`https://{team-domain}`) and JWKS URI. Missing this throws `IllegalArgumentException` at bean-creation time. Backed by the `CloudflareAccess` nested properties class. |
 | `platform.security.access.aud-tag` | `String?` | *(none)* | **Required when `edge=cloudflare`.** The Access application's Audience (AUD) tag; every accepted token's `aud` claim must contain this value. |
 | `platform.security.local.issuer` | `String` | `local-edge` | JWT issuer used by `LocalTokenMinter` and validated by the local edge's `JwtDecoder`. Used only when `edge=local`. |
 | `platform.security.local.audience` | `String` | `local` | JWT audience used by `LocalTokenMinter` and validated by the local edge's `JwtDecoder`. Used only when `edge=local`. |

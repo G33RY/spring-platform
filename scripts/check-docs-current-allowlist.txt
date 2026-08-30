@@ -1,0 +1,14 @@
+# Public Kotlin types that check-docs-current.py's "every public type is named
+# under docs/" check may skip, one name per line, with the reason it's a genuine
+# exception rather than a documentation gap.
+#
+# A type belongs here only when it is public purely because Spring requires
+# `@Configuration`/`@Bean`-declaring classes to be public, not because a consumer
+# is expected to reference it by name — it has no public method a consumer calls
+# and no property a consumer sets. If a type gains a public method, a property, or
+# gets referenced in a Javadoc/KDoc `@see`-style pointer from consumer-facing code,
+# take it off this list and document it instead.
+
+EdgeChainConfiguration      # internal @Configuration wiring the OIDC/Cloudflare/local JwtDecoder bean; no public API surface
+MethodSecurityConfiguration # internal @Configuration enabling @HasAuthority's SpEL template defaults; no public API surface
+ProblemDetailAccessDeniedHandler # internal Spring Security AccessDeniedHandler bean, wired automatically; not constructed by consumers

@@ -57,10 +57,6 @@ the library is lazy and scoped: every `begin` call first deletes expired rows fo
 exact `(idempotency_key, principal_subject, endpoint)` triple only, never a table-wide
 sweep.
 
-**Deprecated resource path**: `classpath:platform/schema/V1__idempotency.sql` — identical
-DDL (only the header comment differs — the old copy still says "copy this file"), kept unchanged for projects still on the pre-0.3.0 copy-in workflow. Not
-read by the current auto-migration; removed in a future release.
-
 ## `roles` / `role_permissions` / `user_roles` (platform-security)
 
 Written by nobody at request time — see below. Migration resource:
@@ -116,9 +112,6 @@ authorities a given caller actually has at request time is your `PrincipalDirect
 implementation's job** — the library never joins these tables itself. If you want
 `role_permissions`/`user_roles` to be the live source of a caller's `AppPrincipal.authorities`,
 your `PrincipalDirectory` must query them (or cache the result) itself.
-
-**Deprecated resource path**: `classpath:platform/schema/V1__roles.sql` — identical DDL
-plus the same comment, kept for one more release; not read by the current auto-migration.
 
 ## The history-table / schema-management contract
 

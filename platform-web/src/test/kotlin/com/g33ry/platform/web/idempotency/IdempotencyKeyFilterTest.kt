@@ -269,7 +269,7 @@ class IdempotencyKeyFilterTest {
 
     private fun readSchemaDdl(): List<String> =
         javaClass
-            .getResourceAsStream("/platform/schema/V1__idempotency.sql")!!
+            .getResourceAsStream("/platform/web/schema/V1__idempotency.sql")!!
             .bufferedReader()
             .readText()
             .split(";")

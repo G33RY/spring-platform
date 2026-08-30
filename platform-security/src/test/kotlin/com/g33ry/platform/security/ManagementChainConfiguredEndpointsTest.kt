@@ -121,7 +121,7 @@ class ManagementChainConfiguredEndpointsTest {
 
         private fun readSchemaDdl(): List<String> =
             ManagementChainConfiguredEndpointsTest::class.java
-                .getResourceAsStream("/platform/schema/V1__roles.sql")!!
+                .getResourceAsStream("/platform/security/schema/V1__roles.sql")!!
                 .bufferedReader()
                 .readText()
                 .split(";")

@@ -177,14 +177,14 @@ class MoneyDtoTest {
 
 ## Migrating from 0.3.x
 
-0.4.0 replaced `Money`'s `java.util.Currency` currency with `CurrencyCode`:
+0.4.0 replaced `Money`'s `java.util.Currency` currency with `CurrencyCode`; 0.5.0
+removed the deprecated `java.util.Currency` constructor entirely:
 
 - `Money.of("10.00", "EUR")` (the string overload) still compiles unchanged — it
   resolves through `CurrencyCode.of` once, at the edge.
 - `Money(amount, Currency.getInstance("EUR"))` becomes
-  `Money(amount, CurrencyCode.EUR)`. A `@Deprecated` secondary constructor taking
-  `java.util.Currency` still compiles (with a warning) in the meantime; it's removed in
-  0.5.0.
+  `Money(amount, CurrencyCode.EUR)`. There is no `java.util.Currency` constructor
+  anymore.
 - Any code reading `money.currency.currencyCode` becomes `money.currency.code`.
 
 ## Configuration

@@ -155,11 +155,6 @@ state via `flyway.info()`, so it isn't meaningfully testable against a mock.
   validate/migrate side effect immediately, not lazily on some later lifecycle callback.
 - Schema files are **immutable once released** — a future column addition ships as
   `V2__...`, never an edit to `V1__idempotency.sql`/`V1__roles.sql`.
-- The deprecated shared resource paths (`platform/schema/V1__idempotency.sql`,
-  `platform/schema/V1__roles.sql`) still exist, unchanged, for one more release, but the
-  auto-migration described here reads only from the new paths
-  (`platform/web/schema/`, `platform/security/schema/`) — the deprecated paths are for
-  projects still manually copying files in, and will be removed in a future release.
 - Boot's own `FlywayAutoConfiguration` activates the moment `flyway-core` is on **any**
   module's test classpath and a `DataSource` bean exists — a pre-existing test that
   hand-seeds its schema via raw SQL (rather than Flyway) needs

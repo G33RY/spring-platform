@@ -16,8 +16,8 @@ private const val STATUS_COMPLETED = "COMPLETED"
 
 /**
  * JDBC-backed [IdempotencyStore] against the `idempotency_keys` table — see
- * `platform/schema/V1__idempotency.sql`, shipped as a resource for consumers to copy
- * into their own Flyway migrations.
+ * `platform/web/schema/V1__idempotency.sql`, run automatically by this module's
+ * embedded Flyway instance (see `platform.web.schema.management`).
  */
 class JdbcIdempotencyStore(
     private val jdbcTemplate: JdbcTemplate,

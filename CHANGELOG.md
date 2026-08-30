@@ -8,6 +8,21 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-08-30
+
+### Breaking changes
+
+- Removed `Money`'s deprecated `Money(amount, java.util.Currency)` constructor. Use
+  `Money(amount, CurrencyCode.EUR)` (or any other constant) or `Money.of(amount,
+  "EUR")` to resolve a string code.
+- Removed the deprecated shared schema resource paths
+  `platform/schema/V1__idempotency.sql` and `platform/schema/V1__roles.sql`. Use the
+  library-owned migrations at `platform/web/schema/V1__idempotency.sql` and
+  `platform/security/schema/V1__roles.sql` (run automatically by each module's
+  embedded Flyway instance — see `docs/guides/schema-migrations.md`). A consumer that
+  already copied the old files into their own migrations directory keeps working
+  unchanged; only the removed `Money` constructor is a behavioural break.
+
 ## [0.4.0] - 2026-08-30
 
 ### Changed
