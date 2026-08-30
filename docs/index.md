@@ -7,6 +7,8 @@ the front door with a 10-minute quick start and the feature map.
 
 - [Getting started](getting-started.md) — install, minimal app, first run.
 - [Concepts](concepts.md) — the mental model, one diagram, every term defined once.
+- [Kotlin Backend Foundation](kotlin-backend-foundation.md) — the reference guide for
+  generating a new backend project on these libraries.
 
 ## Guides (basic → advanced)
 
