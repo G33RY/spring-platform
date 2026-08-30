@@ -112,8 +112,13 @@ class MoneyTest {
     @Test
     fun `scaledToCurrency throws money-no_minor_unit for a currency without a minor unit`() {
         for (fund in listOf(
-            CurrencyCode.XBA, CurrencyCode.XBB, CurrencyCode.XBC, CurrencyCode.XBD,
-            CurrencyCode.XDR, CurrencyCode.XSU, CurrencyCode.XUA,
+            CurrencyCode.XBA,
+            CurrencyCode.XBB,
+            CurrencyCode.XBC,
+            CurrencyCode.XBD,
+            CurrencyCode.XDR,
+            CurrencyCode.XSU,
+            CurrencyCode.XUA,
         )) {
             assertThatThrownBy { Money(BigDecimal("125"), fund).scaledToCurrency() }
                 .isInstanceOf(com.g33ry.platform.core.error.PlatformException::class.java)
