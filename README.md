@@ -8,7 +8,9 @@ Four small Kotlin / Spring Boot library artifacts that every backend project in 
 organisation consumes: a tenant-agnostic core, a web layer, a security edge, and
 observability wiring. All four share one version and are published together to GitHub Packages.
 Full documentation lives in [`docs/`](docs/index.md); this page is the ten-minute quick
-start.
+start. The Kotlin Backend Foundation build guide is published at
+[g33ry.github.io/spring-platform/kotlin-backend-foundation/](https://g33ry.github.io/spring-platform/kotlin-backend-foundation/)
+(renders once GitHub Pages is enabled for this repository).
 
 ## Quick start
 

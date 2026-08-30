@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="spring-platform Pages site: the Kotlin Backend Foundation build guide, plus links to the repository README and library documentation.">
+
+<title>spring-platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+
+<style>
+:root {
+  --ground:      #F2F5F3;
+  --surface:     #FFFFFF;
+  --ink:         #131D1A;
+  --ink-mid:     #40514B;
+  --rule:        #D6DEDA;
+  --accent:      #0E6B58;
+  --accent-soft: #DFEEE9;
+
+  --f-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --f-body:    'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground:      #0C1412;
+    --surface:     #121C19;
+    --ink:         #E3ECE8;
+    --ink-mid:     #A6B5AF;
+    --rule:        #22302C;
+    --accent:      #4FC0A3;
+    --accent-soft: #12302A;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--f-body);
+  line-height: 1.55;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 56px 24px 72px;
+}
+
+h1 {
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: 30px;
+  letter-spacing: -0.01em;
+  margin: 0 0 8px;
+}
+
+p.lede {
+  color: var(--ink-mid);
+  margin: 0 0 36px;
+  font-size: 15px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+
+.card h2 {
+  font-family: var(--f-display);
+  font-weight: 600;
+  font-size: 16px;
+  margin: 0 0 6px;
+}
+
+.card p {
+  color: var(--ink-mid);
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.card a.primary {
+  display: inline-block;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 5px;
+  padding: 8px 14px;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+.card a.primary:hover { text-decoration: underline; }
+
+ul.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+}
+ul.links li { margin: 6px 0; }
+ul.links a { color: var(--accent); }
+ul.links a:hover { text-decoration: none; }
+
+footer {
+  margin-top: 40px;
+  color: var(--ink-mid);
+  font-size: 12.5px;
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>spring-platform</h1>
+  <p class="lede">Kotlin / Spring Boot library artifacts for backend services in this organisation, and the guides that go with them.</p>
+
+  <div class="card">
+    <h2>Kotlin Backend Foundation</h2>
+    <p>A build guide for generating a Kotlin/Spring Boot backend on spring-platform and durable-tasks.</p>
+    <a class="primary" href="kotlin-backend-foundation/">Read the guide &rarr;</a>
+  </div>
+
+  <div class="card">
+    <h2>Repository &amp; library documentation</h2>
+    <ul class="links">
+      <li><a href="https://github.com/G33RY/spring-platform">README on GitHub</a> &mdash; quick start and feature map</li>
+      <li><a href="https://github.com/G33RY/spring-platform/blob/main/docs/index.md">docs/index.md</a> &mdash; full documentation index</li>
+    </ul>
+  </div>
+
+  <footer>Published from <code>docs/</code> via GitHub Pages.</footer>
+</main>
+</body>
+</html>
