@@ -185,20 +185,20 @@ def extract_class_body(text: str, class_name: str) -> tuple[str, str] | None:
     return ctor_text, body
 
 
-def leaf_paths(file_text: str, class_name: str, prefix: str) -> list[str]:
+def leaf_paths(file_text: str, class_name: str, prefix: str, seen: frozenset[str] = frozenset()) -> list[str]:
     extracted = extract_class_body(file_text, class_name)
     if extracted is None:
         return []
-    ctor_text, body = extracted
+    ctor_text, _ = extracted
     ctor_text = strip_kdoc(ctor_text)
     paths = []
     for param in split_top_level(ctor_text):
         m = PARAM_RE.search(param)
         if not m:
             continue
-        name, type_name = m.group(1), m.group(2).rstrip("?")
+        name, type_name = m.group(1), m.group(2).rstrip("?").rsplit(".", 1)[-1]
         dotted = f"{prefix}.{kebab(name)}"
-        nested = leaf_paths(body, type_name, dotted) if body else []
+        nested = [] if type_name in seen else leaf_paths(file_text, type_name, dotted, seen | {type_name})
         if nested:
             paths.extend(nested)
         else:
@@ -206,19 +206,42 @@ def leaf_paths(file_text: str, class_name: str, prefix: str) -> list[str]:
     return paths
 
 
+CONFIG_PROPS_RE = re.compile(
+    r'@ConfigurationProperties\s*\(\s*(?:prefix\s*=\s*|value\s*=\s*)?"([^"]+)"[^)]*\)'
+    r"(?:\s*@\w+(?:\([^)]*\))?)*"
+    r"\s*(?:(?:public|open|data|value)\s+)*class\s+(\w+)"
+)
+
+
 def check_configuration_properties_documented() -> None:
     config_ref = ROOT / "docs" / "reference" / "configuration.md"
     config_text = config_ref.read_text()
-    class_re = re.compile(r'@ConfigurationProperties\(prefix\s*=\s*"([^"]+)"\)\s*\n\s*data\s+class\s+(\w+)')
     for module in MODULES:
         main_src = ROOT / module / "src" / "main" / "kotlin"
         if not main_src.exists():
             continue
         for kt_file in sorted(main_src.rglob("*.kt")):
             text = kt_file.read_text()
-            for prefix, class_name in class_re.findall(text):
-                for dotted in leaf_paths(text, class_name, prefix):
-                    if dotted not in config_text:
+            if "@ConfigurationProperties" not in text:
+                continue
+            found = CONFIG_PROPS_RE.findall(text)
+            if not found:
+                errors.append(
+                    f"{kt_file.relative_to(ROOT)}: contains @ConfigurationProperties but the class it annotates "
+                    "could not be recognised — declare it as `@ConfigurationProperties(\"prefix\")` or "
+                    "`@ConfigurationProperties(prefix = \"prefix\")` directly on a class"
+                )
+                continue
+            for prefix, class_name in found:
+                paths = leaf_paths(text, class_name, prefix)
+                if not paths:
+                    errors.append(
+                        f"{kt_file.relative_to(ROOT)}: no constructor properties could be extracted from "
+                        f"@ConfigurationProperties class '{class_name}' — expected a primary constructor "
+                        "of `val` properties"
+                    )
+                for dotted in paths:
+                    if not re.search(rf"(?<![\w.-]){re.escape(dotted)}(?![\w.-])", config_text):
                         errors.append(
                             f"{kt_file.relative_to(ROOT)}: property '{dotted}' is not documented in "
                             f"{config_ref.relative_to(ROOT)} — add a row for it"
