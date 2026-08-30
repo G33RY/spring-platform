@@ -68,27 +68,56 @@ than its own `toString()`. See [Authentication](../guides/authentication.md).
 
 ### `com.g33ry.platform.core.money`
 
+**`CurrencyCode`** — `enum class`, one constant per active ISO 4217 currency code (171
+constants; see the guide for exactly what's included/excluded).
+```kotlin
+enum class CurrencyCode(
+    val numericCode: Int,
+    val defaultFractionDigits: Int,
+    val displayName: String,
+) {
+    // USD, EUR, JPY, ... every other active ISO 4217 code
+    ;
+    val code: String                          // == name, e.g. "USD"
+    fun toJavaCurrency(): java.util.Currency
+    companion object {
+        fun of(code: String): CurrencyCode     // throws PlatformException(MoneyError.UNKNOWN_CURRENCY)
+        fun ofOrNull(code: String): CurrencyCode?
+    }
+}
+
+enum class MoneyError(override val code: String, override val status: Int) : ErrorType {
+    UNKNOWN_CURRENCY, // "money.unknown_currency", 400
+}
+```
+`of` never throws `IllegalArgumentException` for an unrecognised code — always
+`PlatformException` — so a bad code from a request body renders as a normal problem
+response.
+
 **`Money`** — plain class (not a data class), `Comparable<Money>`.
 ```kotlin
-class Money(val amount: BigDecimal, val currency: Currency) : Comparable<Money> {
+class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Money> {
+    @Deprecated constructor(amount: BigDecimal, currency: java.util.Currency) // removed in 0.5.0
     operator fun plus(other: Money): Money   // throws CurrencyMismatchException cross-currency
     operator fun minus(other: Money): Money  // throws CurrencyMismatchException cross-currency
     operator fun unaryMinus(): Money
     operator fun times(factor: BigDecimal): Money
     operator fun times(factor: Int): Money
+    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money
     override fun compareTo(other: Money): Int // throws CurrencyMismatchException cross-currency
     override fun equals(other: Any?): Boolean // numeric value (BigDecimal.compareTo) + currency, not BigDecimal.equals
     companion object {
-        fun of(amount: String, currencyCode: String): Money
-        fun zero(currency: Currency): Money
+        fun of(amount: String, currency: CurrencyCode): Money
+        fun of(amount: String, currencyCode: String): Money  // resolves via CurrencyCode.of
+        fun zero(currency: CurrencyCode): Money
     }
 }
 
-class CurrencyMismatchException(left: Currency, right: Currency) : IllegalArgumentException
+class CurrencyMismatchException(left: CurrencyCode, right: CurrencyCode) : IllegalArgumentException
 ```
-No `div`. No rounding or scale normalization anywhere — raw `BigDecimal` arithmetic;
-callers own their own rounding policy. Immutable, thread-safe. See
-[Money](../guides/money.md).
+No `div`. No rounding or scale normalization on any arithmetic operator — raw
+`BigDecimal` arithmetic; `scaledToCurrency` is the one explicit opt-in to rounding.
+Immutable, thread-safe. See [Money](../guides/money.md).
 
 ### `com.g33ry.platform.core.paging`
 

@@ -4,11 +4,13 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
-import java.util.Currency
+import java.math.RoundingMode
 
 class MoneyTest {
-    private val usd: Currency = Currency.getInstance("USD")
-    private val eur: Currency = Currency.getInstance("EUR")
+    private val usd = CurrencyCode.USD
+    private val eur = CurrencyCode.EUR
+    private val jpy = CurrencyCode.JPY
+    private val kwd = CurrencyCode.KWD
 
     @Test
     fun `equality compares by numeric value, not BigDecimal scale`() {
@@ -64,5 +66,53 @@ class MoneyTest {
     @Test
     fun `zero is zero in the given currency`() {
         assertThat(Money.zero(usd)).isEqualTo(Money(BigDecimal.ZERO, usd))
+    }
+
+    @Test
+    fun `of resolves a CurrencyCode directly`() {
+        assertThat(Money.of("19.99", CurrencyCode.USD)).isEqualTo(Money.of("19.99", "USD"))
+    }
+
+    @Test
+    fun `of rejects an unrecognised currency code with a PlatformException`() {
+        assertThatThrownBy { Money.of("10.00", "ZZZ") }
+            .isInstanceOf(com.g33ry.platform.core.error.PlatformException::class.java)
+            .satisfies({ e ->
+                val ex = e as com.g33ry.platform.core.error.PlatformException
+                assertThat(ex.errorType).isEqualTo(MoneyError.UNKNOWN_CURRENCY)
+                assertThat(ex.errorType.code).isEqualTo("money.unknown_currency")
+                assertThat(ex.errorType.status).isEqualTo(400)
+            })
+    }
+
+    @Test
+    fun `zero-decimal currency arithmetic`() {
+        val sum = Money(BigDecimal("100"), jpy) + Money(BigDecimal("50"), jpy)
+        assertThat(sum).isEqualTo(Money(BigDecimal("150"), jpy))
+        assertThat(jpy.defaultFractionDigits).isZero()
+    }
+
+    @Test
+    fun `three-decimal currency arithmetic`() {
+        val sum = Money(BigDecimal("1.500"), kwd) + Money(BigDecimal("0.250"), kwd)
+        assertThat(sum).isEqualTo(Money(BigDecimal("1.750"), kwd))
+        assertThat(kwd.defaultFractionDigits).isEqualTo(3)
+    }
+
+    @Test
+    fun `scaledToCurrency rounds to the currency's minor units`() {
+        assertThat(Money(BigDecimal("19.995"), usd).scaledToCurrency())
+            .isEqualTo(Money(BigDecimal("20.00"), usd))
+        assertThat(Money(BigDecimal("125"), jpy).scaledToCurrency())
+            .isEqualTo(Money(BigDecimal("125"), jpy))
+        assertThat(Money(BigDecimal("19.995"), usd).scaledToCurrency(RoundingMode.DOWN))
+            .isEqualTo(Money(BigDecimal("19.99"), usd))
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `deprecated java-Currency constructor still works`() {
+        val money = Money(BigDecimal("10.00"), java.util.Currency.getInstance("USD"))
+        assertThat(money).isEqualTo(Money.of("10.00", "USD"))
     }
 }
