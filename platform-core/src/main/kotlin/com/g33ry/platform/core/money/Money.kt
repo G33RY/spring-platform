@@ -11,8 +11,9 @@ import java.math.RoundingMode
  * silently.
  *
  * Equality and [compareTo] compare by numeric value (`BigDecimal.compareTo`, not
- * `equals`), so `Money.of("1.10", "USD") == Money.of("1.1", "USD")` — the classic
- * `BigDecimal.equals` scale trap does not leak into this type.
+ * `equals`), so `Money(BigDecimal("1.10"), CurrencyCode.USD) == Money(BigDecimal("1.1"),
+ * CurrencyCode.USD)` — the classic `BigDecimal.equals` scale trap does not leak into
+ * this type.
  */
 class Money(
     val amount: BigDecimal,
@@ -86,16 +87,33 @@ class Money(
     companion object {
         private const val PRIME = 31
 
-        /** Parses a decimal string with the given currency, e.g. `Money.of("19.99", CurrencyCode.USD)`. */
+        /**
+         * Pairs an already-typed [BigDecimal] with [currency] — equivalent to the primary
+         * constructor, provided so `Money.of(...)` reads as the one entry point regardless of
+         * whether the amount started life as a `BigDecimal` or as text.
+         */
+        fun of(
+            amount: BigDecimal,
+            currency: CurrencyCode,
+        ): Money = Money(amount, currency)
+
+        /**
+         * Parses a decimal string with the given currency, e.g. `Money.of("19.99", CurrencyCode.USD)`.
+         * Reach for this only at a boundary where the amount genuinely starts life as text (a
+         * request body, a config value, a CSV import) — everywhere else in the domain, construct
+         * `Money` directly from a `BigDecimal`.
+         */
         fun of(
             amount: String,
             currency: CurrencyCode,
         ): Money = Money(BigDecimal(amount), currency)
 
         /**
-         * Parses a decimal string and an ISO 4217 currency code, e.g. `Money.of("19.99", "USD")`.
-         * The string is resolved through [CurrencyCode.of] once, here — everywhere else in the
-         * domain works with the validated [CurrencyCode] enum.
+         * Parses a decimal amount string and an ISO 4217 currency code string, e.g.
+         * `Money.of("19.99", "USD")`. The currency string is resolved through [CurrencyCode.of]
+         * once, here — everywhere else in the domain works with the validated [CurrencyCode]
+         * enum. Like the other `String`-amount overload, reach for this only at a boundary
+         * where both the amount and the currency genuinely start life as text.
          *
          * @throws com.g33ry.platform.core.error.PlatformException with
          *   [MoneyError.UNKNOWN_CURRENCY] if [currencyCode] is not recognised.

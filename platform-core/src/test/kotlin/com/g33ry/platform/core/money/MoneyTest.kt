@@ -74,6 +74,11 @@ class MoneyTest {
     }
 
     @Test
+    fun `of with a BigDecimal amount is equivalent to the primary constructor`() {
+        assertThat(Money.of(BigDecimal("19.99"), usd)).isEqualTo(Money(BigDecimal("19.99"), usd))
+    }
+
+    @Test
     fun `of rejects an unrecognised currency code with a PlatformException`() {
         assertThatThrownBy { Money.of("10.00", "ZZZ") }
             .isInstanceOf(com.g33ry.platform.core.error.PlatformException::class.java)

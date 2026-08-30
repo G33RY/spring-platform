@@ -8,6 +8,23 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-08-30
+
+### Added
+
+- `Money.of(amount: BigDecimal, currency: CurrencyCode)` — an alias for the primary
+  constructor, so `Money.of(...)` reads as the one entry point whether the amount
+  started life as a `BigDecimal` or as text. No behavioural change to arithmetic,
+  comparison, or scaling.
+
+### Documentation
+
+- Reframed every `Money` example across `docs/` and `README.md` to lead with the typed
+  `Money(BigDecimal, CurrencyCode)` / `Money.of(BigDecimal, CurrencyCode)` construction
+  form. The `String`-amount `Money.of` overloads are now documented as boundary
+  conveniences only (a request body, a config value, a CSV import) — the same framing
+  `CurrencyCode` already had relative to a raw `String` currency.
+
 ## [0.5.0] - 2026-08-30
 
 ### Breaking changes
