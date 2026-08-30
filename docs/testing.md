@@ -168,18 +168,35 @@ val objectMapper = ObjectMapper()
     .registerModule(JavaTimeModule())
     .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
 
-mockMvc.perform(get("/things/does-not-exist"))
+mockMvc.perform(get("/api/v1/orders/does-not-exist"))
     .andExpect(status().isNotFound)
-    .andExpect(jsonPath("$.code").value("thing.not_found"))
+    .andExpect(jsonPath("$.code").value("orders.not_found"))
 ```
+
+(Real endpoint and error code — see [`OrdersController`](guides/idempotency.md#how) and
+[Errors and Problems: throwing a domain error](guides/errors-and-problems.md#throwing-a-domain-error).)
 
 ## Testing authorization structurally
 
+The real file from
+[`examples/single-tenant`](../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt)
+— substitute your own package for `com.g33ry.platform.examples.singletenant`:
+
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt -->
 ```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.security.test.PlatformSecurityArchRules
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
+import org.junit.jupiter.api.Test
+
+/** The pattern a consuming project follows: run the published rules over its own classes. */
 class ArchitectureTest {
-    private val classes = ClassFileImporter()
-        .withImportOption(ImportOption.DoNotIncludeTests())
-        .importPackages("com.acme.myapp")
+    private val classes =
+        ClassFileImporter()
+            .withImportOption(ImportOption.DoNotIncludeTests())
+            .importPackages("com.g33ry.platform.examples.singletenant")
 
     @Test
     fun `no JWT type leaks outside an edge package`() {

@@ -174,13 +174,25 @@ See [Troubleshooting](../troubleshooting.md) if `/actuator/health` unexpectedly 
 
 Shipped in `platform-security`'s `testFixtures` — two structural rules you can run
 against your **own** application's compiled classes, the same way the library runs them
-against itself:
+against itself. The real file from
+[`examples/single-tenant`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt)
+— substitute your own package for `com.g33ry.platform.examples.singletenant`:
 
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt -->
 ```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.security.test.PlatformSecurityArchRules
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
+import org.junit.jupiter.api.Test
+
+/** The pattern a consuming project follows: run the published rules over its own classes. */
 class ArchitectureTest {
-    private val classes = ClassFileImporter()
-        .withImportOption(ImportOption.DoNotIncludeTests())
-        .importPackages("com.acme.myapp")
+    private val classes =
+        ClassFileImporter()
+            .withImportOption(ImportOption.DoNotIncludeTests())
+            .importPackages("com.g33ry.platform.examples.singletenant")
 
     @Test
     fun `no JWT type leaks outside an edge package`() {

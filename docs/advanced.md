@@ -18,32 +18,21 @@ without Spring Boot, and a full worked-example walkthrough.
 
 The library ships three (`cloudflare`, `oidc`, `local`), but the seam is a plain
 `Converter<Jwt, AbstractAuthenticationToken>` — nothing stops you from adding your own
-`@Configuration`, gated on your own property or profile, that provides a `JwtDecoder`,
-optionally a `BearerTokenResolver`, and a `ClaimsPrincipalConverter` subclass:
-
-```kotlin
-@Configuration
-@ConditionalOnProperty(prefix = "platform.security", name = ["edge"], havingValue = "acme-sso")
-class AcmeSsoEdgeConfiguration {
-    @Bean
-    fun jwtDecoder(): JwtDecoder = NimbusJwtDecoder.withJwkSetUri("https://sso.acme.internal/.well-known/jwks.json").build()
-
-    @Bean
-    fun principalConverter(directory: PrincipalDirectory): Converter<Jwt, AbstractAuthenticationToken> =
-        object : ClaimsPrincipalConverter(directory) {
-            override fun extractPrincipal(jwt: Jwt, directory: PrincipalDirectory): AppPrincipal? =
-                jwt.getClaimAsString("upn")?.let(directory::findHumanByEmail)
-        }
-}
-```
+`@Configuration` that provides a `JwtDecoder`, optionally a `BearerTokenResolver`, and a
+`ClaimsPrincipalConverter` subclass, the same shape `CloudflareAccessConfiguration` and
+`OidcEdgeConfiguration` already use (see [`docs/reference/api.md`](reference/api.md#platform-security)
+for both contracts). No fourth edge exists anywhere in this repository to point at, so
+there is no real file to cite here — build one following the two shipped edges as your
+template, and note the constraint below before you do.
 
 `EdgeConfigurationGuard`'s `KNOWN_EDGES` set is fixed to the library's three values, so a
-custom edge value fails that guard's "unrecognized edge" check, and the check cannot be
-relaxed by overriding the bean: `EdgeConfigurationGuard` is a final class whose only
-constructor runs the `KNOWN_EDGES` check in `init`, and the `@ConditionalOnMissingBean`
-is type-scoped, so any replacement bean must be that same class and throws the same way.
-Keep `platform.security.edge` set to one of the three known values and gate your fourth
-edge's `@Configuration` on a different property instead.
+fourth edge **cannot** be selected via `platform.security.edge` — a custom value fails
+that guard's "unrecognized edge" check, and the check cannot be relaxed by overriding the
+bean: `EdgeConfigurationGuard` is a final class whose only constructor runs the
+`KNOWN_EDGES` check in `init`, and the `@ConditionalOnMissingBean` is type-scoped, so any
+replacement bean must be that same class and throws the same way. Gate your fourth edge's
+`@Configuration` on a different property of your own instead, and leave
+`platform.security.edge` set to one of the three known values.
 
 ### Embedding without Spring Boot
 
@@ -294,11 +283,24 @@ docker run -d --name single-tenant-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_
 
 ### `ArchitectureTest` — both examples
 
+Identical structure in both examples, importing each one's own package — the real file
+from single-tenant:
+
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt -->
 ```kotlin
+package com.g33ry.platform.examples.singletenant
+
+import com.g33ry.platform.security.test.PlatformSecurityArchRules
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
+import org.junit.jupiter.api.Test
+
+/** The pattern a consuming project follows: run the published rules over its own classes. */
 class ArchitectureTest {
-    private val classes = ClassFileImporter()
-        .withImportOption(ImportOption.DoNotIncludeTests())
-        .importPackages("com.g33ry.platform.examples.singletenant") // or .multitenant
+    private val classes =
+        ClassFileImporter()
+            .withImportOption(ImportOption.DoNotIncludeTests())
+            .importPackages("com.g33ry.platform.examples.singletenant")
 
     @Test
     fun `no JWT type leaks outside an edge package`() {

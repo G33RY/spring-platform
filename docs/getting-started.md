@@ -158,16 +158,11 @@ Flyway instance, with its own history table.
 ## 7. Call it
 
 Local dev tokens are minted by an injected `LocalTokenMinter` bean — the easiest way to
-exercise this in a test is shown in [Testing](testing.md). To call it with `curl`, write
-a tiny one-off script or test that autowires `LocalTokenMinter` and prints a token:
-
-```kotlin
-@SpringBootTest
-class PrintTokenTest {
-    @Autowired lateinit var localTokenMinter: LocalTokenMinter
-    @Test fun print() { println(localTokenMinter.mintForHuman("demo@example.com")) }
-}
-```
+exercise this is the real integration test pattern in [Testing](testing.md#integration-tests-with-testcontainers),
+which autowires `LocalTokenMinter` and calls `mintForHuman("demo@example.com")` directly
+against a running test context. To call the endpoint manually with `curl` instead, print
+a token from any one-off Spring context with `localTokenMinter.mintForHuman("demo@example.com")`
+(e.g. a scratch `@SpringBootTest` you delete afterward), then:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/greeting
