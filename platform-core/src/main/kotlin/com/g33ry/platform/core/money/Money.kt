@@ -1,5 +1,6 @@
 package com.g33ry.platform.core.money
 
+import com.g33ry.platform.core.error.PlatformException
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -40,9 +41,28 @@ class Money(
      * implicitly — every other operation on this type preserves whatever scale the
      * `BigDecimal` arithmetic naturally produces; call this explicitly at the point in
      * your domain where a monetary amount needs to become presentable/storable.
+     *
+     * @throws PlatformException with [MoneyError.NO_MINOR_UNIT] if [currency] has no
+     *   defined minor unit ([CurrencyCode.hasMinorUnit] is `false`, e.g. `XDR`) — there
+     *   is no correct scale to round to. Use [scaledToCurrencyOrSelf] to pass such a
+     *   value through unchanged instead.
      */
-    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money =
-        Money(amount.setScale(currency.defaultFractionDigits, rounding), currency)
+    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money {
+        val digits =
+            currency.defaultFractionDigits ?: throw PlatformException(
+                MoneyError.NO_MINOR_UNIT,
+                properties = mapOf("currency" to currency.code),
+            )
+        return Money(amount.setScale(digits, rounding), currency)
+    }
+
+    /**
+     * Like [scaledToCurrency], but returns `this` unchanged when [currency] has no
+     * defined minor unit instead of throwing — for callers handling mixed currencies
+     * that don't want to special-case fund codes themselves.
+     */
+    fun scaledToCurrencyOrSelf(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money =
+        if (currency.hasMinorUnit) scaledToCurrency(rounding) else this
 
     override fun compareTo(other: Money): Int {
         requireSameCurrency(other)

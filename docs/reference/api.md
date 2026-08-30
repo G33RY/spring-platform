@@ -73,12 +73,13 @@ constants; see the guide for exactly what's included/excluded).
 ```kotlin
 enum class CurrencyCode(
     val numericCode: Int,
-    val defaultFractionDigits: Int,
+    val defaultFractionDigits: Int?,          // null for the no-minor-unit fund codes (XBA–XBD, XDR, XSU, XUA)
     val displayName: String,
 ) {
     // USD, EUR, JPY, ... every other active ISO 4217 code
     ;
     val code: String                          // == name, e.g. "USD"
+    val hasMinorUnit: Boolean                 // defaultFractionDigits != null
     fun toJavaCurrency(): java.util.Currency
     companion object {
         fun of(code: String): CurrencyCode     // throws PlatformException(MoneyError.UNKNOWN_CURRENCY)
@@ -88,6 +89,7 @@ enum class CurrencyCode(
 
 enum class MoneyError(override val code: String, override val status: Int) : ErrorType {
     UNKNOWN_CURRENCY, // "money.unknown_currency", 400
+    NO_MINOR_UNIT,    // "money.no_minor_unit", 500
 }
 ```
 `of` never throws `IllegalArgumentException` for an unrecognised code — always
@@ -103,7 +105,8 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
     operator fun unaryMinus(): Money
     operator fun times(factor: BigDecimal): Money
     operator fun times(factor: Int): Money
-    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money
+    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money       // throws PlatformException(MoneyError.NO_MINOR_UNIT) if !currency.hasMinorUnit
+    fun scaledToCurrencyOrSelf(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money // returns this unchanged if !currency.hasMinorUnit
     override fun compareTo(other: Money): Int // throws CurrencyMismatchException cross-currency
     override fun equals(other: Any?): Boolean // numeric value (BigDecimal.compareTo) + currency, not BigDecimal.equals
     companion object {

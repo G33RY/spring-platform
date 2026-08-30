@@ -19,9 +19,14 @@ once the first tagged release ships.
   and throws `PlatformException(MoneyError.UNKNOWN_CURRENCY)` (`money.unknown_currency`,
   400) for an unrecognised code instead of `IllegalArgumentException`, so a bad code
   from a request body renders as a proper problem response — `ofOrNull` is available
-  for callers that want to branch themselves instead. `Money` also gained
-  `scaledToCurrency(rounding)` to scale an amount to its currency's minor units; it
-  still never rounds implicitly anywhere else. See
+  for callers that want to branch themselves instead. `defaultFractionDigits` is
+  `Int?` — `null` (never the JDK's `-1` sentinel) for the seven active fund codes with
+  no defined minor unit (`XBA`–`XBD`, `XDR`, `XSU`, `XUA`); `hasMinorUnit` exposes the
+  distinction directly. `Money` also gained `scaledToCurrency(rounding)` to scale an
+  amount to its currency's minor units — it throws
+  `PlatformException(MoneyError.NO_MINOR_UNIT)` (`money.no_minor_unit`, 500) for a
+  currency without one, and `scaledToCurrencyOrSelf(rounding)` passes such amounts
+  through unchanged instead — and still never rounds implicitly anywhere else. See
   [`docs/guides/money.md`](docs/guides/money.md) for the constant table shape and the
   DTO-mapping recommendation.
 

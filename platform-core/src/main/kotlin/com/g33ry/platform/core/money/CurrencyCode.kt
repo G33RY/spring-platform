@@ -5,13 +5,20 @@ import com.g33ry.platform.core.error.PlatformException
 import java.util.Currency
 
 private const val HTTP_BAD_REQUEST = 400
+private const val HTTP_INTERNAL_SERVER_ERROR = 500
 
-/** Thrown by [CurrencyCode.of] for a code this enum does not recognise. */
+/**
+ * Money-domain error types: [UNKNOWN_CURRENCY] is thrown by [CurrencyCode.of] for a
+ * code this enum does not recognise; [NO_MINOR_UNIT] is thrown by
+ * [Money.scaledToCurrency] for a currency with no defined minor unit
+ * ([CurrencyCode.defaultFractionDigits] is `null`).
+ */
 enum class MoneyError(
     override val code: String,
     override val status: Int,
 ) : ErrorType {
     UNKNOWN_CURRENCY("money.unknown_currency", HTTP_BAD_REQUEST),
+    NO_MINOR_UNIT("money.no_minor_unit", HTTP_INTERNAL_SERVER_ERROR),
 }
 
 /**
@@ -29,12 +36,12 @@ enum class MoneyError(
  * agency's official table, cross-checked row-by-row (see the PR description for the
  * verification method) against `java.util.Currency.getAvailableCurrencies()`.
  * `numericCode`/`defaultFractionDigits`/`displayName` come from `java.util.Currency`
- * for the corresponding code, not retyped by hand — a currency without a minor unit
- * (e.g. `XDR`) reports `defaultFractionDigits == -1`, matching the JDK's own convention.
+ * for the corresponding code, not retyped by hand — a currency without a defined minor
+ * unit (the JDK reports `-1`; e.g. `XDR`) carries `defaultFractionDigits == null` here.
  */
 enum class CurrencyCode(
     val numericCode: Int,
-    val defaultFractionDigits: Int,
+    val defaultFractionDigits: Int?,
     val displayName: String,
 ) {
     AED(784, 2, "United Arab Emirates Dirham"),
@@ -193,17 +200,17 @@ enum class CurrencyCode(
     WST(882, 2, "Samoan Tala"),
     XAD(396, 2, "Arab Accounting Dinar"),
     XAF(950, 0, "Central African CFA Franc"),
-    XBA(955, -1, "European Composite Unit"),
-    XBB(956, -1, "European Monetary Unit"),
-    XBC(957, -1, "European Unit of Account (XBC)"),
-    XBD(958, -1, "European Unit of Account (XBD)"),
+    XBA(955, null, "European Composite Unit"),
+    XBB(956, null, "European Monetary Unit"),
+    XBC(957, null, "European Unit of Account (XBC)"),
+    XBD(958, null, "European Unit of Account (XBD)"),
     XCD(951, 2, "East Caribbean Dollar"),
     XCG(532, 2, "Caribbean guilder"),
-    XDR(960, -1, "Special Drawing Rights"),
+    XDR(960, null, "Special Drawing Rights"),
     XOF(952, 0, "West African CFA Franc"),
     XPF(953, 0, "CFP Franc"),
-    XSU(994, -1, "Sucre"),
-    XUA(965, -1, "ADB Unit of Account"),
+    XSU(994, null, "Sucre"),
+    XUA(965, null, "ADB Unit of Account"),
     YER(886, 2, "Yemeni Rial"),
     ZAR(710, 2, "South African Rand"),
     ZMW(967, 2, "Zambian Kwacha"),
@@ -212,6 +219,9 @@ enum class CurrencyCode(
 
     /** The alphabetic ISO 4217 code — identical to [name]. */
     val code: String get() = name
+
+    /** Whether this currency has a defined minor unit ([defaultFractionDigits] is non-null). */
+    val hasMinorUnit: Boolean get() = defaultFractionDigits != null
 
     /** The JDK's own currency type for this code, e.g. for use with [java.text.NumberFormat]. */
     fun toJavaCurrency(): Currency = Currency.getInstance(code)

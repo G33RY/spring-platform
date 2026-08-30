@@ -110,6 +110,33 @@ class MoneyTest {
     }
 
     @Test
+    fun `scaledToCurrency throws money-no_minor_unit for a currency without a minor unit`() {
+        for (fund in listOf(
+            CurrencyCode.XBA, CurrencyCode.XBB, CurrencyCode.XBC, CurrencyCode.XBD,
+            CurrencyCode.XDR, CurrencyCode.XSU, CurrencyCode.XUA,
+        )) {
+            assertThatThrownBy { Money(BigDecimal("125"), fund).scaledToCurrency() }
+                .isInstanceOf(com.g33ry.platform.core.error.PlatformException::class.java)
+                .satisfies({ e ->
+                    val ex = e as com.g33ry.platform.core.error.PlatformException
+                    assertThat(ex.errorType).isEqualTo(MoneyError.NO_MINOR_UNIT)
+                    assertThat(ex.errorType.code).isEqualTo("money.no_minor_unit")
+                    assertThat(ex.errorType.status).isEqualTo(500)
+                    assertThat(ex.properties["currency"]).isEqualTo(fund.code)
+                })
+        }
+    }
+
+    @Test
+    fun `scaledToCurrencyOrSelf passes a no-minor-unit currency through unchanged`() {
+        val xdr = Money(BigDecimal("125.4321"), CurrencyCode.XDR)
+        assertThat(xdr.scaledToCurrencyOrSelf()).isSameAs(xdr)
+
+        assertThat(Money(BigDecimal("19.995"), usd).scaledToCurrencyOrSelf())
+            .isEqualTo(Money(BigDecimal("20.00"), usd))
+    }
+
+    @Test
     @Suppress("DEPRECATION")
     fun `deprecated java-Currency constructor still works`() {
         val money = Money(BigDecimal("10.00"), java.util.Currency.getInstance("USD"))

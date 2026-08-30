@@ -48,7 +48,7 @@ val orderTotal = lineItems.fold(Money.zero(CurrencyCode.USD)) { acc, item -> acc
 ```kotlin
 enum class CurrencyCode(
     val numericCode: Int,             // ISO 4217 numeric code, e.g. 840 for USD
-    val defaultFractionDigits: Int,   // minor units: 0 for JPY, 2 for most, 3 for BHD/KWD
+    val defaultFractionDigits: Int?,  // minor units: 0 for JPY, 2 for most, 3 for BHD/KWD, null for fund codes
     val displayName: String,          // English name, e.g. "US Dollar"
 ) {
     USD(840, 2, "US Dollar"),
@@ -100,6 +100,17 @@ Money.of("125", "JPY").scaledToCurrency()                          // 125 JPY (0
 produces — call `scaledToCurrency` yourself at the point in your domain where an amount
 needs to become presentable or storable (e.g. right before writing to a `numeric(19,4)`
 column, or right before rendering to a customer).
+
+### Currencies with no minor unit
+
+Seven active ISO 4217 "fund" codes (`XBA`–`XBD`, `XDR`, `XSU`, `XUA`) have no defined
+minor unit: their `defaultFractionDigits` is `null` (`hasMinorUnit` is `false`). There
+is no correct scale to round such an amount to, so `scaledToCurrency` **throws**
+`PlatformException(MoneyError.NO_MINOR_UNIT)` (`money.no_minor_unit`, 500 — it's a
+programming error, not bad input) rather than silently producing a wrong value. If
+you're processing mixed currencies and want fund-code amounts passed through unchanged,
+use `scaledToCurrencyOrSelf(rounding)` — it returns `this` when `hasMinorUnit` is
+`false` and delegates to `scaledToCurrency` otherwise.
 
 ## Putting `Money` on the wire
 
@@ -229,6 +240,6 @@ assertThatThrownBy { CurrencyCode.of("ZZZ") }
 - A small number of active ISO 4217 codes (`XDR`, `CHE`, `CHW`, `CLF`, `COU`, `MXV`,
   `USN`, `UYI`, `XAD`, `XBA`–`XBD`, `XSU`, `XUA`, `BOV`) are IMF/bond-market/clearing
   "fund" units, not national currencies — they're included because they're still
-  active ISO 4217 entries, but note their `defaultFractionDigits` is `-1` (no
-  applicable minor unit, matching `java.util.Currency`'s own convention) — don't call
-  `scaledToCurrency` on `Money` in one of these without accounting for that.
+  active ISO 4217 entries. The subset with no defined minor unit
+  (`defaultFractionDigits == null`) makes `scaledToCurrency` throw — see
+  [Currencies with no minor unit](#currencies-with-no-minor-unit) above.

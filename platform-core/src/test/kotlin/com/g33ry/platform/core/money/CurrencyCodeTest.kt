@@ -12,8 +12,31 @@ class CurrencyCodeTest {
     @EnumSource(CurrencyCode::class)
     fun `numericCode and defaultFractionDigits match java-util-Currency for the same code`(currency: CurrencyCode) {
         val javaCurrency = Currency.getInstance(currency.code)
+        val javaFractionDigits = javaCurrency.defaultFractionDigits.takeIf { it >= 0 }
         assertThat(currency.numericCode).isEqualTo(javaCurrency.numericCode)
-        assertThat(currency.defaultFractionDigits).isEqualTo(javaCurrency.defaultFractionDigits)
+        assertThat(currency.defaultFractionDigits).isEqualTo(javaFractionDigits)
+        assertThat(currency.hasMinorUnit).isEqualTo(javaFractionDigits != null)
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        CurrencyCode::class,
+        names = ["XBA", "XBB", "XBC", "XBD", "XDR", "XSU", "XUA"],
+    )
+    fun `fund codes have no minor unit`(currency: CurrencyCode) {
+        assertThat(currency.defaultFractionDigits).isNull()
+        assertThat(currency.hasMinorUnit).isFalse()
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        CurrencyCode::class,
+        names = ["XBA", "XBB", "XBC", "XBD", "XDR", "XSU", "XUA"],
+        mode = EnumSource.Mode.EXCLUDE,
+    )
+    fun `every other currency has a minor unit`(currency: CurrencyCode) {
+        assertThat(currency.defaultFractionDigits).isNotNull()
+        assertThat(currency.hasMinorUnit).isTrue()
     }
 
     @ParameterizedTest
