@@ -132,15 +132,12 @@ class InMemoryIdempotencyStore : IdempotencyStore {
 }
 ```
 
-```kotlin
-@Configuration
-class MyIdempotencyStoreConfiguration {
-    @Bean
-    fun idempotencyStore(): IdempotencyStore = InMemoryIdempotencyStore()
-}
-```
-
-Because `jdbcIdempotencyStore` is `@ConditionalOnMissingBean(IdempotencyStore::class)`,
+`InMemoryIdempotencyStore` above is deliberately **not** wired into
+`examples/single-tenant` as the active bean — the app keeps the JDBC-backed default so
+its own idempotency tests exercise the real schema. To make a store like this the one
+platform-web actually uses, register it as an `IdempotencyStore` bean in your own
+`@Configuration` class: a single `@Bean fun idempotencyStore(): IdempotencyStore = InMemoryIdempotencyStore()`
+method. Because `jdbcIdempotencyStore` is `@ConditionalOnMissingBean(IdempotencyStore::class)`,
 your bean wins and platform-web's JDBC implementation never registers — the filter
 itself is unchanged; it depends only on the `IdempotencyStore` interface. See
 [`InMemoryIdempotencyStoreTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/InMemoryIdempotencyStoreTest.kt)
