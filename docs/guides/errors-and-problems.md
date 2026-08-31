@@ -63,7 +63,12 @@ itself). A one-off error just throws `PlatformException(SomeError.CODE)` directl
 
 **`properties` goes to the wire verbatim.** Before adding one, ask: would I be happy to
 see this map in a screenshot on a public forum? Never put internal state or another
-user's data in it.
+user's data in it. Avoid the framework-owned keys `code`, `traceId`, and `timestamp` —
+`FrameworkExceptionHandler` sets those itself and drops any `properties` entry that
+reuses one, so a `properties` map keyed `"code"` (e.g. `mapOf("code" to rawInput)`)
+never overwrites the stable `ErrorType.code`; it is silently omitted instead. Pick a
+more specific key for that kind of value (`CurrencyCode.of`'s `UNKNOWN_CURRENCY`
+carries the rejected input as `invalidCurrency`, not `code`).
 
 ### What the client receives
 
@@ -147,7 +152,7 @@ coexist with it fine.
 The library's own test of this exact rendering, from
 [`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L145-L154 -->
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L152-L161 -->
 ```kotlin
     @Test
     fun `PlatformException renders with its error's status, code and properties`() {

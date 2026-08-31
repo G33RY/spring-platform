@@ -40,4 +40,14 @@ class Problems(
             ?.currentSpan()
             ?.context()
             ?.traceId()
+
+    companion object {
+        /**
+         * Property keys [of] always sets itself. A [com.g33ry.platform.core.error.PlatformException.properties]
+         * entry using one of these is dropped by [FrameworkExceptionHandler.onPlatform] rather than
+         * silently overwriting the framework-owned value (e.g. a details map keyed "code" clobbering
+         * the stable [com.g33ry.platform.core.error.ErrorType.code]).
+         */
+        val RESERVED_PROPERTY_KEYS = setOf("code", "traceId", "timestamp")
+    }
 }

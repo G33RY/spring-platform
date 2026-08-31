@@ -56,6 +56,10 @@ private class ThingNotFoundWithDefaultMessage(
     id: String,
 ) : PlatformException(TestError.NOT_FOUND, properties = mapOf("id" to id))
 
+private class ThingNotFoundWithCollidingCodeProperty(
+    rawInput: String,
+) : PlatformException(TestError.NOT_FOUND, properties = mapOf("code" to rawInput))
+
 private data class CreateThingRequest(
     @field:NotBlank
     val name: String?,
@@ -87,6 +91,9 @@ private class ExceptionThrowingController {
 
     @GetMapping("/platform-exception-default-message")
     fun platformExceptionDefaultMessage(): String = throw ThingNotFoundWithDefaultMessage("42")
+
+    @GetMapping("/platform-exception-colliding-code-property")
+    fun platformExceptionCollidingCodeProperty(): String = throw ThingNotFoundWithCollidingCodeProperty("ZZZ")
 
     @GetMapping("/access-denied")
     fun accessDenied(): String = throw AccessDeniedException("nope")
@@ -160,6 +167,14 @@ class FrameworkExceptionHandlerTest {
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value("test.thing.not_found"))
             .andExpect(jsonPath("$.detail").value("Not found"))
+    }
+
+    @Test
+    fun `a properties entry keyed 'code' never overwrites the stable error type code`() {
+        mockMvc
+            .perform(get("/test/platform-exception-colliding-code-property"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("test.thing.not_found"))
     }
 
     @Test
