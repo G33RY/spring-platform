@@ -101,8 +101,10 @@ val maybe = CurrencyCode.ofOrNull("ZZZ")      // null, does not throw
 400) for a code it doesn't recognise — never `IllegalArgumentException` — so a bad
 currency code arriving in a request body renders as a normal RFC 9457 problem response
 through `platform-web`'s `FrameworkExceptionHandler`, the same as any other domain
-error. Use `ofOrNull` when you want to branch on validity yourself instead of catching
-an exception.
+error, with the rejected code carried in the response's `invalidCurrency` property
+(never in `code`, which always stays the stable `money.unknown_currency`). Use
+`ofOrNull` when you want to branch on validity yourself instead of catching an
+exception.
 
 ## Minor units and rounding
 

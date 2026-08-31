@@ -64,7 +64,7 @@ class CurrencyCodeTest {
                 val ex = e as PlatformException
                 assertThat(ex.errorType.code).isEqualTo("money.unknown_currency")
                 assertThat(ex.errorType.status).isEqualTo(400)
-                assertThat(ex.properties["code"]).isEqualTo("ZZZ")
+                assertThat(ex.properties["invalidCurrency"]).isEqualTo("ZZZ")
             })
     }
 

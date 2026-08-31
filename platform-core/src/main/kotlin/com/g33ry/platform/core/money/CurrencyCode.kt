@@ -239,7 +239,8 @@ enum class CurrencyCode(
         fun of(code: String): CurrencyCode =
             ofOrNull(code) ?: throw PlatformException(
                 MoneyError.UNKNOWN_CURRENCY,
-                properties = mapOf("code" to code),
+                message = "Unknown currency: $code",
+                properties = mapOf("invalidCurrency" to code),
             )
 
         /** Same as [of], but returns `null` instead of throwing for an unrecognised [code]. */

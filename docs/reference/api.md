@@ -33,7 +33,8 @@ open class PlatformException(
     cause: Throwable? = null,
 ) : RuntimeException(message, cause)
 ```
-`properties` goes to the wire **verbatim** via `platform-web`'s `Problems` — never put
+`properties` goes to the wire **verbatim** via `platform-web`'s `Problems` (except the
+framework-owned keys in `Problems.RESERVED_PROPERTY_KEYS`, which are dropped) — never put
 internal state or another user's data in it. Subclass only when a payload shape
 recurs across multiple throw sites (see `InvalidCursorException`, `ETagMismatchException`);
 an error with no extra data just throws `PlatformException(SomeError.CODE)` directly. No
@@ -196,10 +197,17 @@ needs no extra code as long as the wrapped `value` is non-null (`UUID`, never `U
 ```kotlin
 class Problems(private val clock: Clock, private val tracerProvider: ObjectProvider<Tracer>) {
     fun of(status: HttpStatus, detail: String, code: String, extra: ProblemDetail.() -> Unit = {}): ProblemDetail
+
+    companion object {
+        val RESERVED_PROPERTY_KEYS: Set<String> // "code", "traceId", "timestamp"
+    }
 }
 ```
 Always sets `code`, `traceId` (`null` if no `Tracer` bean or no current span — never
 throws), `timestamp` (`Instant.now(clock)`). `extra` runs last, letting you add fields.
+`RESERVED_PROPERTY_KEYS` names those three framework-owned keys; `FrameworkExceptionHandler`
+drops any `PlatformException.properties` entry that reuses one instead of letting it
+overwrite the framework-set value.
 
 **`FrameworkExceptionHandler`** — `@RestControllerAdvice`. See
 [Errors and Problems](../guides/errors-and-problems.md) for the full status table; every

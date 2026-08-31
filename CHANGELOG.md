@@ -8,6 +8,23 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-08-31
+
+### Fixed
+
+- `CurrencyCode.of()`'s `PlatformException` no longer clobbers the ProblemDetail
+  `code` field with the raw invalid currency string. It previously threw with
+  `properties = mapOf("code" to code)`, and `FrameworkExceptionHandler` applied
+  `PlatformException.properties` onto the response *after* setting the stable
+  `code` property, so the exception's own `"code"` entry silently overwrote it —
+  clients keying on `code` saw the invalid input instead of
+  `money.unknown_currency`. The invalid input is now carried as `invalidCurrency`
+  instead. `FrameworkExceptionHandler` also now drops any `PlatformException.properties`
+  entry keyed `code`, `traceId`, or `timestamp` — the properties the framework
+  itself always sets — so the same class of bug can't recur for any other
+  `PlatformException` subclass. See [Errors and problems](docs/guides/errors-and-problems.md)
+  and [Troubleshooting](docs/troubleshooting.md).
+
 ## [0.6.0] - 2026-08-30
 
 ### Added

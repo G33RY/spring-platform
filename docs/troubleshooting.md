@@ -136,7 +136,11 @@ See [Pagination](guides/pagination.md).
 
 **Cause**: `CurrencyCode.of` (directly, or via `Money.of(amount, currencyCode: String)`)
 was called with a code that isn't an active ISO 4217 currency this enum recognises —
-often a typo, a lowercase code, or a withdrawn/historical code.
+often a typo, a lowercase code, or a withdrawn/historical code. The invalid input
+itself is carried in the response as the `invalidCurrency` property, never in `code`
+(fixed in 0.6.1 — before that, `properties = mapOf("code" to code)` clobbered the
+stable `money.unknown_currency` value with the raw invalid string; see
+[CHANGELOG.md](../CHANGELOG.md)).
 **Fix**: validate the code against `CurrencyCode.ofOrNull` client-side, or check
 `CurrencyCode`'s own KDoc for exactly which codes are included. See
 [Money](guides/money.md).

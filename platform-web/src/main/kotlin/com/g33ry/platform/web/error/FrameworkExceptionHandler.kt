@@ -35,7 +35,9 @@ class FrameworkExceptionHandler(
     fun onPlatform(ex: PlatformException): ProblemDetail {
         val body =
             problems.of(HttpStatus.valueOf(ex.errorType.status), ex.message, ex.errorType.code) {
-                ex.properties.forEach { (key, value) -> setProperty(key, value) }
+                ex.properties.forEach { (key, value) ->
+                    if (key !in Problems.RESERVED_PROPERTY_KEYS) setProperty(key, value)
+                }
             }
         log.info("Handled {}", ex.errorType.code)
         return body
