@@ -94,15 +94,24 @@ captain's own document and is out of scope for this check and for library PRs ge
 - Auto-fix formatting: `./gradlew spotlessApply`.
 - **This host is memory-constrained (5.4 GB RAM, no swap)**: `gradle.properties` caps
   daemon/Kotlin-compiler heap deliberately (see that file for the current numbers:
-  768m heap / 384m metaspace daemon, 512m Kotlin daemon, `workers.max=1`,
+  1536m heap / 512m metaspace daemon, 512m Kotlin daemon, `workers.max=1`,
   `parallel=false`, in-process Kotlin compilation). Run `./gradlew --stop` between a
   long compile phase and a long test phase, and never run two Gradle invocations at
   once — this is tighter than durable-tasks' own settings (which were raised after an
   OOM there), so don't casually copy that repo's numbers back in.
 - **Sharp edge — metaspace**: the original 256m `MaxMetaspaceSize` reproducibly threw
   `OutOfMemoryError: Metaspace` during detekt's type-resolution pass (`detektMain`);
-  384m is the minimum found to make `./gradlew check` pass. Heap stays at 768m. If
-  detekt OOMs again after adding modules, raise metaspace first, not heap.
+  384m was the minimum found for that. After the full Boot 4.1.1 migration added many
+  new module dependencies (`spring-boot-jdbc`, `-flyway`, `-security`, `-health`,
+  `-webmvc-test`, `-resttestclient`, `-restclient`, `-aspectj`, plus Jackson 3) across
+  all four modules, in-process Kotlin compilation (`kotlin.compiler.execution.strategy`)
+  shares `org.gradle.jvmargs` heap and started throwing
+  `OOMErrorException: Not enough memory to run compilation` at 768m heap, with a
+  follow-on `OutOfMemoryError: Metaspace` at 384m during the same build. 1536m
+  heap / 512m metaspace is the minimum found to make `./gradlew check` pass with the
+  larger post-migration dependency graph. If OOMs recur after adding more modules or
+  dependencies, raise both together, not just metaspace — the new pressure point is
+  the in-process Kotlin compile worker, not just detekt.
 - **Doc code samples**: any code sample in `docs/` that claims to be real (not
   explicitly illustrative) must be a literal excerpt of a file under `examples/` or a
   test, marked with `<!-- include: path[#Lx-Ly] -->` immediately before its fence.
