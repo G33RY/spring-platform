@@ -268,6 +268,80 @@ allowed hits are KDoc describing this pattern. See
   true` exempts enum constant declarations specifically (not arithmetic elsewhere) —
   reach for this instead of scattering `@Suppress("MagicNumber")` when adding another
   data-table enum like `CurrencyCode`.
+- **Boot 4 split `spring-boot-actuator-autoconfigure`'s monolithic jar into many small
+  per-domain artifacts, several of which are silent at compile time and only fail at
+  runtime.** Every module that touches actuator directly (not just via
+  `spring-boot-starter-actuator`) must declare these itself: `spring-boot-jdbc`
+  (`DataSourceAutoConfiguration`/`JdbcTemplateAutoConfiguration`), `spring-boot-flyway`
+  (`FlywayAutoConfiguration`), `spring-boot-security`
+  (`EndpointRequest`, at `org.springframework.boot.security.autoconfigure.actuate.web.servlet`),
+  and — the dangerous one — **`spring-boot-health`**: without it,
+  `HealthEndpointAutoConfiguration` never runs, `/actuator/health` is never web-mapped,
+  and `EndpointRequest.toAnyEndpoint()` then *correctly* never matches it, so
+  `SecurityConfiguration.managementChain` 401s a request that should be `permitAll`'d —
+  a genuine functional regression with no compile error, only caught by running
+  `PlatformSecurityIntegrationTest`'s `the management chain permits an explicitly
+  allowed probe with no authentication` test. If a management-chain test starts 401ing
+  after a Boot dependency bump, check this first.
+- Test-only Boot 4 relocations that also silently compile-fail or misbehave:
+  `AutoConfigureMockMvc` moved to `org.springframework.boot.webmvc.test.autoconfigure`
+  (artifact `spring-boot-webmvc-test`); `TestRestTemplate` moved to
+  `org.springframework.boot.resttestclient` (artifact `spring-boot-resttestclient`) and
+  — unlike Boot 3 — is **no longer auto-registered for `webEnvironment = RANDOM_PORT`
+  tests**; every such test needs `@AutoConfigureTestRestTemplate` explicitly
+  (`org.springframework.boot.resttestclient.autoconfigure`). That annotation's own
+  auto-configuration does `@ConditionalOnBean(RestTemplateBuilder::class)` type
+  deduction, which needs `org.springframework.boot.restclient.RestTemplateBuilder`
+  loadable even though the bean is never used — add `spring-boot-restclient` too, or
+  the context fails with `NoClassDefFoundError` deep in `OnBeanCondition`, not a
+  message naming the missing dependency.
+- `org.springframework.boot:spring-boot-starter-aop` was renamed
+  `spring-boot-starter-aspectj` in Boot 4.
+- Spring Security 7's `Jwt.getClaimAsString()` return type is nullable now (was a
+  Kotlin platform type before); a call guarded by `jwt.hasClaim(...)` still needs
+  `requireNotNull(...)` around it to compile.
+- Spring Framework 7's `HttpStatus.valueOf(422)` resolves to the enum constant
+  `UNPROCESSABLE_CONTENT`, not `UNPROCESSABLE_ENTITY` — both constants still exist, but
+  they are `!=` each other, so an assertion built against the old constant no longer
+  equals a real 422 response's status. `IdempotencyKeyFilter`'s own use of
+  `HttpStatus.UNPROCESSABLE_ENTITY` is unaffected (it only ever reads `.value()`, the
+  numeric code, never the enum identity).
+- **Version sweep findings (2026-09), for whoever tries to push the Boot 4.1.1 baseline
+  further):**
+  - Kotlin is capped at **2.3.21**, not later: `spring-boot-dependencies:4.1.1` strictly
+    (`requires` in Gradle module metadata) pins `kotlin-stdlib` there. A higher explicit
+    catalog version loses across every configuration to that strict constraint —
+    diagnose with `./gradlew :<module>:dependencyInsight --dependency
+    org.jetbrains.kotlin:kotlin-stdlib --configuration testCompileClasspath`, which
+    names the exact constraint path.
+  - Jackson is capped at **3.1.5** (Boot 4.1.1's own pin), not the newer 3.2.x line:
+    `tools.jackson:jackson-bom`'s own POM pins `jackson-databind` to match its sibling
+    `jackson-core`/`jackson-annotations` releases; once `spring-boot-dependencies`
+    imports that BOM, `spring-boot-jackson`'s own dependency on it wins the conflict.
+    Forcing a newer Jackson would mean excluding Boot's own `jackson-bom` import and
+    substituting one — a structural change to `platform.spring-conventions`
+    (deliberately mirrored from durable-tasks, see this file's header), not a version
+    catalog edit.
+  - `micrometer`/`postgresql`/`testcontainers` (the core artifact) already resolve to
+    newer versions than the catalog states, via `spring-boot-dependencies`'s own
+    management — the catalog values are cosmetic documentation of the true resolved
+    version, not enforcement. Bumping `testcontainers` past 1.21.4 in the catalog is
+    NOT cosmetic, though: Testcontainers 2.x renamed `org.testcontainers:junit-jupiter`
+    → `testcontainers-junit-jupiter` and `:postgresql` → `testcontainers-postgresql`,
+    and moved `PostgreSQLContainer` to a new package — real source changes across every
+    module's `@Testcontainers` tests.
+  - **`./gradlew <module>:dependencies --configuration <name> --write-locks` is
+    unreliable for refreshing a subset of configurations** — Gradle treats the task as
+    up-to-date/cached across repeated invocations in ways that silently skip
+    re-resolving configurations other than the first one touched per daemon lifetime,
+    even across `--stop`/fresh-daemon runs, and even leaves previously-locked
+    coordinates (e.g. `testcontainers-bom`) out of the file entirely if the lockfile
+    didn't already contain a line for them. The reliable sequence: ensure the
+    `gradle.lockfile` already has content (restore from git if empty/deleted — a fresh
+    empty lockfile changes which configurations get written at all), then run
+    `./gradlew :modA:dependencies :modB:dependencies ... --write-locks --rerun-tasks`
+    (no `--configuration` filter) across every affected module in ONE invocation.
+    Verify with `grep` afterward; don't trust "BUILD SUCCESSFUL" alone.
 
 ## Maintaining this file
 
