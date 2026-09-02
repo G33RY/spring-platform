@@ -5,8 +5,9 @@ import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.resttestclient.TestRestTemplate
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
+import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -26,6 +27,7 @@ import java.util.UUID
  * docs/guides/observability.md.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTestRestTemplate
 @ActiveProfiles("local")
 @Testcontainers
 class OrdersControllerTest {
@@ -78,7 +80,7 @@ class OrdersControllerTest {
                 String::class.java,
             )
 
-        assertThat(second.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
+        assertThat(second.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
         assertThat(second.body).contains("request.idempotency_payload_mismatch")
     }
 
@@ -148,7 +150,7 @@ class OrdersControllerTest {
                 String::class.java,
             )
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
+        assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
         assertThat(response.body).contains("orders.invalid_amount").contains("Charge amount must be positive")
     }
 

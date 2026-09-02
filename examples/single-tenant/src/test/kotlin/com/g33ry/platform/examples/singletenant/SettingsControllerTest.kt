@@ -4,8 +4,9 @@ import com.g33ry.platform.security.edge.LocalTokenMinter
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.resttestclient.TestRestTemplate
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
+import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -23,6 +24,7 @@ import java.util.concurrent.Executors
 
 /** Exercises ETagSupport's If-Match optimistic locking against a real endpoint - see docs/guides/etag.md. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTestRestTemplate
 @ActiveProfiles("local")
 @Testcontainers
 class SettingsControllerTest {

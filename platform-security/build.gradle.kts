@@ -21,6 +21,7 @@ dependencies {
     api(libs.spring.boot.starter.oauth2.resource.server)
     implementation(libs.spring.boot.actuator)
     implementation(libs.spring.boot.actuator.autoconfigure)
+    implementation(libs.spring.boot.health)
     // EndpointRequest moved here from spring-boot-actuator-autoconfigure in Boot 4.
     implementation(libs.spring.boot.security.autoconfigure)
     implementation(libs.spring.jdbc)
@@ -42,6 +43,7 @@ dependencies {
     testImplementation(libs.spring.boot.webmvc.test)
     testImplementation(libs.spring.boot.actuator)
     testImplementation(libs.spring.boot.actuator.autoconfigure)
+    testImplementation(libs.spring.boot.health)
     testImplementation(libs.spring.security.test)
     testImplementation(libs.jakarta.servlet.api)
     testImplementation(libs.archunit.junit5)

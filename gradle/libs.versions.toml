@@ -60,6 +60,13 @@ spring-boot-security-autoconfigure = { module = "org.springframework.boot:spring
 spring-boot-webmvc-test = { module = "org.springframework.boot:spring-boot-webmvc-test" }
 # TestRestTemplate moved here from spring-boot-test.
 spring-boot-resttestclient = { module = "org.springframework.boot:spring-boot-resttestclient" }
+# HealthEndpointAutoConfiguration and friends moved here from
+# spring-boot-actuator-autoconfigure - without it, the health endpoint is never web-mapped.
+spring-boot-health = { module = "org.springframework.boot:spring-boot-health" }
+# RestTemplateBuilder moved here from spring-boot-autoconfigure. spring-boot-resttestclient's
+# own auto-configuration does @ConditionalOnBean(RestTemplateBuilder) type deduction, which
+# needs the class loadable even though the bean itself is never actually used.
+spring-boot-restclient = { module = "org.springframework.boot:spring-boot-restclient" }
 
 # Spring Security — versions managed by the platform BOM.
 spring-security-core = { module = "org.springframework.security:spring-security-core" }
