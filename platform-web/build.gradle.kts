@@ -23,7 +23,6 @@ dependencies {
     implementation(libs.spring.jdbc)
     implementation(libs.jackson.databind)
     implementation(libs.jackson.module.kotlin)
-    implementation(libs.jackson.datatype.jsr310)
     implementation(libs.slf4j.api)
     // api, not compileOnly: Problems's public constructor takes ObjectProvider<Tracer>,
     // and Spring's bean-type-deduction reflection for the `problems()` @Bean method

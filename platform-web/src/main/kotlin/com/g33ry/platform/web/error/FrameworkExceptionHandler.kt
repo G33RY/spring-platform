@@ -1,6 +1,5 @@
 package com.g33ry.platform.web.error
 
-import com.fasterxml.jackson.databind.exc.MismatchedInputException
 import com.g33ry.platform.core.error.PlatformException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -13,6 +12,7 @@ import org.springframework.web.ErrorResponseException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import tools.jackson.databind.exc.MismatchedInputException
 
 /**
  * Genuinely cross-cutting only. Three tiers, none of which name a domain error:
@@ -65,7 +65,7 @@ class FrameworkExceptionHandler(
     fun onMalformed(ex: HttpMessageNotReadableException): ProblemDetail =
         problems.of(HttpStatus.BAD_REQUEST, "Request body could not be read", "request.malformed") {
             (ex.cause as? MismatchedInputException)?.let {
-                setProperty("field", it.path.joinToString(".") { ref -> ref.fieldName ?: "[${ref.index}]" })
+                setProperty("field", it.path.joinToString(".") { ref -> ref.propertyName ?: "[${ref.index}]" })
             }
         }
 

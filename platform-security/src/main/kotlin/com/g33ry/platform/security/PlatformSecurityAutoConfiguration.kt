@@ -1,6 +1,5 @@
 package com.g33ry.platform.security
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.security.authz.JdbcRoleAuthorityReader
 import com.g33ry.platform.security.authz.MethodSecurityConfiguration
 import com.g33ry.platform.security.authz.PermissionRegistry
@@ -25,6 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.access.AccessDeniedHandler
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
+import tools.jackson.databind.json.JsonMapper
 
 /**
  * Auto-configuration for spring-platform's security edge: [MethodSecurityConfiguration],
@@ -74,13 +74,13 @@ class PlatformSecurityAutoConfiguration {
     @ConditionalOnMissingBean
     fun problemDetailAuthEntryPoint(
         problems: Problems,
-        objectMapper: ObjectMapper,
+        objectMapper: JsonMapper,
     ): AuthenticationEntryPoint = ProblemDetailAuthEntryPoint(problems, objectMapper)
 
     @Bean
     @ConditionalOnMissingBean
     fun problemDetailAccessDeniedHandler(
         problems: Problems,
-        objectMapper: ObjectMapper,
+        objectMapper: JsonMapper,
     ): AccessDeniedHandler = ProblemDetailAccessDeniedHandler(problems, objectMapper)
 }

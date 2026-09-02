@@ -1,10 +1,10 @@
 package com.g33ry.platform.web.idempotency
 
-import com.fasterxml.jackson.core.type.TypeReference
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
+import tools.jackson.core.type.TypeReference
+import tools.jackson.databind.json.JsonMapper
 import java.sql.ResultSet
 import java.sql.Timestamp
 import java.time.Duration
@@ -21,7 +21,7 @@ private const val STATUS_COMPLETED = "COMPLETED"
  */
 class JdbcIdempotencyStore(
     private val jdbcTemplate: JdbcTemplate,
-    private val objectMapper: ObjectMapper = ObjectMapper(),
+    private val objectMapper: JsonMapper = JsonMapper(),
 ) : IdempotencyStore {
     override fun begin(
         scope: IdempotencyScope,

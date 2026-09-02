@@ -19,12 +19,15 @@ class CloudflareAccessPrincipalConverter(
     ): AppPrincipal? =
         when {
             // A person, authenticated by Access against the team's identity provider.
-            jwt.hasClaim(CLAIM_EMAIL) -> directory.findHumanByEmail(jwt.getClaimAsString(CLAIM_EMAIL))
+            // getClaimAsString() is nullable in the type system, but hasClaim() just
+            // confirmed the claim is present.
+            jwt.hasClaim(CLAIM_EMAIL) -> directory.findHumanByEmail(requireNotNull(jwt.getClaimAsString(CLAIM_EMAIL)))
 
             // An Access service token — machine-to-machine. Different claim shape: no
             // email, `sub` is the EMPTY STRING, and the client id arrives as
             // common_name (Cloudflare "Application token" reference).
-            jwt.hasClaim(CLAIM_COMMON_NAME) -> directory.findServiceClient(jwt.getClaimAsString(CLAIM_COMMON_NAME))
+            jwt.hasClaim(CLAIM_COMMON_NAME) ->
+                directory.findServiceClient(requireNotNull(jwt.getClaimAsString(CLAIM_COMMON_NAME)))
 
             else -> null
         }

@@ -1,9 +1,6 @@
 package com.g33ry.platform.web
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import com.fasterxml.jackson.databind.DeserializationFeature
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.SerializationFeature
 import com.g33ry.platform.web.error.FrameworkExceptionHandler
 import com.g33ry.platform.web.error.Problems
 import com.g33ry.platform.web.idempotency.IdempotencyKeyFilter
@@ -19,15 +16,18 @@ import org.springframework.boot.autoconfigure.AutoConfigureAfter
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
 import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration
-import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.method.support.HandlerMethodArgumentResolver
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
+import tools.jackson.databind.DeserializationFeature
+import tools.jackson.databind.cfg.DateTimeFeature
+import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 
 /**
@@ -52,16 +52,16 @@ class PlatformWebAutoConfiguration {
     @ConditionalOnMissingBean
     fun frameworkExceptionHandler(problems: Problems): FrameworkExceptionHandler = FrameworkExceptionHandler(problems)
 
-    // Name-scoped: Jackson2ObjectMapperBuilderCustomizer beans are meant to coexist (Boot
-    // applies every one it finds), so a type-scoped check would back off the moment a
-    // project defines any other customizer for an unrelated reason.
+    // Name-scoped: JsonMapperBuilderCustomizer beans are meant to coexist (Boot applies
+    // every one it finds), so a type-scoped check would back off the moment a project
+    // defines any other customizer for an unrelated reason.
     @Bean
     @ConditionalOnMissingBean(name = ["platformJacksonCustomizer"])
-    fun platformJacksonCustomizer(): Jackson2ObjectMapperBuilderCustomizer =
-        Jackson2ObjectMapperBuilderCustomizer { builder ->
-            builder.serializationInclusion(JsonInclude.Include.NON_NULL)
-            builder.featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            builder.featuresToDisable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+    fun platformJacksonCustomizer(): JsonMapperBuilderCustomizer =
+        JsonMapperBuilderCustomizer { builder ->
+            builder.changeDefaultPropertyInclusion { it.withValueInclusion(JsonInclude.Include.NON_NULL) }
+            builder.disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            builder.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
         }
 
     @Bean
@@ -84,7 +84,7 @@ class PlatformWebAutoConfiguration {
     @ConditionalOnBean(JdbcTemplate::class)
     fun jdbcIdempotencyStore(
         jdbcTemplate: JdbcTemplate,
-        objectMapper: ObjectMapper,
+        objectMapper: JsonMapper,
     ): IdempotencyStore = JdbcIdempotencyStore(jdbcTemplate, objectMapper)
 
     @Bean
@@ -106,6 +106,6 @@ class PlatformWebAutoConfiguration {
         clock: Clock,
         properties: PlatformWebProperties,
         problems: Problems,
-        objectMapper: ObjectMapper,
+        objectMapper: JsonMapper,
     ): Filter = IdempotencyKeyFilter(store, handlerMapping, clock, properties.idempotency.ttl, problems, objectMapper)
 }
