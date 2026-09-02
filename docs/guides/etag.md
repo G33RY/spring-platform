@@ -165,7 +165,7 @@ Unit-level, directly against `ETagSupport` — the real test from
 Full-stack, against the real `SettingsController` above — the real test from
 [`SettingsControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L68-L86 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L70-L88 -->
 ```kotlin
     @Test
     fun `a write with a stale If-Match is rejected as a version conflict`() {
@@ -190,7 +190,7 @@ Full-stack, against the real `SettingsController` above — the real test from
 
 And the concurrency proof — two threads racing the same valid `If-Match`, exactly one wins:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L88-L118 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L90-L120 -->
 ```kotlin
     @Test
     fun `two concurrent writes with the same valid If-Match - only one succeeds`() {

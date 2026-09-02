@@ -12,5 +12,8 @@ class JdbcRoleAuthorityReader(
     private val jdbcTemplate: JdbcTemplate,
 ) : RoleAuthorityReader {
     override fun allGrantedAuthorities(): Set<String> =
-        jdbcTemplate.queryForList("SELECT DISTINCT authority FROM role_permissions", String::class.java).toSet()
+        jdbcTemplate
+            .queryForList("SELECT DISTINCT authority FROM role_permissions", String::class.java)
+            .filterNotNull()
+            .toSet()
 }

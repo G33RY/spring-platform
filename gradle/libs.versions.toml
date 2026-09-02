@@ -1,14 +1,20 @@
 [versions]
-kotlin = "2.2.21"
+# 2.3.21, not 2.4.10: spring-boot-dependencies 4.1.1 strictly pins kotlin-stdlib to
+# 2.3.21 - see AGENTS.md's "Version sweep findings" note before bumping further.
+kotlin = "2.3.21"
 javaToolchain = "25"
 springBoot = "4.1.1"
-jackson = "2.21.4"
 # jackson-annotations follows a shorter major.minor version scheme than the rest of
-# Jackson (no patch component) — 2.21, not 2.21.4.
+# Jackson (no patch component) — 2.21, matching what jackson-bom 3.1.5 (imported
+# transitively via spring-boot-dependencies 4.1.1) itself pins.
 jacksonAnnotations = "2.21"
-micrometer = "1.15.12"
-postgresql = "42.7.11"
+micrometer = "1.17.1"
+postgresql = "42.7.13"
 hikaricp = "6.3.3"
+# NOT 2.0.5: that major bump renames org.testcontainers:junit-jupiter and :postgresql to
+# testcontainers-junit-jupiter/testcontainers-postgresql, and moves PostgreSQLContainer to
+# a new package - real test-source changes, not just a version bump. See AGENTS.md's
+# "Version sweep findings" note.
 testcontainers = "1.21.4"
 junit = "6.1.3"
 assertj = "3.27.7"
@@ -27,8 +33,8 @@ snakeyaml = "2.6"
 jackson-annotations = { module = "com.fasterxml.jackson.core:jackson-annotations", version.ref = "jacksonAnnotations" }
 
 # JSON (Jackson 3) — versions managed by the spring-boot-dependencies platform
-# (spring-conventions). No jackson-datatype-jsr310 equivalent: Jackson 3's databind has
-# java.time support built in.
+# (spring-conventions), which transitively imports tools.jackson:jackson-bom. No
+# jackson-datatype-jsr310 equivalent: Jackson 3's databind has java.time support built in.
 jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 jackson-module-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
 

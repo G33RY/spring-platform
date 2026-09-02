@@ -63,8 +63,9 @@ import com.g33ry.platform.security.edge.LocalTokenMinter
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.resttestclient.TestRestTemplate
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.client.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -78,6 +79,7 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTestRestTemplate
 @ActiveProfiles("local")
 @Testcontainers
 class SingleTenantApplicationTest {
@@ -158,15 +160,15 @@ testImplementation(libs.spring.boot.testcontainers)
 
 ## Testing exception rendering
 
-Build your `ObjectMapper` explicitly — a bare `ObjectMapper()` silently breaks
+Build your `JsonMapper` explicitly — a bare `JsonMapper()` silently breaks
 `FrameworkExceptionHandler` assertions (see the gotcha in
 [Errors and Problems](guides/errors-and-problems.md#behaviour-under-failure)):
 
 ```kotlin
-val objectMapper = ObjectMapper()
-    .registerKotlinModule()
-    .registerModule(JavaTimeModule())
-    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+val objectMapper = JsonMapper.builder()
+    .addModule(KotlinModule.Builder().build())
+    .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+    .build()
 
 mockMvc.perform(get("/api/v1/orders/does-not-exist"))
     .andExpect(status().isNotFound)

@@ -240,7 +240,7 @@ service caller, and that an unprovisioned-but-validly-signed token gets `401` wi
 
 multi-tenant's test is the direct proof of tenant isolation:
 
-<!-- include: examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/MultiTenantApplicationTest.kt#L30-L52 -->
+<!-- include: examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/MultiTenantApplicationTest.kt#L32-L54 -->
 ```kotlin
     @Test
     fun `an acme caller sees only acme's notes`() {
