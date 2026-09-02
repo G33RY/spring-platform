@@ -132,15 +132,13 @@ allowed hits are KDoc describing this pattern. See
 ## Sharp edges
 
 - **`MockMvcBuilders.standaloneSetup(...).setControllerAdvice(...)` combined with
-  `.setMessageConverters(...)` silently breaks exception handling** if the ObjectMapper
-  passed to that converter is missing a module a `@ExceptionHandler` return value needs
-  (e.g. `jackson-datatype-jsr310` for `Problems.of`'s `Instant` "timestamp" property).
-  `ExceptionHandlerExceptionResolver` invokes the matched handler, then fails to *write*
-  the response body, catches that write failure internally, and rethrows the ORIGINAL
-  exception — so the failure looks exactly like "the advice never matched", not like a
-  serialization gap. Build test ObjectMappers with `.registerKotlinModule()` and an
-  explicit `JavaTimeModule()` (`findAndRegisterModules()` finds jsr310 but not always
-  the same Kotlin strictness as `registerKotlinModule()`), not a bare `ObjectMapper()`.
+  `.setMessageConverters(...)` silently breaks exception handling** if the `JsonMapper`
+  passed to that converter is missing the Kotlin module — `ExceptionHandlerExceptionResolver`
+  invokes the matched handler, then fails to *write* the response body, catches that
+  write failure internally, and rethrows the ORIGINAL exception, so the failure looks
+  exactly like "the advice never matched", not like a serialization gap. See
+  [`docs/troubleshooting.md`](docs/troubleshooting.md#frameworkexceptionhandler-seems-to-never-match-in-a-standalone-mockmvc-test)
+  for the fix.
 - **jackson-module-kotlin's missing-required-parameter detection does not fire for
   Kotlin primitive types** (`Int`, `Long`, `Boolean`, `Double`, ...) — a missing `Int`
   constructor argument just deserializes as `0` with no exception, even with
