@@ -4,13 +4,12 @@ import com.g33ry.platform.observability.logging.PrincipalRequestContextContribut
 import com.g33ry.platform.observability.logging.RequestContextContributor
 import com.g33ry.platform.observability.logging.RequestContextMdcFilter
 import io.micrometer.core.instrument.Meter
-import io.micrometer.core.instrument.MeterRegistry
+import io.micrometer.core.instrument.Tag
 import io.micrometer.core.instrument.config.MeterFilter
 import io.micrometer.core.instrument.distribution.DistributionStatisticConfig
 import io.micrometer.observation.ObservationRegistry
 import io.micrometer.observation.aop.ObservedAspect
 import jakarta.servlet.Filter
-import org.springframework.boot.actuate.autoconfigure.metrics.MeterRegistryCustomizer
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -42,15 +41,17 @@ private val HTTP_SLO_BUCKETS =
 @AutoConfiguration
 @EnableConfigurationProperties(PlatformProperties::class)
 class ObservabilityAutoConfiguration {
+    // Name-scoped: httpServerRequestsSloCustomizer is also a MeterFilter bean, and a bare
+    // @ConditionalOnMissingBean would back off here just because that other filter already
+    // exists, silently dropping the common tag. Boot applies every MeterFilter bean, so both
+    // coexist.
     @Bean
-    @ConditionalOnMissingBean
-    fun platformCommonTags(properties: PlatformProperties): MeterRegistryCustomizer<MeterRegistry> =
-        MeterRegistryCustomizer { registry ->
-            registry.config().commonTags("environment", properties.environment)
-        }
+    @ConditionalOnMissingBean(name = ["platformCommonTags"])
+    fun platformCommonTags(properties: PlatformProperties): MeterFilter =
+        MeterFilter.commonTags(listOf(Tag.of("environment", properties.environment)))
 
     @Bean
-    @ConditionalOnMissingBean
+    @ConditionalOnMissingBean(name = ["httpServerRequestsSloCustomizer"])
     fun httpServerRequestsSloCustomizer(): MeterFilter =
         object : MeterFilter {
             private val sloNanos = HTTP_SLO_BUCKETS.map { it.toNanos().toDouble() }.toDoubleArray()

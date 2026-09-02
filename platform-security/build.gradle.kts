@@ -14,10 +14,15 @@ dependencies {
     api(project(":platform-core"))
     implementation(project(":platform-web"))
     api(libs.spring.boot.autoconfigure)
+    // Boot 4 split these out of spring-boot-autoconfigure; see platform-web's build.gradle.kts.
+    api(libs.spring.boot.jdbc.autoconfigure)
+    api(libs.spring.boot.flyway.autoconfigure)
     api(libs.spring.boot.starter.security)
     api(libs.spring.boot.starter.oauth2.resource.server)
     implementation(libs.spring.boot.actuator)
     implementation(libs.spring.boot.actuator.autoconfigure)
+    // EndpointRequest moved here from spring-boot-actuator-autoconfigure in Boot 4.
+    implementation(libs.spring.boot.security.autoconfigure)
     implementation(libs.spring.jdbc)
     implementation(libs.jackson.databind)
     implementation(libs.nimbus.jose.jwt)
