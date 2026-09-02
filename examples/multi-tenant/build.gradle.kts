@@ -23,6 +23,7 @@ dependencies {
     testImplementation(testFixtures(project(":platform-observability")))
     testImplementation(testFixtures(project(":platform-security")))
     testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.resttestclient)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(platform(libs.testcontainers.bom))
     testImplementation(libs.testcontainers.postgresql)

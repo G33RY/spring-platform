@@ -1,6 +1,5 @@
 package com.g33ry.platform.web
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.observability.ObservabilityAutoConfiguration
 import com.g33ry.platform.web.idempotency.IdempotencyKeyFilter
 import jakarta.servlet.Filter
@@ -13,6 +12,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.SimpleDriverDataSource
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
+import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 
 class PlatformWebAutoConfigurationTest {
@@ -20,7 +20,7 @@ class PlatformWebAutoConfigurationTest {
     class Deps {
         @Bean fun clock(): Clock = Clock.systemUTC()
 
-        @Bean fun objectMapper(): ObjectMapper = ObjectMapper()
+        @Bean fun objectMapper(): JsonMapper = JsonMapper()
 
         @Bean fun jdbcTemplate(): JdbcTemplate = JdbcTemplate(SimpleDriverDataSource())
 

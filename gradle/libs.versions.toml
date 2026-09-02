@@ -56,6 +56,10 @@ spring-boot-flyway-autoconfigure = { module = "org.springframework.boot:spring-b
 # EndpointRequest (actuator endpoint security matchers) moved here from
 # spring-boot-actuator-autoconfigure.
 spring-boot-security-autoconfigure = { module = "org.springframework.boot:spring-boot-security" }
+# AutoConfigureMockMvc moved here from spring-boot-test-autoconfigure.
+spring-boot-webmvc-test = { module = "org.springframework.boot:spring-boot-webmvc-test" }
+# TestRestTemplate moved here from spring-boot-test.
+spring-boot-resttestclient = { module = "org.springframework.boot:spring-boot-resttestclient" }
 
 # Spring Security — versions managed by the platform BOM.
 spring-security-core = { module = "org.springframework.security:spring-security-core" }

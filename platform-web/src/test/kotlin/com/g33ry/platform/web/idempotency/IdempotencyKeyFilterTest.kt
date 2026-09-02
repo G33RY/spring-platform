@@ -1,6 +1,5 @@
 package com.g33ry.platform.web.idempotency
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.observability.test.MutableClock
 import com.g33ry.platform.web.error.Problems
 import io.micrometer.tracing.Tracer
@@ -26,6 +25,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 import java.time.Instant
 
@@ -261,9 +261,9 @@ class IdempotencyKeyFilterTest {
         val tracerProvider = mockk<ObjectProvider<Tracer>>()
         every { tracerProvider.ifAvailable } returns null
         val problems = Problems(clock, tracerProvider)
-        // findAndRegisterModules() so Jackson can serialize the java.time.Instant
-        // "timestamp" property Problems.of sets - a bare ObjectMapper() throws on it.
-        val objectMapper = ObjectMapper().findAndRegisterModules()
+        // A bare JsonMapper() suffices: Jackson 3's databind has java.time support
+        // (needed for the Instant "timestamp" property Problems.of sets) built in.
+        val objectMapper = JsonMapper()
         return IdempotencyKeyFilter(store, handlerMapping, clock, Duration.ofHours(HOURS_24), problems, objectMapper)
     }
 

@@ -39,6 +39,7 @@ dependencies {
     testImplementation(testFixtures(project(":platform-observability")))
     testImplementation(project(":platform-observability"))
     testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.webmvc.test)
     testImplementation(libs.spring.boot.actuator)
     testImplementation(libs.spring.boot.actuator.autoconfigure)
     testImplementation(libs.spring.security.test)
