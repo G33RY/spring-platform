@@ -1,7 +1,5 @@
 package com.g33ry.platform.examples.singletenant
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.g33ry.platform.web.error.Problems
 import io.micrometer.tracing.Tracer
 import io.mockk.every
@@ -12,6 +10,7 @@ import org.springframework.beans.factory.ObjectProvider
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.access.AccessDeniedException
+import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -28,7 +27,7 @@ class CustomAccessDeniedConfigurationTest {
         val clock = Clock.fixed(Instant.parse("2026-08-28T12:00:00Z"), ZoneOffset.UTC)
         val noTracer = mockk<ObjectProvider<Tracer>> { every { ifAvailable } returns null }
         val problems = Problems(clock, noTracer)
-        val objectMapper = ObjectMapper().registerModule(JavaTimeModule())
+        val objectMapper = JsonMapper()
         val handler = CustomAccessDeniedConfiguration().problemDetailAccessDeniedHandler(problems, objectMapper)
         val response = MockHttpServletResponse()
 

@@ -1,13 +1,12 @@
 package com.g33ry.platform.web
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.web.idempotency.IdempotencyKeyFilter
 import com.g33ry.platform.web.idempotency.IdempotencyStore
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.autoconfigure.AutoConfigurations
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
-import org.springframework.boot.autoconfigure.jdbc.JdbcTemplateAutoConfiguration
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.context.annotation.Bean
@@ -16,6 +15,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 
 /**
@@ -35,7 +35,7 @@ class IdempotencyAutoConfigurationOrderingTest {
     class Deps {
         @Bean fun clock(): Clock = Clock.systemUTC()
 
-        @Bean fun objectMapper(): ObjectMapper = ObjectMapper()
+        @Bean fun objectMapper(): JsonMapper = JsonMapper()
 
         @Bean fun requestMappingHandlerMapping(): RequestMappingHandlerMapping = RequestMappingHandlerMapping()
     }

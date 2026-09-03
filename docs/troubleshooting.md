@@ -165,14 +165,16 @@ exception and stack are there, never in the response.
 
 ### `FrameworkExceptionHandler` seems to "never match" in a standalone MockMvc test
 
-**Cause**: the test's `ObjectMapper` is missing `jackson-datatype-jsr310` (or an
-equivalent Kotlin-strict setup) — `ExceptionHandlerExceptionResolver` matches the
-handler, fails to *serialize* the `Instant timestamp` property, catches that failure
-internally, and rethrows the **original** exception. The failure looks identical to "the
-advice never matched," but it's a serialization gap.
-**Fix**: build the test `ObjectMapper` explicitly with `.registerKotlinModule()` and
-`.registerModule(JavaTimeModule())` — never a bare `ObjectMapper()`. See
-[Testing](testing.md#testing-exception-rendering).
+**Cause**: the test's `JsonMapper` is missing the Kotlin module (or an equivalent
+Kotlin-strict setup) — `ExceptionHandlerExceptionResolver` matches the handler, fails to
+*serialize* the response body, catches that failure internally, and rethrows the
+**original** exception. The failure looks identical to "the advice never matched," but
+it's a serialization gap. (Jackson 3's databind has `java.time` support built in, so a
+missing `Instant timestamp` serializer is no longer the trap it was under Jackson 2 —
+only the Kotlin module still needs registering explicitly.)
+**Fix**: build the test `JsonMapper` explicitly with
+`JsonMapper.builder().addModule(KotlinModule.Builder().build())...build()` — never a
+bare `JsonMapper()`. See [Testing](testing.md#testing-exception-rendering).
 
 ### A missing required Kotlin field in a test DTO doesn't produce a `400`
 

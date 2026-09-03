@@ -125,7 +125,7 @@ importing the other's types.
 
 ## Jackson defaults
 
-`platform-web` auto-configures a `Jackson2ObjectMapperBuilderCustomizer`:
+`platform-web` auto-configures a `JsonMapperBuilderCustomizer`:
 
 - `null`-valued fields are omitted from output (`NON_NULL`).
 - Dates/times serialize as ISO-8601 strings, not epoch-millis arrays.
@@ -133,26 +133,25 @@ importing the other's types.
   property in a request body does not fail deserialization.
 
 Override this bean (name `platformJacksonCustomizer`) if you need different behavior;
-it's name-scoped so other, unrelated `Jackson2ObjectMapperBuilderCustomizer` beans
-coexist with it fine.
+it's name-scoped so other, unrelated `JsonMapperBuilderCustomizer` beans coexist with it
+fine.
 
 ## Behaviour under failure
 
 - A 500 never leaks an internal detail — the client sees only the fixed string
   `"An unexpected error occurred."` regardless of what the underlying exception said.
-- Building your own test `ObjectMapper` to assert against these bodies? Register
-  `jackson-datatype-jsr310` explicitly (`.registerKotlinModule()` +
-  `.registerModule(JavaTimeModule())`) — a bare `ObjectMapper()` makes
-  `ExceptionHandlerExceptionResolver` fail to *write* the `timestamp` property, catch
-  that failure silently, and rethrow the **original** exception, which looks exactly
-  like "the advice never matched" rather than a serialization gap.
+- Building your own test `JsonMapper` to assert against these bodies? Register the
+  Kotlin module explicitly (`JsonMapper.builder().addModule(KotlinModule.Builder().build())`)
+  — a bare `JsonMapper()` makes `ExceptionHandlerExceptionResolver` fail to *write* the
+  response body, catch that failure silently, and rethrow the **original** exception,
+  which looks exactly like "the advice never matched" rather than a serialization gap.
 
 ## Testing it
 
 The library's own test of this exact rendering, from
 [`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L152-L161 -->
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L153-L162 -->
 ```kotlin
     @Test
     fun `PlatformException renders with its error's status, code and properties`() {
@@ -167,7 +166,7 @@ The library's own test of this exact rendering, from
 ```
 
 Built with `MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(FrameworkExceptionHandler(problems))`
-and an explicitly-built `ObjectMapper` (see above) as the message converter — see the
+and an explicitly-built `JsonMapper` (see above) as the message converter — see the
 full test class for that setup.
 
 ## Gotchas

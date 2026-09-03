@@ -208,7 +208,7 @@ index for that job — this is explicitly stated in the DDL's own comment.
 Full-stack tests against the real `OrdersController` above, from
 [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L47-L60 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L49-L62 -->
 ```kotlin
     @Test
     fun `a retry with the same key and body replays the original response`() {
@@ -226,7 +226,7 @@ Full-stack tests against the real `OrdersController` above, from
     }
 ```
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L62-L83 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L64-L85 -->
 ```kotlin
     @Test
     fun `the same key with a different body is rejected as a payload mismatch`() {
@@ -247,7 +247,7 @@ Full-stack tests against the real `OrdersController` above, from
                 String::class.java,
             )
 
-        assertThat(second.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
+        assertThat(second.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
         assertThat(second.body).contains("request.idempotency_payload_mismatch")
     }
 ```

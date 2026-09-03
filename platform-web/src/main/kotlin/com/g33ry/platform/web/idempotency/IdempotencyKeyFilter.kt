@@ -1,6 +1,5 @@
 package com.g33ry.platform.web.idempotency
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.core.security.AppPrincipal
 import com.g33ry.platform.web.error.Problems
 import jakarta.servlet.FilterChain
@@ -12,6 +11,7 @@ import org.springframework.web.filter.OncePerRequestFilter
 import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import org.springframework.web.util.ContentCachingResponseWrapper
+import tools.jackson.databind.json.JsonMapper
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Duration
@@ -62,7 +62,7 @@ class IdempotencyKeyFilter(
     private val clock: Clock,
     private val ttl: Duration,
     private val problems: Problems,
-    private val objectMapper: ObjectMapper,
+    private val objectMapper: JsonMapper,
 ) : OncePerRequestFilter() {
     override fun doFilterInternal(
         request: HttpServletRequest,

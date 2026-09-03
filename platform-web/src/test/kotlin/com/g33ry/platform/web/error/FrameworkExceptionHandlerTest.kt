@@ -1,9 +1,5 @@
 package com.g33ry.platform.web.error
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.SerializationFeature
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import com.g33ry.platform.core.error.ErrorType
 import com.g33ry.platform.core.error.PlatformException
 import com.g33ry.platform.core.paging.Cursor
@@ -21,7 +17,7 @@ import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
 import org.springframework.http.converter.json.ProblemDetailJacksonMixin
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.BadCredentialsException
@@ -37,6 +33,9 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.cfg.DateTimeFeature
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -123,29 +122,31 @@ class FrameworkExceptionHandlerTest {
         val tracerProvider = mockk<ObjectProvider<Tracer>>()
         every { tracerProvider.ifAvailable } returns null
         val problems = Problems(clock, tracerProvider)
-        // Explicit, not SPI-discovered: findAndRegisterModules() DOES pick up jackson-
-        // datatype-jsr310 (Problems.of sets a java.time.Instant "timestamp" property -
-        // missing this is a trap, see below) but its SPI-registered JavaTimeModule
-        // defaults to WRITE_DATES_AS_TIMESTAMPS, and its SPI-registered KotlinModule
-        // does not reproduce the same non-null-parameter strictness as the builder
-        // registerKotlinModule() uses - both matter for these tests, so build explicitly.
+        // Explicit: Jackson 3's databind has java.time support built in (no module
+        // needed), but the Kotlin module's missing-required-parameter strictness still
+        // matters for these tests, so build the mapper explicitly rather than relying on
+        // Boot's own auto-configured one.
         //
-        // A missing java.time module here is a confusing trap: ExceptionHandlerExceptionResolver
-        // invokes the matched @ExceptionHandler, then fails to WRITE the ProblemDetail body
-        // (Instant has no serializer) and silently swallows that write failure, rethrowing
-        // the ORIGINAL exception instead - so it looks like "the advice isn't being called".
+        // A missing java.time serializer here would be a confusing trap:
+        // ExceptionHandlerExceptionResolver invokes the matched @ExceptionHandler, then
+        // fails to WRITE the ProblemDetail body and silently swallows that write failure,
+        // rethrowing the ORIGINAL exception instead - so it looks like "the advice isn't
+        // being called". Jackson 3's built-in java.time support means that trap no longer
+        // applies, but the mixin below is still required for ProblemDetail's own
+        // "properties" map to serialize as flattened top-level fields.
         val objectMapper =
-            ObjectMapper()
-                .registerKotlinModule()
-                .registerModule(JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-        objectMapper.addMixIn(ProblemDetail::class.java, ProblemDetailJacksonMixin::class.java)
+            JsonMapper
+                .builder()
+                .addModule(KotlinModule.Builder().build())
+                .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .addMixIn(ProblemDetail::class.java, ProblemDetailJacksonMixin::class.java)
+                .build()
 
         mockMvc =
             MockMvcBuilders
                 .standaloneSetup(ExceptionThrowingController())
                 .setControllerAdvice(FrameworkExceptionHandler(problems))
-                .setMessageConverters(MappingJackson2HttpMessageConverter(objectMapper))
+                .setMessageConverters(JacksonJsonHttpMessageConverter(objectMapper))
                 .build()
     }
 

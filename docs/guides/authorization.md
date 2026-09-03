@@ -226,7 +226,7 @@ not `app:orders:charge` (see [`InMemoryPrincipalDirectory`](authentication.md#pr
 — [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt)
 uses exactly that to prove a valid-but-under-permissioned caller gets `403`:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L100-L120 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L102-L122 -->
 ```kotlin
     @Test
     fun `a caller without the charge authority is forbidden`() {

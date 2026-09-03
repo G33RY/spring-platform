@@ -15,8 +15,11 @@ overridable this way.
   (`@ConditionalOnMissingBean(name = [...])`). This happens whenever the bean's type is
   shared across modules or is meant to coexist with others of the same type — most
   notably `jakarta.servlet.Filter` (platform-web's `idempotencyKeyFilter` and
-  platform-observability's `requestContextMdcFilter` are both typed `Filter`) and
-  `RequestContextContributor` (multiple are meant to coexist). Type-scoping there would
+  platform-observability's `requestContextMdcFilter` are both typed `Filter`),
+  `RequestContextContributor` (multiple are meant to coexist), and Micrometer's
+  `MeterFilter` (platform-observability's `platformCommonTags` and
+  `httpServerRequestsSloCustomizer` are both typed `MeterFilter`, and both must apply).
+  Type-scoping there would
   mean whichever bean happens to sort first alphabetically silently prevents the other
   from ever registering — the normal case for a real consumer using both modules
   together. Match the bean's exact method name if you need to replace one of these.
@@ -40,8 +43,8 @@ overridable this way.
 | `apiChain` / `managementChain` (`SecurityFilterChain`) | security | **not conditional** — always registered | Add your own `SecurityFilterChain` bean at a different `@Order` slot and a narrower `securityMatcher`; you cannot suppress the built-in chains without excluding `SecurityConfiguration`. |
 | `platformSecuritySchemaInitializer` | security | type, `@ConditionalOnClass(Flyway::class)` + `@ConditionalOnBean(DataSource::class)` | Take over platform-security's schema management entirely. |
 | `clock` (`Clock`) | observability | type, `@ConditionalOnMissingBean(Clock::class)` | Supply a fixed/mutable clock for tests, or a custom `Clock` implementation. |
-| `platformCommonTags` (`MeterRegistryCustomizer<MeterRegistry>`) | observability | type | Change or add common metric tags. |
-| `httpServerRequestsSloCustomizer` (`MeterFilter`) | observability | type | Change the HTTP SLO histogram buckets. |
+| `platformCommonTags` (`MeterFilter`) | observability | **name** | Change or add common metric tags. |
+| `httpServerRequestsSloCustomizer` (`MeterFilter`) | observability | **name** | Change the HTTP SLO histogram buckets. |
 | `observedAspect` | observability | type, `@ConditionalOnClass` (AspectJ) | Replace `@Observed` handling. |
 | `principalRequestContextContributor` | observability | **name** | Replace (not just add to) the default MDC contributor. |
 | `requestContextMdcFilter` | observability | **name** | Replace the whole MDC filter. |
@@ -157,12 +160,12 @@ instead, which this override does not touch:
 ```kotlin
 package com.g33ry.platform.examples.singletenant
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.web.error.Problems
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpStatus
 import org.springframework.security.web.access.AccessDeniedHandler
+import tools.jackson.databind.json.JsonMapper
 
 /**
  * Demonstrates overriding a platform-security bean - see
@@ -182,7 +185,7 @@ class CustomAccessDeniedConfiguration {
     @Bean
     fun problemDetailAccessDeniedHandler(
         problems: Problems,
-        objectMapper: ObjectMapper,
+        objectMapper: JsonMapper,
     ): AccessDeniedHandler =
         AccessDeniedHandler { _, response, _ ->
             val body =

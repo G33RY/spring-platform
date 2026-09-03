@@ -15,9 +15,9 @@ throughout, so you can override any single piece without losing the rest.
 
 ```kotlin
 @Bean
-@ConditionalOnMissingBean
-fun platformCommonTags(properties: PlatformProperties): MeterRegistryCustomizer<MeterRegistry> =
-    MeterRegistryCustomizer { registry -> registry.config().commonTags("environment", properties.environment) }
+@ConditionalOnMissingBean(name = ["platformCommonTags"])
+fun platformCommonTags(properties: PlatformProperties): MeterFilter =
+    MeterFilter.commonTags(listOf(Tag.of("environment", properties.environment)))
 ```
 
 One tag, `environment`, applied to **every** meter on the registry — value from

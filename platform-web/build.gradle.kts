@@ -12,12 +12,17 @@ description = "Web-layer wiring for spring-platform: Problems (RFC 9457), the fr
 dependencies {
     api(project(":platform-core"))
     api(libs.spring.boot.autoconfigure)
+    // Boot 4 split DataSourceAutoConfiguration/JdbcTemplateAutoConfiguration and
+    // FlywayAutoConfiguration out of spring-boot-autoconfigure into their own artifacts;
+    // same api scope as spring-boot-autoconfigure itself, since these classes were
+    // previously always present via that dependency regardless of what a consumer added.
+    api(libs.spring.boot.jdbc.autoconfigure)
+    api(libs.spring.boot.flyway.autoconfigure)
     api(libs.spring.boot.starter.web)
     implementation(libs.spring.security.core)
     implementation(libs.spring.jdbc)
     implementation(libs.jackson.databind)
     implementation(libs.jackson.module.kotlin)
-    implementation(libs.jackson.datatype.jsr310)
     implementation(libs.slf4j.api)
     // api, not compileOnly: Problems's public constructor takes ObjectProvider<Tracer>,
     // and Spring's bean-type-deduction reflection for the `problems()` @Bean method

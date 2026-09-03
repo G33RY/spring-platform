@@ -2,7 +2,7 @@ package com.g33ry.platform.security.chain
 
 import com.g33ry.platform.security.PlatformSecurityProperties
 import com.g33ry.platform.security.edge.EdgeJwtCustomizer
-import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.Ordered

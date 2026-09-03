@@ -277,7 +277,7 @@ provisioned." `403` covers: valid, provisioned, but missing the required authori
 
 The real test from [`SingleTenantApplicationTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt#L31-L41 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt#L33-L43 -->
 ```kotlin
     @Test
     fun `boots and serves the greeting endpoint for an authorized principal`() {

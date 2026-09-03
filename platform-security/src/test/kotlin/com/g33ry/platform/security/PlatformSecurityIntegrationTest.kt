@@ -1,6 +1,5 @@
 package com.g33ry.platform.security
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.core.security.AppPrincipal
 import com.g33ry.platform.core.security.Permission
 import com.g33ry.platform.core.security.PrincipalKind
@@ -14,8 +13,8 @@ import org.junit.jupiter.api.Test
 import org.postgresql.Driver
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpHeaders
@@ -32,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 import javax.sql.DataSource
 
@@ -159,7 +159,7 @@ class PlatformSecurityIntegrationTest {
         fun clock(): Clock = Clock.systemUTC()
 
         @Bean
-        fun objectMapper(): ObjectMapper = ObjectMapper().findAndRegisterModules()
+        fun objectMapper(): JsonMapper = JsonMapper.builder().findAndAddModules().build()
 
         @Bean
         fun dataSource(): DataSource =

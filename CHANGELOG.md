@@ -8,6 +8,21 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking**: the library now targets Spring Boot 4.1.1 (up from 3.5.16) and Jackson 3
+  (`tools.jackson.*`, up from Jackson 2). `JdbcIdempotencyStore` and `IdempotencyKeyFilter`'s
+  public constructors now take `tools.jackson.databind.json.JsonMapper` instead of
+  `com.fasterxml.jackson.databind.ObjectMapper` — a consumer must move its own Jackson
+  usage to Jackson 3 alongside this upgrade. No `com.fasterxml.jackson.{databind,core.type,datatype,module}`
+  reference remains anywhere in this library; only the unchanged `com.fasterxml.jackson.annotation`
+  artifact remains, since Jackson 3's own databind still depends on it. `platformJacksonCustomizer`
+  now implements Boot 4's `JsonMapperBuilderCustomizer`. No `jackson-datatype-jsr310`
+  dependency: Jackson 3's databind has `java.time` support built in. Kotlin bumped to
+  2.3.21 (the version Boot 4.1.1 itself pins). See
+  [Errors and problems](docs/guides/errors-and-problems.md),
+  [Idempotency](docs/guides/idempotency.md), and [Testing](docs/testing.md).
+
 ## [0.6.1] - 2026-08-31
 
 ### Fixed

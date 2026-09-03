@@ -1,11 +1,11 @@
 package com.g33ry.platform.examples.singletenant
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.web.error.Problems
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpStatus
 import org.springframework.security.web.access.AccessDeniedHandler
+import tools.jackson.databind.json.JsonMapper
 
 /**
  * Demonstrates overriding a platform-security bean - see
@@ -25,7 +25,7 @@ class CustomAccessDeniedConfiguration {
     @Bean
     fun problemDetailAccessDeniedHandler(
         problems: Problems,
-        objectMapper: ObjectMapper,
+        objectMapper: JsonMapper,
     ): AccessDeniedHandler =
         AccessDeniedHandler { _, response, _ ->
             val body =

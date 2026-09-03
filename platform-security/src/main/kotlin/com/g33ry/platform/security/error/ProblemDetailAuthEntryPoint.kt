@@ -1,12 +1,12 @@
 package com.g33ry.platform.security.error
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.g33ry.platform.web.error.Problems
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.web.AuthenticationEntryPoint
+import tools.jackson.databind.json.JsonMapper
 
 private const val PROBLEM_JSON = "application/problem+json"
 
@@ -17,7 +17,7 @@ private const val PROBLEM_JSON = "application/problem+json"
  */
 class ProblemDetailAuthEntryPoint(
     private val problems: Problems,
-    private val objectMapper: ObjectMapper,
+    private val objectMapper: JsonMapper,
 ) : AuthenticationEntryPoint {
     override fun commence(
         request: HttpServletRequest,
