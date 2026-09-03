@@ -99,10 +99,36 @@ fun notes(principal: AppPrincipal): NotesResponse =
 ```
 
 A real Postgres-backed project generalizes the same idea into a row-level-security
-(RLS) policy: a session-level `SET app.tenant_id = '<tenantId>'` issued once per
-request (e.g. from a `RequestContextContributor` or a JDBC connection interceptor,
-both natural extension seams already provided by `platform-observability` and
-`platform-web`), paired with a Postgres policy like:
+(RLS) policy, set on the connection by a per-statement hook (e.g. a jOOQ
+`ExecuteListener`'s `executeStart`) as a bound `PreparedStatement`:
+
+```sql
+SELECT set_config('app.tenant_id', ?, true)
+```
+
+The trailing `true` makes this **transaction-local** (`set_config`'s equivalent of
+`SET LOCAL`, which cannot itself take a bind parameter). That has a direct
+consequence, and it is a hard rule, not hygiene:
+
+> **Every tenant-scoped database access must run inside an explicit transaction** —
+> `@Transactional(readOnly = true)` on a read is load-bearing here, not decoration.
+> Outside an explicit transaction, `set_config` and the query that follows it are two
+> separate implicit transactions, so Postgres discards the setting before the query
+> runs, and the query fails immediately (`unrecognized configuration parameter` the
+> first time nothing has ever set it on that connection, `invalid input syntax for
+> type uuid: ""` if a *previous* transaction on the same pooled connection had set and
+> then released it). Both are the correct, loud failure this design wants — a read
+> that forgets the annotation breaks at the first tenant-scoped statement, not
+> silently.
+>
+> **Do not "fix" that failure by switching to `is_local => false` (session scope).**
+> Session scope does persist across statements — which is exactly why it is wrong: on
+> a pooled connection, the tenant setting then leaks to whichever unrelated request
+> borrows that connection next. That is the worst available outcome, and it is more
+> tempting than it sounds precisely because it makes the loud failure go away.
+
+The policy itself must use **strict** `current_setting`, never the `missing_ok`
+two-argument form and never `nullif(current_setting(...), '')`:
 
 ```sql
 ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
@@ -110,6 +136,12 @@ ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON notes
     USING (tenant_id = current_setting('app.tenant_id')::text);
 ```
+
+`current_setting('app.tenant_id', true)` turns a missing tenant into an empty result
+set — indistinguishable from a legitimately empty tenant, and it gets debugged as a
+data problem instead of the access-control bug it actually is. The strict,
+one-argument form throws instead, which is what you want: a missing tenant setting
+must be impossible to mistake for "no rows".
 
 That way tenant isolation is enforced by the database itself, not by remembering to
 add a `WHERE tenant_id = ?` to every query. `platform-security`'s `role_permissions`
