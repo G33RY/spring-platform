@@ -80,9 +80,12 @@ things, all in its own code:
 2. A `PrincipalDirectory` implementation that populates the `tenant` attribute per
    principal.
 3. Data access scoped by `principal.tenantId` at the boundary — generalized in a real
-   Postgres-backed project into a row-level-security policy, using
-   `RequestContextContributor` or a JDBC connection interceptor as the seam that sets a
-   session-level `app.tenant_id`.
+   Postgres-backed project into a row-level-security policy, using a per-statement
+   connection hook (e.g. a jOOQ `ExecuteListener`) to set a **transaction-local**
+   `app.tenant_id` (`set_config(..., true)`, never session scope — see
+   [`docs/tenancy.md`](tenancy.md#3-data-access-scoped-by-tenantid) for why session
+   scope leaks a tenant across pooled-connection requests, and why every tenant-scoped
+   access must therefore run inside an explicit transaction).
 
 Read [`docs/tenancy.md`](tenancy.md) for the full write-up, including the optional
 ArchUnit rule pattern for enforcing tenant-scoped parameters structurally.

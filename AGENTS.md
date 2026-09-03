@@ -138,6 +138,16 @@ on top. Before every PR, grep `src/main` of every artifact for `tenant` — the 
 allowed hits are KDoc describing this pattern. See
 [`docs/tenancy.md`](docs/tenancy.md) for the full write-up.
 
+**The RLS recipe in `docs/tenancy.md`/`docs/kotlin-backend-foundation.md` §12 has two
+sharp edges worth knowing before touching either doc**: `set_config(..., true)` is
+transaction-local, so every tenant-scoped access needs an explicit transaction
+(session scope, `is_local => false`, looks like a fix but leaks a tenant across a
+pooled connection — never suggest it); and RLS policies must use strict
+`current_setting`, never `missing_ok`, or a missing tenant silently returns zero rows
+instead of throwing. There is no shipped tenancy code in the platform modules
+(`examples/multi-tenant` is in-memory, no Postgres/RLS/jOOQ) — this is a docs-only
+recipe, not something a test in this repo currently exercises.
+
 ## Sharp edges
 
 - **`MockMvcBuilders.standaloneSetup(...).setControllerAdvice(...)` combined with
