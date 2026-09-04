@@ -17,6 +17,14 @@ class EdgeConfigurationGuardTest {
     }
 
     @Test
+    fun `boots fine with the composite edge regardless of active profiles`() {
+        val environment = environmentWithProfiles("production")
+
+        assertThatCode { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "composite")) }
+            .doesNotThrowAnyException()
+    }
+
+    @Test
     fun `refuses to boot when edge is unset`() {
         val environment = environmentWithProfiles()
 

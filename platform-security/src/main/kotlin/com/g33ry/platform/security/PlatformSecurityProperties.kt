@@ -7,13 +7,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 @ConfigurationProperties(prefix = "platform.security")
 data class PlatformSecurityProperties(
     /**
-     * Which edge is active: `"cloudflare"`, `"oidc"`, or `"local"`. No default — an
-     * unset or unrecognized value refuses to boot.
+     * Which edge is active: `"cloudflare"`, `"oidc"`, `"local"`, or `"composite"`. No
+     * default — an unset or unrecognized value refuses to boot.
      */
     val edge: String? = null,
     val cors: Cors = Cors(),
     val access: CloudflareAccess = CloudflareAccess(),
     val local: Local = Local(),
+    val google: GoogleIdentity = GoogleIdentity(),
     val management: Management = Management(),
     val schema: Schema = Schema(),
 ) {
@@ -28,7 +29,7 @@ data class PlatformSecurityProperties(
         val allowCredentials: Boolean = false,
     )
 
-    /** Required when `edge=cloudflare`. */
+    /** Required when `edge=cloudflare` or `edge=composite`. */
     data class CloudflareAccess(
         val teamDomain: String? = null,
         val audTag: String? = null,
@@ -38,6 +39,15 @@ data class PlatformSecurityProperties(
     data class Local(
         val issuer: String = "local-edge",
         val audience: String = "local",
+    )
+
+    /**
+     * Required when `edge=composite`. Google issues a distinct native OAuth client per
+     * platform (web, iOS, Android), so tokens legitimately arrive with different
+     * audiences — every configured value is accepted, not just one.
+     */
+    data class GoogleIdentity(
+        val audiences: List<String> = emptyList(),
     )
 
     /**
@@ -59,5 +69,6 @@ data class PlatformSecurityProperties(
         const val EDGE_CLOUDFLARE = "cloudflare"
         const val EDGE_OIDC = "oidc"
         const val EDGE_LOCAL = "local"
+        const val EDGE_COMPOSITE = "composite"
     }
 }

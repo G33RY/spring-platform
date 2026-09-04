@@ -36,15 +36,16 @@ Source: `PlatformSecurityProperties`.
 
 | Property | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `platform.security.edge` | `String?` | *(none — required)* | Must be exactly `cloudflare`, `oidc`, or `local`. Unset or unrecognized refuses to boot (`EdgeConfigurationGuard`). |
+| `platform.security.edge` | `String?` | *(none — required)* | Must be exactly `cloudflare`, `oidc`, `local`, or `composite`. Unset or unrecognized refuses to boot (`EdgeConfigurationGuard`). |
 | `platform.security.cors.allowed-origins` | `List<String>` | `[]` | Origins allowed by the API chain's CORS config. Empty means no cross-origin browser access is configured. |
 | `platform.security.cors.allowed-methods` | `List<String>` | `[GET, POST, PUT, PATCH, DELETE]` | Allowed CORS methods. |
 | `platform.security.cors.allowed-headers` | `List<String>` | `[*]` | Allowed CORS request headers. |
 | `platform.security.cors.allow-credentials` | `Boolean` | `false` | Whether the CORS response allows credentials. |
-| `platform.security.access.team-domain` | `String?` | *(none)* | **Required when `edge=cloudflare`.** Your Cloudflare Access team domain, e.g. `acme.cloudflareaccess.com`. Used to build the issuer (`https://{team-domain}`) and JWKS URI. Missing this throws `IllegalArgumentException` at bean-creation time. Backed by the `CloudflareAccess` nested properties class. |
-| `platform.security.access.aud-tag` | `String?` | *(none)* | **Required when `edge=cloudflare`.** The Access application's Audience (AUD) tag; every accepted token's `aud` claim must contain this value. |
+| `platform.security.access.team-domain` | `String?` | *(none)* | **Required when `edge=cloudflare` or `edge=composite`.** Your Cloudflare Access team domain, e.g. `acme.cloudflareaccess.com`. Used to build the issuer (`https://{team-domain}`) and JWKS URI. Missing this throws `IllegalArgumentException` at bean-creation time. Backed by the `CloudflareAccess` nested properties class. |
+| `platform.security.access.aud-tag` | `String?` | *(none)* | **Required when `edge=cloudflare` or `edge=composite`.** The Access application's Audience (AUD) tag; every accepted token's `aud` claim must contain this value. |
 | `platform.security.local.issuer` | `String` | `local-edge` | JWT issuer used by `LocalTokenMinter` and validated by the local edge's `JwtDecoder`. Used only when `edge=local`. |
 | `platform.security.local.audience` | `String` | `local` | JWT audience used by `LocalTokenMinter` and validated by the local edge's `JwtDecoder`. Used only when `edge=local`. |
+| `platform.security.google.audiences` | `List<String>` | `[]` | **Required (non-empty) when `edge=composite`.** Every accepted Google OAuth client id — a separate one for web and for the mobile Capacitor app, since Google requires distinct native clients per platform. Any configured value in a token's `aud` claim is accepted. Empty throws `IllegalArgumentException` at bean-creation time. Backed by the `GoogleIdentity` nested properties class. |
 | `platform.security.management.permitted-endpoints` | `List<String>` | `[health, info, prometheus]` | Actuator endpoint ids open with no authentication on the management chain. **An empty list denies everything, including `health`** — it does not fall back to "match everything." See [Authorization](../guides/authorization.md#management-port). |
 | `platform.security.schema.management` | `none` \| `validate` \| `migrate` | `validate` | Governs platform-security's own embedded Flyway instance for `roles`/`role_permissions`/`user_roles`. See [Schema migrations](../guides/schema-migrations.md). |
 

@@ -359,6 +359,16 @@ recipe, not something a test in this repo currently exercises.
     `./gradlew :modA:dependencies :modB:dependencies ... --write-locks --rerun-tasks`
     (no `--configuration` filter) across every affected module in ONE invocation.
     Verify with `grep` afterward; don't trust "BUILD SUCCESSFUL" alone.
+- **`runCatching { ... }` wrapping a Java method declared `throws SomeCheckedException`
+  can make detekt's type-resolution pass (`detektMain`, not the faster non-type-resolved
+  `detekt` task run by `spotlessCheck`-adjacent commands) report `UnreachableCode` on
+  every statement AFTER the `runCatching` call** — seen wrapping nimbus-jose-jwt's
+  `JWT.getJWTClaimsSet()` (`throws ParseException`) in `CompositeJwtDecoder`. A plain
+  `try { ... } catch (ex: SomeCheckedException) { ... }` around the same call does not
+  trigger it. If `./gradlew :platform-security:check` (or any module's `:check`) fails
+  `detektMain` with `UnreachableCode` on code that plainly does execute, look first for a
+  `runCatching` around a call into Java that declares a checked exception, and replace it
+  with an explicit `try`/`catch`.
 
 ## Maintaining this file
 

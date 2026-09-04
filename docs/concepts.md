@@ -60,8 +60,9 @@ project-specific). Defined in `platform-core`, with no Spring dependency. See
 [Authentication](guides/authentication.md).
 
 **Edge** — the piece that turns a bearer token into a verified `Jwt`: Cloudflare Access,
-generic OIDC, or local dev. Selected by `platform.security.edge`; everything downstream
-of the edge is edge-agnostic. See [Authentication](guides/authentication.md).
+generic OIDC, local dev, or a composite of Cloudflare Access and a Google identity token.
+Selected by `platform.security.edge`; everything downstream of the edge is edge-agnostic.
+See [Authentication](guides/authentication.md).
 
 **`PrincipalDirectory`** — the interface *you* implement to turn a verified claim
 (an email, a service client id) into an `AppPrincipal`. The library never looks

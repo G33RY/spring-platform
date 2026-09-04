@@ -306,6 +306,11 @@ class LocalTokenMinter(private val signingKey: RSAKey, private val clock: Clock,
     fun mintForHuman(email: String, ttl: Duration = Duration.ofHours(1)): String
     fun mintForService(clientId: String, ttl: Duration = Duration.ofHours(1)): String
 }
+
+// edge=composite: Cloudflare Access when Cf-Access-Jwt-Assertion is present, else a
+// Google identity token on Authorization: Bearer. Both resolve through
+// CloudflareAccessPrincipalConverter, keyed on `email`.
+class CompositeEdgeConfiguration(private val properties: PlatformSecurityProperties)
 ```
 **`PrincipalDirectory` is never implemented by this library** — you provide it, backed by
 your own user/service-account store. A `null` return means "authenticated at the edge,

@@ -7,6 +7,7 @@ private val KNOWN_EDGES =
         PlatformSecurityProperties.EDGE_CLOUDFLARE,
         PlatformSecurityProperties.EDGE_OIDC,
         PlatformSecurityProperties.EDGE_LOCAL,
+        PlatformSecurityProperties.EDGE_COMPOSITE,
     )
 private val DEV_PROFILES = setOf("local", "test")
 

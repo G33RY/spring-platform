@@ -34,7 +34,7 @@ handling to do safely across replicas. The library evicts a row lazily whenever 
 exact scope is retried — see [Idempotency: purge responsibility](guides/idempotency.md#purge-responsibility)
 — and ships the index (`idx_idempotency_expires_at`) your own bulk job needs.
 
-## Why three security edges instead of one configurable one?
+## Why four security edges instead of one configurable one?
 
 Cloudflare Access, generic OIDC, and local dev genuinely need different token transport
 (a custom header vs. `Authorization: Bearer`), different validation (team-domain-scoped
@@ -42,8 +42,11 @@ JWKS vs. issuer-uri discovery vs. a committed dev key), and — for Cloudflare �
 different claim shape for service tokens. Rather than one configurable-to-the-point-of-fragile
 edge, each is its own small `@Configuration` class, converging on the same
 `Converter<Jwt, AbstractAuthenticationToken>` seam so nothing downstream (controllers,
-`@HasAuthority`, services) ever changes based on which edge is active. See
-[the design ADR](adr/0001-design.md#the-security-edge-is-a-converter-not-a-decoder-fork).
+`@HasAuthority`, services) ever changes based on which edge is active. The fourth,
+`composite`, doesn't add a new transport of its own — it routes between the Cloudflare
+and a Google-identity-token path for deployments that need both. See
+[the design ADR](adr/0001-design.md#the-security-edge-is-a-converter-not-a-decoder-fork)
+and [Authentication](guides/authentication.md#browser-via-cloudflare-access-mobile-via-google-identity-token).
 
 ## Why does `PermissionRegistry` not check for a *declared* permission nobody has granted?
 

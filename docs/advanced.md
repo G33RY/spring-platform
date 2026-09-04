@@ -10,29 +10,29 @@ without Spring Boot, and a full worked-example walkthrough.
 | `IdempotencyStore` | A non-JDBC backing store (Redis, DynamoDB, ...) | [Idempotency](guides/idempotency.md#custom-idempotencystore-implementations) |
 | `RequestContextContributor` | Extra MDC keys (tenant, region, feature cohort) | [Observability](guides/observability.md#the-request-context-mdc-filter) |
 | `PrincipalDirectory` | Your own user/service-account store | [Authentication](guides/authentication.md#principaldirectory--you-implement-this) |
-| `ClaimsPrincipalConverter` subclass | A fourth authentication edge, or non-standard claim mapping | See below |
+| `ClaimsPrincipalConverter` subclass | A new authentication edge, or non-standard claim mapping | See below |
 | `ErrorType` / `PlatformException` subclass | Your own domain error catalogue | [Errors and Problems](guides/errors-and-problems.md) |
 | Any `@ConditionalOnMissingBean` bean | Anything | [Overriding beans](guides/overriding-beans.md) — the full table |
 
-### Adding a fourth authentication edge
+### Adding a new authentication edge
 
-The library ships three (`cloudflare`, `oidc`, `local`), but the seam is a plain
-`Converter<Jwt, AbstractAuthenticationToken>` — nothing stops you from adding your own
-`@Configuration` that provides a `JwtDecoder`, optionally a `BearerTokenResolver`, and a
-`ClaimsPrincipalConverter` subclass, the same shape `CloudflareAccessConfiguration` and
-`OidcEdgeConfiguration` already use (see [`docs/reference/api.md`](reference/api.md#platform-security)
-for both contracts). No fourth edge exists anywhere in this repository to point at, so
-there is no real file to cite here — build one following the two shipped edges as your
-template, and note the constraint below before you do.
+The library ships four (`cloudflare`, `oidc`, `local`, `composite`), but the seam is a
+plain `Converter<Jwt, AbstractAuthenticationToken>` — nothing stops you from adding your
+own `@Configuration` that provides a `JwtDecoder`, optionally a `BearerTokenResolver`,
+and a `ClaimsPrincipalConverter` subclass, the same shape `CloudflareAccessConfiguration`
+and `OidcEdgeConfiguration` already use (see
+[`docs/reference/api.md`](reference/api.md#platform-security) for both contracts). Build
+one following the shipped edges as your template, and note the constraint below before
+you do.
 
-`EdgeConfigurationGuard`'s `KNOWN_EDGES` set is fixed to the library's three values, so a
-fourth edge **cannot** be selected via `platform.security.edge` — a custom value fails
+`EdgeConfigurationGuard`'s `KNOWN_EDGES` set is fixed to the library's four values, so a
+custom edge **cannot** be selected via `platform.security.edge` — a custom value fails
 that guard's "unrecognized edge" check, and the check cannot be relaxed by overriding the
 bean: `EdgeConfigurationGuard` is a final class whose only constructor runs the
 `KNOWN_EDGES` check in `init`, and the `@ConditionalOnMissingBean` is type-scoped, so any
-replacement bean must be that same class and throws the same way. Gate your fourth edge's
+replacement bean must be that same class and throws the same way. Gate your new edge's
 `@Configuration` on a different property of your own instead, and leave
-`platform.security.edge` set to one of the three known values.
+`platform.security.edge` set to one of the four known values.
 
 ### Embedding without Spring Boot
 
