@@ -4,12 +4,14 @@ Module: `platform-security` (`com.g33ry.platform.security.edge`).
 
 ## Why
 
-Three deployment shapes need three different ways to turn a bearer token into a
-verified claim — behind Cloudflare Access, behind a generic OIDC provider, or on a
-developer's laptop with nothing behind it at all. Rather than three parallel security
-chains that drift out of sync, spring-platform has **one** filter chain and swaps only
-the piece that decodes and maps the token. Nothing downstream — controllers,
-`@HasAuthority` checks, services — ever changes based on which edge is active.
+Four deployment shapes need four different ways to turn a bearer token into a
+verified claim — behind Cloudflare Access, behind a generic OIDC provider, on a
+developer's laptop with nothing behind it at all, or (the composite edge) behind Access
+for a browser app while a Capacitor mobile app on the same deployment authenticates with
+a Google identity token. Rather than parallel security chains that drift out of sync,
+spring-platform has **one** filter chain and swaps only the piece that decodes and maps
+the token. Nothing downstream — controllers, `@HasAuthority` checks, services — ever
+changes based on which edge is active.
 
 ## Concepts
 
@@ -47,15 +49,15 @@ map for anything project-specific (tenant id, region, ...). See
 ```yaml
 platform:
   security:
-    edge: local   # or: cloudflare, oidc
+    edge: local   # or: cloudflare, oidc, composite
 ```
 
 There is no default. `EdgeConfigurationGuard` refuses to boot if `platform.security.edge`
 is unset or unrecognized:
 
 ```
-platform.security.edge must be set to one of: [cloudflare, oidc, local]
-platform.security.edge="bogus" is not recognized - must be one of: [cloudflare, oidc, local]
+platform.security.edge must be set to one of: [cloudflare, oidc, local, composite]
+platform.security.edge="bogus" is not recognized - must be one of: [cloudflare, oidc, local, composite]
 ```
 
 ## Browser via Cloudflare Access
@@ -116,6 +118,72 @@ piece Boot can't know: how a verified `Jwt` maps to an `AppPrincipal`. The base
 `ClaimsPrincipalConverter` reads the standard OIDC `sub` claim as a human email and
 calls `findHumanByEmail` — there is no service-client branch for this edge. Standard
 `Authorization: Bearer` header, standard `DefaultBearerTokenResolver`.
+
+## Browser via Cloudflare Access, mobile via Google identity token
+
+Selected by `platform.security.edge=composite`, provided by `CompositeEdgeConfiguration`.
+`platform.security.google.audiences` is backed by the `GoogleIdentity` nested properties
+class.
+
+```yaml
+platform:
+  security:
+    edge: composite
+    access:
+      team-domain: acme.cloudflareaccess.com
+      aud-tag: <your Access application's Audience tag>
+    google:
+      audiences:
+        - <web OAuth client id>.apps.googleusercontent.com
+        - <mobile OAuth client id>.apps.googleusercontent.com
+```
+
+**Why this exists**: a Capacitor mobile WebView loads from `localhost`, so every API call
+is cross-origin, and iOS refuses cross-domain cookies regardless of what the server
+permits — there is no reliable way for a Capacitor app to present a Cloudflare Access
+cookie, and Access has no non-browser per-user flow (its service tokens identify the
+machine, not the user). Meanwhile `platform.security.edge` is a single value — one
+deployment, one edge. The composite edge lets one deployment serve both: an
+Access-protected browser app and a Capacitor app authenticating with a Google-issued
+identity token, both resolving to the same person.
+
+On each request:
+
+1. If the `Cf-Access-Jwt-Assertion` header is present, it is validated exactly as the
+   `cloudflare` edge validates it (same issuer/JWKS/audience checks), by reusing
+   `CloudflareAccessConfiguration`'s own decoder.
+2. Otherwise, if a standard `Authorization: Bearer` token is present, it is validated as
+   a Google-issued identity token: issuer must be `https://accounts.google.com` or
+   `accounts.google.com` (Google accepts either form), audience must be one of
+   `platform.security.google.audiences` (see below), signature is verified against
+   Google's published keys (`https://www.googleapis.com/oauth2/v3/certs`, fetched and
+   cached by the library — no manual key rotation), and expiry is checked. Routing
+   between the two decoders is by the token's own (unverified) `iss` claim — a routing
+   hint only, since the selected decoder still performs full signature/issuer/audience/
+   expiry verification; a forged issuer can only route to a decoder that then rejects
+   the token, never to one that wrongly accepts it. See `CompositeJwtDecoder`.
+3. Otherwise, unauthenticated — same as every other edge.
+
+**Both paths resolve through the same `principalConverter` bean**
+(`CloudflareAccessPrincipalConverter`, reused unchanged) **and therefore the same
+`PrincipalDirectory.findHumanByEmail`.** `email` is the identity key this edge treats as
+authoritative: Access asserts it directly, and a Google identity token's `email` claim is
+used the same way — its `sub` (an opaque per-account subject id) is never consulted for
+identity, exactly as the Cloudflare path never consults `sub` for a human caller. Keying
+the two paths on different claims would silently split one person into two directory
+entries with two sets of memberships; keying both on `email` is what makes them the same
+principal by construction.
+
+Both `platform.security.access.*` properties are required (identical requirement to the
+`cloudflare` edge), and `platform.security.google.audiences` must be non-empty — a
+missing value in either refuses to boot, at bean-creation time.
+
+**Multiple Google audiences**: Google requires a separate native OAuth client for mobile,
+distinct from the web client, so tokens legitimately arrive with different `aud` values.
+`platform.security.google.audiences` is a list; any configured value is accepted.
+
+This is a new capability, not a replacement — `cloudflare`, `oidc` and `local` are
+unaffected; adopt `composite` by changing `platform.security.edge` yourself.
 
 ## Service-to-service tokens
 

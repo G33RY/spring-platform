@@ -7,6 +7,7 @@ import com.g33ry.platform.security.authz.PermissionSet
 import com.g33ry.platform.security.authz.RoleAuthorityReader
 import com.g33ry.platform.security.chain.SecurityConfiguration
 import com.g33ry.platform.security.edge.CloudflareAccessConfiguration
+import com.g33ry.platform.security.edge.CompositeEdgeConfiguration
 import com.g33ry.platform.security.edge.EdgeChainConfiguration
 import com.g33ry.platform.security.edge.LocalEdgeConfiguration
 import com.g33ry.platform.security.edge.OidcEdgeConfiguration
@@ -30,11 +31,11 @@ import tools.jackson.databind.json.JsonMapper
  * Auto-configuration for spring-platform's security edge: [MethodSecurityConfiguration],
  * [SecurityConfiguration] (the API + management chains), [EdgeConfigurationGuard],
  * [PermissionRegistry], and the ProblemDetail-rendering entry point / access-denied
- * handler. The three edge configurations ([CloudflareAccessConfiguration],
- * [OidcEdgeConfiguration], [LocalEdgeConfiguration]) are always imported but each is
- * individually `@ConditionalOnProperty`-gated, so only the selected one activates.
- * Every bean is `@ConditionalOnMissingBean`, so a consuming project can override any
- * piece.
+ * handler. The four edge configurations ([CloudflareAccessConfiguration],
+ * [OidcEdgeConfiguration], [LocalEdgeConfiguration], [CompositeEdgeConfiguration]) are
+ * always imported but each is individually `@ConditionalOnProperty`-gated, so only the
+ * selected one activates. Every bean is `@ConditionalOnMissingBean`, so a consuming
+ * project can override any piece.
  */
 @AutoConfiguration
 @Import(
@@ -43,6 +44,7 @@ import tools.jackson.databind.json.JsonMapper
     CloudflareAccessConfiguration::class,
     OidcEdgeConfiguration::class,
     LocalEdgeConfiguration::class,
+    CompositeEdgeConfiguration::class,
     EdgeChainConfiguration::class,
 )
 @EnableConfigurationProperties(PlatformSecurityProperties::class)

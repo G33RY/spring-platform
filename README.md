@@ -68,7 +68,8 @@ what you should see at each step**: [`docs/getting-started.md`](docs/getting-sta
   optimistic locking.
 - **`platform-security`** — the `@HasAuthority` meta-annotation, `PermissionRegistry`,
   the one API security chain plus the management-port chain, `ClaimsPrincipalConverter`,
-  the Cloudflare Access / OIDC / local-dev edges, and its own schema migration for
+  the Cloudflare Access / OIDC / local-dev / composite (Cloudflare + Google identity
+  token) edges, and its own schema migration for
   `roles`/`role_permissions`/`user_roles`.
 - **`platform-observability`** — the `Clock` bean (`platform.clock=system` by default),
   common metric tags, HTTP SLO histogram buckets, `ObservedAspect`, and the
@@ -88,7 +89,7 @@ how to test it.
 | Keyset pagination: `Cursor` / `CursorCodec` | core | [`guides/pagination.md`](docs/guides/pagination.md) |
 | `DomainEvent`, `deterministicId`, `Identifier` | core | [`guides/domain-events-and-ids.md`](docs/guides/domain-events-and-ids.md) |
 | Clock discipline, `MutableClock` | observability | [`guides/clock.md`](docs/guides/clock.md) |
-| Authentication: `AppPrincipal`, edges (Cloudflare/OIDC/local), `PrincipalDirectory` | core, security | [`guides/authentication.md`](docs/guides/authentication.md) |
+| Authentication: `AppPrincipal`, edges (Cloudflare/OIDC/local/composite), `PrincipalDirectory` | core, security | [`guides/authentication.md`](docs/guides/authentication.md) |
 | Authorization: `@HasAuthority`, `PermissionRegistry`, roles schema, chains, CORS | security | [`guides/authorization.md`](docs/guides/authorization.md) |
 | `Idempotency-Key` filter | web | [`guides/idempotency.md`](docs/guides/idempotency.md) |
 | ETag / `If-Match` optimistic locking | web | [`guides/etag.md`](docs/guides/etag.md) |
