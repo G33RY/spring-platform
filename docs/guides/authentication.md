@@ -138,6 +138,26 @@ platform:
         - <mobile OAuth client id>.apps.googleusercontent.com
 ```
 
+`platform.security.access.*` is optional under this edge. A deployment with no
+Cloudflare Access in front of it at all omits `access.team-domain` (and `aud-tag`) and
+authenticates Google tokens only:
+
+```yaml
+platform:
+  security:
+    edge: composite
+    google:
+      audiences:
+        - <web OAuth client id>.apps.googleusercontent.com
+        - <mobile OAuth client id>.apps.googleusercontent.com
+```
+
+With `access.team-domain` absent, no Cloudflare issuer is registered at all: an incoming
+`Cf-Access-Jwt-Assertion` header routes to no decoder and is rejected as an unrecognized
+issuer, never trusted unvalidated. If `access.team-domain` is set, `access.aud-tag` is
+then required too - a half-configured Access refuses to boot rather than silently
+running unvalidated. `google.audiences` is required either way.
+
 **Your OAuth client must request the `email` (or `profile`) scope.** Google only
 includes the `email` claim in an ID token when the client explicitly asks for it — this
 is not automatic. A token minted without that scope is otherwise perfectly valid
@@ -160,9 +180,11 @@ identity token, both resolving to the same person.
 
 On each request:
 
-1. If the `Cf-Access-Jwt-Assertion` header is present, it is validated exactly as the
-   `cloudflare` edge validates it (same issuer/JWKS/audience checks), by reusing
-   `CloudflareAccessConfiguration`'s own decoder.
+1. If the `Cf-Access-Jwt-Assertion` header is present and `access.team-domain` is
+   configured, it is validated exactly as the `cloudflare` edge validates it (same
+   issuer/JWKS/audience checks), by reusing `CloudflareAccessConfiguration`'s own
+   decoder. If `access.team-domain` is not configured, the header is rejected instead
+   (see above) and step 2 is never reached for that request.
 2. Otherwise, if a standard `Authorization: Bearer` token is present, it is validated as
    a Google-issued identity token: issuer must be `https://accounts.google.com` or
    `accounts.google.com` (Google accepts either form), audience must be one of
@@ -185,9 +207,10 @@ the two paths on different claims would silently split one person into two direc
 entries with two sets of memberships; keying both on `email` is what makes them the same
 principal by construction.
 
-Both `platform.security.access.*` properties are required (identical requirement to the
-`cloudflare` edge), and `platform.security.google.audiences` must be non-empty — a
-missing value in either refuses to boot, at bean-creation time.
+`platform.security.access.*` is optional here (unlike the `cloudflare` edge), but if
+`team-domain` is set, `aud-tag` is then required too. `platform.security.google.audiences`
+must always be non-empty. A missing required value refuses to boot, at bean-creation
+time.
 
 **Multiple Google audiences**: Google requires a separate native OAuth client for mobile,
 distinct from the web client, so tokens legitimately arrive with different `aud` values.
