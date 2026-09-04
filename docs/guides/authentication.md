@@ -138,6 +138,17 @@ platform:
         - <mobile OAuth client id>.apps.googleusercontent.com
 ```
 
+**Your OAuth client must request the `email` (or `profile`) scope.** Google only
+includes the `email` claim in an ID token when the client explicitly asks for it — this
+is not automatic. A token minted without that scope is otherwise perfectly valid
+(correctly signed, correct issuer, audience in `platform.security.google.audiences`) but
+carries no `email` claim, so `CloudflareAccessPrincipalConverter` resolves it to no
+principal at all: the caller gets the same `401 Unauthorized` as an entirely
+unauthenticated request, with nothing in the response pointing at the cause (see
+[`docs/troubleshooting.md`](../troubleshooting.md#401-unauthorized-code-authunauthorized)).
+Configure the mobile OAuth client's scopes to include `email` before wiring up composite
+auth.
+
 **Why this exists**: a Capacitor mobile WebView loads from `localhost`, so every API call
 is cross-origin, and iOS refuses cross-domain cookies regardless of what the server
 permits — there is no reliable way for a Capacitor app to present a Cloudflare Access

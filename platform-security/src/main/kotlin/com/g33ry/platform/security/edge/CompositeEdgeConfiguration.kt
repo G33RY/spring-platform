@@ -57,11 +57,14 @@ class CompositeEdgeConfiguration(
      */
     @Bean
     fun jwtDecoder(): JwtDecoder {
-        val cloudflareDecoder = CloudflareAccessConfiguration(properties).jwtDecoder()
         val teamDomain =
             requireNotNull(properties.access.teamDomain) {
                 "platform.security.access.team-domain is required when platform.security.edge=composite"
             }
+        requireNotNull(properties.access.audTag) {
+            "platform.security.access.aud-tag is required when platform.security.edge=composite"
+        }
+        val cloudflareDecoder = CloudflareAccessConfiguration(properties).jwtDecoder()
         val cloudflareIssuer = "https://$teamDomain"
 
         val googleDecoder = googleJwtDecoder(properties.google.audiences)

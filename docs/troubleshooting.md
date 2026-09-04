@@ -74,11 +74,17 @@ this for you. See [Money](guides/money.md).
 - Invalid signature, issuer, or audience.
 - Valid, verified token, but `PrincipalDirectory` returned `null` — "authenticated at
   the edge, not provisioned in this application."
+- On the `composite` edge's Google path specifically: the ID token verifies fully
+  (signature, issuer, audience, expiry) but carries no `email` claim, because the OAuth
+  client didn't request the `email`/`profile` scope. This lands in the same bucket as
+  the "not provisioned" case above — `CloudflareAccessPrincipalConverter` is reused
+  unchanged for both paths, so it isn't forked to name this cause distinctly.
 
 **Fix**: for the third case specifically, check your `PrincipalDirectory` implementation
-— the caller's email/client id doesn't match a provisioned principal. Note the body
-doesn't distinguish which of the three happened (`NotProvisionedException`'s own `code`
-field is not currently surfaced) — check server-side logs or your directory directly.
+— the caller's email/client id doesn't match a provisioned principal. For the Google-path
+case, check the OAuth client's configured scopes. Note the body doesn't distinguish which
+of these happened (`NotProvisionedException`'s own `code` field is not currently
+surfaced) — check server-side logs or your directory directly.
 
 ### `403 Forbidden`, `code: auth.forbidden`
 
