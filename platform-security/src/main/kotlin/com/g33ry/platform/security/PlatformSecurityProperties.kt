@@ -29,7 +29,11 @@ data class PlatformSecurityProperties(
         val allowCredentials: Boolean = false,
     )
 
-    /** Required when `edge=cloudflare` or `edge=composite`. */
+    /**
+     * Required when `edge=cloudflare`. Optional when `edge=composite`: absent
+     * `team-domain` means that deployment has no Cloudflare Access in front of it
+     * (Google tokens only); if `team-domain` is set, `aud-tag` is then required too.
+     */
     data class CloudflareAccess(
         val teamDomain: String? = null,
         val audTag: String? = null,

@@ -1,24 +1,25 @@
 package com.g33ry.platform.security.edge
 
 import com.g33ry.platform.security.PlatformSecurityProperties
+import com.nimbusds.jwt.JWTClaimsSet
+import com.nimbusds.jwt.PlainJWT
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpHeaders
 import org.springframework.mock.web.MockHttpServletRequest
+import org.springframework.security.oauth2.jwt.BadJwtException
 
 class CompositeEdgeConfigurationTest {
     @Test
-    fun `refuses to build a decoder when the cloudflare team-domain is missing`() {
-        val config = CompositeEdgeConfiguration(properties(teamDomain = null))
+    fun `builds a decoder fine when the cloudflare team-domain is missing (google-only shape)`() {
+        val config = CompositeEdgeConfiguration(properties(teamDomain = null, audTag = null))
 
-        assertThatThrownBy { config.jwtDecoder() }
-            .isInstanceOf(IllegalArgumentException::class.java)
-            .hasMessageContaining("team-domain")
+        assertThat(config.jwtDecoder()).isNotNull()
     }
 
     @Test
-    fun `refuses to build a decoder when the cloudflare aud-tag is missing`() {
+    fun `refuses to build a decoder when team-domain is set but the aud-tag is missing`() {
         val config = CompositeEdgeConfiguration(properties(audTag = null))
 
         assertThatThrownBy { config.jwtDecoder() }
@@ -36,10 +37,31 @@ class CompositeEdgeConfigurationTest {
     }
 
     @Test
-    fun `builds a decoder fine when every required property is set`() {
+    fun `refuses to build a decoder when neither access nor google is configured`() {
+        val config =
+            CompositeEdgeConfiguration(properties(teamDomain = null, audTag = null, googleAudiences = emptyList()))
+
+        assertThatThrownBy { config.jwtDecoder() }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("google.audiences")
+    }
+
+    @Test
+    fun `builds a decoder fine when every required property is set (both shape)`() {
         val config = CompositeEdgeConfiguration(properties())
 
         assertThat(config.jwtDecoder()).isNotNull()
+    }
+
+    @Test
+    fun `an access assertion header does not authenticate when access is not configured`() {
+        val config = CompositeEdgeConfiguration(properties(teamDomain = null, audTag = null))
+        val decoder = config.jwtDecoder()
+        val accessShapedToken =
+            PlainJWT(JWTClaimsSet.Builder().issuer("https://team.cloudflareaccess.com").build()).serialize()
+
+        assertThatThrownBy { decoder.decode(accessShapedToken) }
+            .isInstanceOf(BadJwtException::class.java)
     }
 
     @Test

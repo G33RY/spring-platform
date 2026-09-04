@@ -31,6 +31,10 @@ private val GOOGLE_ISSUERS = setOf("https://accounts.google.com", "accounts.goog
  * `email` is the identity key this edge treats as authoritative across both paths. See
  * docs/guides/authentication.md for why this edge exists (a Capacitor mobile app cannot
  * carry an Access cookie/header, but a deployment only has one edge).
+ *
+ * `platform.security.access.*` is optional here (unlike the `cloudflare` edge): a
+ * deployment with no Cloudflare Access in front of it (Google tokens only) leaves
+ * `team-domain` unset. `google.audiences` is always required.
  */
 @Configuration
 @ConditionalOnProperty(
@@ -50,26 +54,25 @@ class CompositeEdgeConfiguration(
     }
 
     /**
-     * Reuses [CloudflareAccessConfiguration]'s own decoder wholesale (same JWKS, same
-     * issuer/audience validation, same required-property errors) rather than
-     * re-implementing it, then adds a Google decoder and routes between the two by the
-     * token's issuer - see [CompositeJwtDecoder].
+     * When `access.team-domain` is unset, no Cloudflare issuer is registered at all - an
+     * incoming [ACCESS_JWT_HEADER] then routes to no decoder and is rejected as an
+     * unrecognized issuer ([CompositeJwtDecoder]), never trusted unvalidated. Reuses
+     * [CloudflareAccessConfiguration]'s own decoder wholesale (same JWKS, same
+     * issuer/audience validation) when Access is configured, rather than re-implementing
+     * it.
      */
     @Bean
     fun jwtDecoder(): JwtDecoder {
-        val teamDomain =
-            requireNotNull(properties.access.teamDomain) {
-                "platform.security.access.team-domain is required when platform.security.edge=composite"
-            }
+        val googleDecoder = googleJwtDecoder(properties.google.audiences)
+        val decodersByIssuer = GOOGLE_ISSUERS.associateWith { googleDecoder }
+
+        val teamDomain = properties.access.teamDomain ?: return CompositeJwtDecoder(decodersByIssuer)
         requireNotNull(properties.access.audTag) {
-            "platform.security.access.aud-tag is required when platform.security.edge=composite"
+            "platform.security.access.aud-tag is required when platform.security.access.team-domain is set"
         }
         val cloudflareDecoder = CloudflareAccessConfiguration(properties).jwtDecoder()
         val cloudflareIssuer = "https://$teamDomain"
-
-        val googleDecoder = googleJwtDecoder(properties.google.audiences)
-        val decodersByIssuer = GOOGLE_ISSUERS.associateWith { googleDecoder } + (cloudflareIssuer to cloudflareDecoder)
-        return CompositeJwtDecoder(decodersByIssuer)
+        return CompositeJwtDecoder(decodersByIssuer + (cloudflareIssuer to cloudflareDecoder))
     }
 
     @Bean
