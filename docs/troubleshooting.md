@@ -6,15 +6,15 @@ version, since a message could have changed between releases.
 
 ## Boot failures
 
-### `platform.security.edge must be set to one of: [cloudflare, oidc, local]`
+### `platform.security.edge must be set to one of: [cloudflare, oidc, local, composite]`
 
 **Cause**: `platform.security.edge` is unset.
 **Fix**: set it explicitly — there is no default. See [Authentication](guides/authentication.md#selecting-an-edge).
 
-### `platform.security.edge="X" is not recognized - must be one of: [cloudflare, oidc, local]`
+### `platform.security.edge="X" is not recognized - must be one of: [cloudflare, oidc, local, composite]`
 
 **Cause**: a typo, or a value from a different library/older config.
-**Fix**: use exactly `cloudflare`, `oidc`, or `local`.
+**Fix**: use exactly `cloudflare`, `oidc`, `local`, or `composite`.
 
 ### `platform.security.edge=local is only permitted with the 'local' or 'test' profile active - refusing to boot with active profiles [...]`
 

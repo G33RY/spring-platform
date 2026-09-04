@@ -178,7 +178,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/greeting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Boot fails: `platform.security.edge must be set to one of: [cloudflare, oidc, local]` | `platform.security.edge` unset | Set it — there is no default. |
+| Boot fails: `platform.security.edge must be set to one of: [cloudflare, oidc, local, composite]` | `platform.security.edge` unset | Set it — there is no default. |
 | Boot fails: `platform.security.edge=local is only permitted with the 'local' or 'test' profile active` | `edge: local` with no `local`/`test` profile active | Add `spring.profiles.active: local`, or select a different edge. |
 | Context fails to start with `NoSuchBeanDefinitionException` for `PrincipalDirectory` | No `PrincipalDirectory` bean — every edge configuration requires one as a constructor argument | Implement `PrincipalDirectory` and register it as a bean. |
 | `401` on every request, even with a token | Your directory returns `null` for this caller | Confirm the email/client id matches what your directory provisions. |
