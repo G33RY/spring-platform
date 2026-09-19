@@ -12,6 +12,8 @@ import org.springframework.web.ErrorResponseException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
 import tools.jackson.databind.exc.MismatchedInputException
 
 /**
@@ -81,6 +83,18 @@ class FrameworkExceptionHandler(
 
     @ExceptionHandler(AuthenticationException::class)
     fun onUnauthenticated(): ProblemDetail = problems.of(HttpStatus.UNAUTHORIZED, "Unauthorized", "auth.unauthorized")
+
+    @ExceptionHandler(MaxUploadSizeExceededException::class)
+    fun onUploadTooLarge(): ProblemDetail =
+        problems.of(
+            HttpStatus.CONTENT_TOO_LARGE,
+            "Upload exceeds the maximum allowed size",
+            "request.payload_too_large",
+        )
+
+    @ExceptionHandler(MultipartException::class)
+    fun onMalformedMultipart(): ProblemDetail =
+        problems.of(HttpStatus.BAD_REQUEST, "Multipart request could not be read", "request.malformed_multipart")
 
     /** Spring's own status-carrying exceptions keep their status. */
     @ExceptionHandler(ErrorResponseException::class)

@@ -84,6 +84,47 @@ class IdempotencyMultipartIntegrationTest {
     }
 }
 
+@SpringBootTest(
+    classes = [MultipartTestApplication::class],
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = [
+        "platform.web.schema.management=none",
+        "spring.flyway.enabled=false",
+        "spring.servlet.multipart.max-file-size=8B",
+        "spring.servlet.multipart.max-request-size=8B",
+    ],
+)
+class IdempotencyMultipartSizeLimitIntegrationTest {
+    @LocalServerPort
+    private var port: Int = 0
+
+    @Test
+    fun `oversized keyed multipart upload is rejected with 413 and the key is not consumed`() {
+        val first = oversizedUpload("oversized-key")
+        val retried = oversizedUpload("oversized-key")
+
+        assertThat(first.statusCode()).isEqualTo(413)
+        assertThat(first.body()).contains("request.payload_too_large")
+        assertThat(retried.statusCode()).isEqualTo(413)
+        assertThat(retried.headers().firstValue("Idempotent-Replayed")).isEmpty()
+    }
+
+    private fun oversizedUpload(key: String): HttpResponse<String> {
+        val boundary = "size-boundary"
+        val body =
+            "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"big.txt\"\r\n" +
+                "Content-Type: text/plain\r\n\r\n" + "x".repeat(1024) + "\r\n--$boundary--\r\n"
+        val request =
+            HttpRequest
+                .newBuilder(URI("http://localhost:$port/upload"))
+                .header("Content-Type", "multipart/form-data; boundary=$boundary")
+                .header("Idempotency-Key", key)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build()
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+    }
+}
+
 @SpringBootConfiguration
 @EnableAutoConfiguration(exclude = [DataSourceAutoConfiguration::class, FlywayAutoConfiguration::class])
 @Import(MultipartTestConfiguration::class, MultipartTestController::class)

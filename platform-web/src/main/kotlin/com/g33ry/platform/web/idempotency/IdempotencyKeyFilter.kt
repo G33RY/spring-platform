@@ -3,6 +3,7 @@ package com.g33ry.platform.web.idempotency
 import com.g33ry.platform.core.security.AppPrincipal
 import com.g33ry.platform.web.error.Problems
 import jakarta.servlet.FilterChain
+import jakarta.servlet.ServletException
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.servlet.http.Part
@@ -13,6 +14,7 @@ import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import org.springframework.web.util.ContentCachingResponseWrapper
 import tools.jackson.databind.json.JsonMapper
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.time.Clock
@@ -112,6 +114,10 @@ class IdempotencyKeyFilter(
         filterChain: FilterChain,
     ) {
         val hashedRequest = hashRequest(request)
+        if (hashedRequest == null) {
+            filterChain.doFilter(request, response)
+            return
+        }
         val endpoint = endpointId(handlerMethod)
         val scope = IdempotencyScope(key = key, principalSubject = currentPrincipalSubject(), endpoint = endpoint)
         val now = clock.instant()
@@ -145,13 +151,28 @@ class IdempotencyKeyFilter(
         }
     }
 
-    private fun hashRequest(request: HttpServletRequest): HashedRequest {
+    private fun hashRequest(request: HttpServletRequest): HashedRequest? {
         if (request.isMultipart()) {
-            return HashedRequest(request, MultipartRequestHasher.sha256(request.parts))
+            return parseParts(request)?.let { HashedRequest(request, MultipartRequestHasher.sha256(it)) }
         }
 
         val bodyBytes = request.inputStream.readBytes()
         return HashedRequest(CachedBodyHttpServletRequest(request, bodyBytes), sha256(bodyBytes))
+    }
+
+    private fun parseParts(request: HttpServletRequest): Collection<Part>? {
+        val failure: Exception =
+            try {
+                return request.parts
+            } catch (ex: IOException) {
+                ex
+            } catch (ex: ServletException) {
+                ex
+            } catch (ex: IllegalStateException) {
+                ex
+            }
+        logger.debug("Multipart request could not be parsed; leaving it to the dispatcher", failure)
+        return null
     }
 
     private fun processAndStore(

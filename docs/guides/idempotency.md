@@ -272,3 +272,6 @@ the full file. For controlling *time* across a test (TTL expiry, key rotation), 
   `CachedBodyHttpServletRequest` so `@RequestBody` deserialization downstream still
   works. Multipart requests continue downstream as the original, already-parsed
   request, allowing `@RequestPart` and `MultipartFile` resolution to work normally.
+  If the container cannot parse the multipart body (size limits exceeded, malformed
+  body), the filter skips idempotency handling for that request and lets Spring's
+  normal multipart error handling respond (e.g. `413`); nothing is stored.
