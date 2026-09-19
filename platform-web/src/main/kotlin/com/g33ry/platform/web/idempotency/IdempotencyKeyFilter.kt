@@ -3,8 +3,10 @@ package com.g33ry.platform.web.idempotency
 import com.g33ry.platform.core.security.AppPrincipal
 import com.g33ry.platform.web.error.Problems
 import jakarta.servlet.FilterChain
+import jakarta.servlet.ServletException
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import jakarta.servlet.http.Part
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.filter.OncePerRequestFilter
@@ -12,6 +14,8 @@ import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import org.springframework.web.util.ContentCachingResponseWrapper
 import tools.jackson.databind.json.JsonMapper
+import java.io.IOException
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Duration
@@ -109,14 +113,16 @@ class IdempotencyKeyFilter(
         response: HttpServletResponse,
         filterChain: FilterChain,
     ) {
-        val bodyBytes = request.inputStream.readBytes()
-        val cachedRequest = CachedBodyHttpServletRequest(request, bodyBytes)
-        val requestHash = sha256(bodyBytes)
+        val hashedRequest = hashRequest(request)
+        if (hashedRequest == null) {
+            filterChain.doFilter(request, response)
+            return
+        }
         val endpoint = endpointId(handlerMethod)
         val scope = IdempotencyScope(key = key, principalSubject = currentPrincipalSubject(), endpoint = endpoint)
         val now = clock.instant()
 
-        when (val begin = store.begin(scope, requestHash, now, ttl)) {
+        when (val begin = store.begin(scope, hashedRequest.hash, now, ttl)) {
             IdempotencyBeginResult.InProgress -> {
                 writeProblem(
                     response,
@@ -127,7 +133,7 @@ class IdempotencyKeyFilter(
             }
 
             is IdempotencyBeginResult.Completed -> {
-                if (begin.requestHash != requestHash) {
+                if (begin.requestHash != hashedRequest.hash) {
                     writeProblem(
                         response,
                         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -140,9 +146,33 @@ class IdempotencyKeyFilter(
             }
 
             IdempotencyBeginResult.Began -> {
-                processAndStore(cachedRequest, response, filterChain, scope)
+                processAndStore(hashedRequest.request, response, filterChain, scope)
             }
         }
+    }
+
+    private fun hashRequest(request: HttpServletRequest): HashedRequest? {
+        if (request.isMultipart()) {
+            return parseParts(request)?.let { HashedRequest(request, MultipartRequestHasher.sha256(it)) }
+        }
+
+        val bodyBytes = request.inputStream.readBytes()
+        return HashedRequest(CachedBodyHttpServletRequest(request, bodyBytes), sha256(bodyBytes))
+    }
+
+    private fun parseParts(request: HttpServletRequest): Collection<Part>? {
+        val failure: Exception =
+            try {
+                return request.parts
+            } catch (ex: IOException) {
+                ex
+            } catch (ex: ServletException) {
+                ex
+            } catch (ex: IllegalStateException) {
+                ex
+            }
+        logger.debug("Multipart request could not be parsed; leaving it to the dispatcher", failure)
+        return null
     }
 
     private fun processAndStore(
@@ -225,5 +255,56 @@ class IdempotencyKeyFilter(
     private fun sha256(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         return Base64.getEncoder().encodeToString(digest)
+    }
+}
+
+private data class HashedRequest(
+    val request: HttpServletRequest,
+    val hash: String,
+)
+
+private fun HttpServletRequest.isMultipart(): Boolean =
+    contentType
+        ?.substringBefore(';')
+        ?.trim()
+        ?.startsWith("multipart/", ignoreCase = true) == true
+
+private object MultipartRequestHasher {
+    fun sha256(parts: Collection<Part>): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.updateInt(parts.size)
+        parts.forEach { part ->
+            digest.updateString(part.name)
+            digest.updateString(part.submittedFileName)
+            digest.updateString(part.contentType)
+            digest.updateLong(part.size)
+            part.inputStream.use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var bytesRead = input.read(buffer)
+                while (bytesRead >= 0) {
+                    digest.update(buffer, 0, bytesRead)
+                    bytesRead = input.read(buffer)
+                }
+            }
+        }
+        return Base64.getEncoder().encodeToString(digest.digest())
+    }
+
+    private fun MessageDigest.updateString(value: String?) {
+        if (value == null) {
+            updateInt(-1)
+            return
+        }
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        updateInt(bytes.size)
+        update(bytes)
+    }
+
+    private fun MessageDigest.updateInt(value: Int) {
+        update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(value).array())
+    }
+
+    private fun MessageDigest.updateLong(value: Long) {
+        update(ByteBuffer.allocate(Long.SIZE_BYTES).putLong(value).array())
     }
 }

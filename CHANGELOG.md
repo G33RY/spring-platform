@@ -8,6 +8,16 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+### Fixed
+
+- Keyed `multipart/*` requests now reach `@RequestPart`/`MultipartFile` controller
+  arguments instead of arriving with all parts missing. The idempotency filter no
+  longer drains the raw multipart stream; it hashes the parsed parts while retaining
+  replay and changed-payload detection. Unparseable or oversized multipart bodies fall
+  through to Spring's normal multipart error handling, which `FrameworkExceptionHandler`
+  now renders as `413` (`request.payload_too_large`) or `400` (`request.malformed_multipart`)
+  instead of a `500`.
+
 ### Changed
 
 - **Breaking**: the library now targets Spring Boot 4.1.1 (up from 3.5.16) and Jackson 3

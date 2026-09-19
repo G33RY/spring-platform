@@ -10,11 +10,9 @@ import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 
 /**
- * Wraps [request] so [body] can be read again, in full, by the real request-handling
- * code downstream after [IdempotencyKeyFilter] has already consumed the original stream
- * to compute the idempotency hash. Spring's own `ContentCachingRequestWrapper` does not
- * support this: it caches bytes only as the downstream reader consumes them, so
- * pre-draining it here would leave nothing for Jackson to read afterward.
+ * Wraps a non-multipart [request] so [body] can be read again after
+ * [IdempotencyKeyFilter] consumes the original stream to compute the idempotency hash.
+ * Spring's own `ContentCachingRequestWrapper` only caches bytes as downstream reads them.
  */
 internal class CachedBodyHttpServletRequest(
     request: HttpServletRequest,
