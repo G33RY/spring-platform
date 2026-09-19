@@ -63,9 +63,9 @@ what you should see at each step**: [`docs/getting-started.md`](docs/getting-sta
   classes.
 - **`platform-web`** — `Problems` (RFC 9457 `ProblemDetail`), the three-tier
   `FrameworkExceptionHandler`, Jackson defaults (non-null, ISO dates, tolerant reader),
-  the `AppPrincipal` argument resolver, the `Idempotency-Key` filter (with a JDBC
-  `IdempotencyStore` and its own schema migration), and an ETag/If-Match helper for
-  optimistic locking.
+  the `AppPrincipal` argument resolver, the `Idempotency-Key` filter (with JSON and
+  multipart payload-mismatch detection, a JDBC `IdempotencyStore`, and its own schema
+  migration), and an ETag/If-Match helper for optimistic locking.
 - **`platform-security`** — the `@HasAuthority` meta-annotation, `PermissionRegistry`,
   the one API security chain plus the management-port chain, `ClaimsPrincipalConverter`,
   the Cloudflare Access / OIDC / local-dev / composite (Cloudflare + Google identity

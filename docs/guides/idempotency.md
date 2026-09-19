@@ -148,7 +148,7 @@ endpoints silently accept requests with no key. Confirm activation by checking f
 | --- | --- | --- |
 | Header missing, endpoint requires one | `400`, `code=request.idempotency_key_required` | |
 | Same key, concurrent in-flight request | `409`, `code=request.idempotency_in_progress` | Insert-first against a DB unique constraint — the race loser reads back `InProgress`. |
-| Same key, **different** request body | `422`, `code=request.idempotency_payload_mismatch` | Body compared by SHA-256 hash of the raw bytes, not structural JSON equality. |
+| Same key, **different** request body | `422`, `code=request.idempotency_payload_mismatch` | Non-multipart bodies use a SHA-256 hash of the raw bytes. Multipart bodies hash each parsed part's name, filename, media type, size, and bytes. |
 | Same key, same body, prior attempt completed | Original response replayed | Status, headers (minus hop-by-hop ones), content type, and body byte-for-byte; adds `Idempotent-Replayed: true`. The handler method does **not** run again. |
 | Handler returns `< 500` | Response cached as `COMPLETED` | Including 4xx client errors from your own handler — a `404` gets replayed too. |
 | Handler returns `>= 500`, or throws | Key **released**, not poisoned | A retry with the same key reprocesses from scratch — a transient failure never permanently locks the key. |
@@ -262,12 +262,13 @@ the full file. For controlling *time* across a test (TTL expiry, key rotation), 
   including ones you might not have intended to require the header for. Prefer
   method-level for anything but a controller that is entirely idempotent-write
   endpoints.
-- The payload-mismatch check is a byte-for-byte SHA-256 hash, not semantic JSON equality
-  — `{"a":1,"b":2}` and `{"b":2,"a":1}` hash differently and trigger `422` against each
-  other even though they're the "same" request logically. Don't rely on key reuse across
-  differently-serialized-but-equivalent bodies.
-- The filter reads the request body fully to compute the hash, then wraps it in a
-  custom `CachedBodyHttpServletRequest` so `@RequestBody` deserialization downstream
-  still works — Spring's own `ContentCachingRequestWrapper` does **not** support this
-  (it only caches bytes as they're consumed downstream, which would leave nothing for
-  Jackson to read after the filter has already drained the stream).
+- For non-multipart requests, the payload-mismatch check is a byte-for-byte SHA-256
+  hash, not semantic JSON equality — `{"a":1,"b":2}` and `{"b":2,"a":1}` hash
+  differently and trigger `422` even though they're the "same" request logically.
+- Multipart requests are parsed by the servlet container before hashing. The filter
+  streams each part's name, filename, media type, size, and bytes into the hash, so a
+  retry may use a different multipart boundary without becoming a payload mismatch.
+- For non-multipart requests, the filter reads the body fully and wraps it in a custom
+  `CachedBodyHttpServletRequest` so `@RequestBody` deserialization downstream still
+  works. Multipart requests continue downstream as the original, already-parsed
+  request, allowing `@RequestPart` and `MultipartFile` resolution to work normally.
