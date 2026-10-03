@@ -69,19 +69,23 @@ than its own `toString()`. See [Authentication](../guides/authentication.md).
 
 ### `com.g33ry.platform.core.money`
 
-**`CurrencyCode`** — `enum class`, one constant per active ISO 4217 currency code (171
-constants; see the guide for exactly what's included/excluded).
+**`SymbolPosition`** — `enum class { BEFORE, AFTER }`, where `CurrencyCode.symbol` sits relative to the amount.
+
+**`CurrencyCode`** — `enum class`, one constant per currency Frankfurter v2 serves rates for
+(165 constants; the enum is the only currency source — see the guide).
 ```kotlin
 enum class CurrencyCode(
-    val numericCode: Int,
-    val defaultFractionDigits: Int?,          // null for the no-minor-unit fund codes (XBA–XBD, XDR, XSU, XUA)
+    val numericCode: Int?,                    // null for CMD, CNH, GGP, IMP, JEP
+    val defaultFractionDigits: Int?,          // ISO minor units; null for XDR, XAG, XAU, XPD, XPT and the non-ISO codes
     val displayName: String,
+    val symbol: String,
+    val symbolPosition: SymbolPosition,
+    val displayFractionDigits: Int = defaultFractionDigits ?: 2, // HUF overrides to 0
 ) {
-    // USD, EUR, JPY, ... every other active ISO 4217 code
+    // USD, EUR, HUF, ... every other currency
     ;
     val code: String                          // == name, e.g. "USD"
     val hasMinorUnit: Boolean                 // defaultFractionDigits != null
-    fun toJavaCurrency(): java.util.Currency
     companion object {
         fun of(code: String): CurrencyCode     // throws PlatformException(MoneyError.UNKNOWN_CURRENCY)
         fun ofOrNull(code: String): CurrencyCode?

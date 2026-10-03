@@ -53,7 +53,7 @@ class Money(
     /**
      * Like [scaledToCurrency], but returns `this` unchanged when [currency] has no
      * defined minor unit instead of throwing — for callers handling mixed currencies
-     * that don't want to special-case fund codes themselves.
+     * that don't want to special-case no-minor-unit currencies themselves.
      */
     fun scaledToCurrencyOrSelf(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money =
         if (currency.hasMinorUnit) scaledToCurrency(rounding) else this

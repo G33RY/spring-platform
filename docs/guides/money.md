@@ -63,32 +63,42 @@ Once parsed, keep working with the typed `Money(BigDecimal, CurrencyCode)` form 
 
 ## `CurrencyCode`
 
-`CurrencyCode` is an `enum class` with one constant per active ISO 4217 currency code —
-171 constants. Each constant carries:
+`CurrencyCode` is an `enum class` with one constant per currency that Frankfurter v2
+serves exchange rates for — 165 constants. The enum is the only currency source: it
+carries the metadata a consumer needs, so there is no separate currency table to keep in
+sync. Each constant carries:
 
 ```kotlin
 enum class CurrencyCode(
-    val numericCode: Int,             // ISO 4217 numeric code, e.g. 840 for USD
-    val defaultFractionDigits: Int?,  // minor units: 0 for JPY, 2 for most, 3 for BHD/KWD, null for fund codes
-    val displayName: String,          // English name, e.g. "US Dollar"
+    val numericCode: Int?,            // ISO 4217 numeric code, e.g. 840 for USD; null for CMD, CNH, GGP, IMP, JEP
+    val defaultFractionDigits: Int?,  // ISO 4217 minor units: 0 for JPY, 2 for most, 3 for BHD/KWD; null where none
+    val displayName: String,          // English name, e.g. "United States Dollar"
+    val symbol: String,               // e.g. "$"; the code itself where Frankfurter has no symbol (CMD)
+    val symbolPosition: SymbolPosition, // BEFORE or AFTER the amount
+    val displayFractionDigits: Int = defaultFractionDigits ?: 2, // digits to show; HUF overrides to 0
 ) {
-    USD(840, 2, "US Dollar"),
-    EUR(978, 2, "Euro"),
-    JPY(392, 0, "Japanese Yen"),
-    // ... every other active ISO 4217 code
+    USD(840, 2, "United States Dollar", "$", SymbolPosition.BEFORE),
+    EUR(978, 2, "Euro", "€", SymbolPosition.AFTER),
+    HUF(348, 2, "Hungarian Forint", "Ft", SymbolPosition.AFTER, displayFractionDigits = 0),
+    // ... every other currency
 }
 ```
 
 `code` (the alphabetic code, e.g. `"USD"`) is a computed property equal to the
 constant's own `name` — there's no separate field to fall out of sync.
-`toJavaCurrency()` converts to `java.util.Currency` for interop with JDK APIs
-(`NumberFormat`, for instance) that expect it.
 
-Where the 171-constant list came from, and what it deliberately excludes (precious
-metals, the testing code, the small number of IMF/bond-market "fund" codes that don't
-map to `java.util.Currency`), is documented on `CurrencyCode`'s own KDoc in
-`platform-core/src/main/kotlin/com/g33ry/platform/core/money/CurrencyCode.kt` — read it
-before assuming a code you expect is (or isn't) present.
+`symbolPosition` follows one rule: `AFTER` for currencies issued in European states
+(euro area, other EU/EEA states, Balkans, Central, Eastern and Nordic Europe, Russia,
+Ukraine, Belarus, Moldova), `BEFORE` for everything else, including the UK,
+Switzerland and Turkey.
+
+`displayFractionDigits` is a display rule, separate from ISO 4217: `HUF` has an ISO
+minor unit of 2 but displays with 0 digits. `defaultFractionDigits` keeps its ISO
+meaning and is the only value `scaledToCurrency` uses.
+
+The enum has no `java.util.Currency` bridge: several codes (`CMD`, `CNH`, `GGP`, `IMP`,
+`JEP`, and the precious metals) are not ISO 4217 currencies or have no minor unit, so
+the JDK cannot represent them all.
 
 ### Resolving a code
 
@@ -126,12 +136,13 @@ column, or right before rendering to a customer).
 
 ### Currencies with no minor unit
 
-Seven active ISO 4217 "fund" codes (`XBA`–`XBD`, `XDR`, `XSU`, `XUA`) have no defined
-minor unit: their `defaultFractionDigits` is `null` (`hasMinorUnit` is `false`). There
+Some currencies have no defined minor unit: `XDR`, the precious metals (`XAG`, `XAU`,
+`XPD`, `XPT`), and the non-ISO codes (`CMD`, `CNH`, `GGP`, `IMP`, `JEP`). Their
+`defaultFractionDigits` is `null` (`hasMinorUnit` is `false`). There
 is no correct scale to round such an amount to, so `scaledToCurrency` **throws**
 `PlatformException(MoneyError.NO_MINOR_UNIT)` (`money.no_minor_unit`, 500 — it's a
 programming error, not bad input) rather than silently producing a wrong value. If
-you're processing mixed currencies and want fund-code amounts passed through unchanged,
+you're processing mixed currencies and want amounts in no-minor-unit currencies passed through unchanged,
 use `scaledToCurrencyOrSelf(rounding)` — it returns `this` when `hasMinorUnit` is
 `false` and delegates to `scaledToCurrency` otherwise.
 
@@ -198,6 +209,20 @@ class MoneyDtoTest {
 }
 ```
 
+## Migrating from 0.8.x
+
+0.9.0 makes `CurrencyCode` match the Frankfurter v2 currency list exactly:
+
+- Removed (no Frankfurter rates): `BOV`, `CHE`, `CHW`, `CLF`, `COU`, `MXV`, `USN`,
+  `UYI`, `VED`, `XAD`, `XBA`, `XBB`, `XBC`, `XBD`, `XSU`, `XUA`. `CurrencyCode.of` now
+  rejects them with `money.unknown_currency`.
+- Added: `ANG`, `CMD`, `CNH`, `GGP`, `IMP`, `JEP`, `XAG`, `XAU`, `XPD`, `XPT`.
+- `displayName` now uses Frankfurter's English names (e.g. `USD` is "United States
+  Dollar", previously "US Dollar").
+- `numericCode` is `Int?`; it is `null` for `CMD`, `CNH`, `GGP`, `IMP`, `JEP`.
+- `toJavaCurrency()` is removed. Use `code` where a string is needed.
+- New: `symbol`, `symbolPosition`, `displayFractionDigits`.
+
 ## Migrating from 0.3.x
 
 0.4.0 replaced `Money`'s `java.util.Currency` currency with `CurrencyCode`; 0.5.0
@@ -260,9 +285,6 @@ assertThatThrownBy { CurrencyCode.of("ZZZ") }
 - No division operator exists on purpose — dividing money safely requires a rounding
   and remainder-distribution policy this library deliberately doesn't impose. Implement
   it in your own domain if you need it.
-- A small number of active ISO 4217 codes (`XDR`, `CHE`, `CHW`, `CLF`, `COU`, `MXV`,
-  `USN`, `UYI`, `XAD`, `XBA`–`XBD`, `XSU`, `XUA`, `BOV`) are IMF/bond-market/clearing
-  "fund" units, not national currencies — they're included because they're still
-  active ISO 4217 entries. The subset with no defined minor unit
-  (`defaultFractionDigits == null`) makes `scaledToCurrency` throw — see
+- Currencies with no defined minor unit (`defaultFractionDigits == null`) make
+  `scaledToCurrency` throw — see
   [Currencies with no minor unit](#currencies-with-no-minor-unit) above.
