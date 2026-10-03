@@ -8,6 +8,8 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-10-03
+
 ### Fixed
 
 - Keyed `multipart/*` requests now reach `@RequestPart`/`MultipartFile` controller
@@ -17,6 +19,38 @@ once the first tagged release ships.
   through to Spring's normal multipart error handling, which `FrameworkExceptionHandler`
   now renders as `413` (`request.payload_too_large`) or `400` (`request.malformed_multipart`)
   instead of a `500`.
+
+## [0.8.1] - 2026-09-04
+
+### Fixed
+
+- The composite security edge no longer requires Cloudflare Access configuration. A
+  Google-only deployment can start without an Access team domain, while Access
+  assertions remain rejected when no Access validator is configured.
+
+## [0.8.0] - 2026-09-04
+
+### Added
+
+- Added the composite authentication edge, accepting a Cloudflare Access assertion
+  when present and a Google-issued identity token otherwise, with both resolving
+  through the same principal directory.
+
+### Documentation
+
+- Closed two traps in the multi-tenant RLS/`set_config` recipe
+  ([`docs/tenancy.md`](docs/tenancy.md), [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md),
+  [`docs/advanced.md`](docs/advanced.md)). `set_config(..., true)` is
+  transaction-local, so the recipe now states as a hard rule that every
+  tenant-scoped database access — including reads — must run inside an explicit
+  transaction, and explicitly warns against "fixing" the resulting failure by
+  switching to session scope (`is_local => false`), which instead leaks one
+  request's tenant to whichever request next borrows the same pooled connection.
+  Every RLS policy example now uses strict `current_setting`, never the
+  `missing_ok` form, so a missing tenant throws instead of silently returning zero
+  rows. Documentation-only: no tenancy code ships in this library.
+
+## [0.7.0] - 2026-09-03
 
 ### Changed
 
@@ -32,20 +66,6 @@ once the first tagged release ships.
   2.3.21 (the version Boot 4.1.1 itself pins). See
   [Errors and problems](docs/guides/errors-and-problems.md),
   [Idempotency](docs/guides/idempotency.md), and [Testing](docs/testing.md).
-
-### Documentation
-
-- Closed two traps in the multi-tenant RLS/`set_config` recipe
-  ([`docs/tenancy.md`](docs/tenancy.md), [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md),
-  [`docs/advanced.md`](docs/advanced.md)). `set_config(..., true)` is
-  transaction-local, so the recipe now states as a hard rule that every
-  tenant-scoped database access — including reads — must run inside an explicit
-  transaction, and explicitly warns against "fixing" the resulting failure by
-  switching to session scope (`is_local => false`), which instead leaks one
-  request's tenant to whichever request next borrows the same pooled connection.
-  Every RLS policy example now uses strict `current_setting`, never the
-  `missing_ok` form, so a missing tenant throws instead of silently returning zero
-  rows. Documentation-only: no tenancy code ships in this library.
 
 ## [0.6.1] - 2026-08-31
 
