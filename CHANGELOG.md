@@ -8,6 +8,31 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-10-03
+
+### Changed
+
+- **Breaking**: `CurrencyCode` now holds exactly the currencies Frankfurter v2 serves
+  exchange rates for (165 constants) and is the only currency source. It carries
+  `symbol`, `symbolPosition` (`SymbolPosition.BEFORE`/`AFTER`) and `displayFractionDigits`
+  alongside `numericCode`, `defaultFractionDigits` and `displayName`. `displayName` now
+  uses Frankfurter's names.
+- **Breaking**: `CurrencyCode.numericCode` is `Int?`, `null` for `CMD`, `CNH`, `GGP`,
+  `IMP` and `JEP`.
+- `HUF` displays with 0 fraction digits via `displayFractionDigits`; its ISO
+  `defaultFractionDigits` stays 2.
+
+### Added
+
+- `ANG`, `CMD`, `CNH`, `GGP`, `IMP`, `JEP`, `XAG`, `XAU`, `XPD` and `XPT`.
+
+### Removed
+
+- **Breaking**: `BOV`, `CHE`, `CHW`, `CLF`, `COU`, `MXV`, `USN`, `UYI`, `VED`, `XAD`,
+  `XBA`, `XBB`, `XBC`, `XBD`, `XSU` and `XUA`, which Frankfurter v2 serves no rates for.
+- **Breaking**: `CurrencyCode.toJavaCurrency()`. It threw for codes `java.util.Currency`
+  does not know; use `code` instead.
+
 ## [0.8.2] - 2026-10-03
 
 ### Fixed

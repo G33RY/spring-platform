@@ -141,21 +141,20 @@ See [Pagination](guides/pagination.md).
 ### `400 Bad Request`, `code: money.unknown_currency`
 
 **Cause**: `CurrencyCode.of` (directly, or via `Money.of(amount, currencyCode: String)`)
-was called with a code that isn't an active ISO 4217 currency this enum recognises —
-often a typo, a lowercase code, or a withdrawn/historical code. The invalid input
+was called with a code that isn't a currency this enum recognises — often a typo, a
+lowercase code, or a code Frankfurter does not serve rates for. The invalid input
 itself is carried in the response as the `invalidCurrency` property, never in `code`
 (fixed in 0.6.1 — before that, `properties = mapOf("code" to code)` clobbered the
 stable `money.unknown_currency` value with the raw invalid string; see
 [CHANGELOG.md](../CHANGELOG.md)).
-**Fix**: validate the code against `CurrencyCode.ofOrNull` client-side, or check
-`CurrencyCode`'s own KDoc for exactly which codes are included. See
+**Fix**: validate the code against `CurrencyCode.ofOrNull` client-side. See
 [Money](guides/money.md).
 
 ### `500 Internal Server Error`, `code: money.no_minor_unit`
 
 **Cause**: `Money.scaledToCurrency` was called on an amount in a currency with no
-defined minor unit (`CurrencyCode.defaultFractionDigits == null` — the fund codes
-`XBA`–`XBD`, `XDR`, `XSU`, `XUA`); there is no correct scale to round to, so this is a
+defined minor unit (`CurrencyCode.defaultFractionDigits == null` — `XDR`, the precious
+metals, or a non-ISO code such as `CNH`); there is no correct scale to round to, so this is a
 programming error at the call site, not bad client input.
 **Fix**: guard the call with `currency.hasMinorUnit`, or use
 `Money.scaledToCurrencyOrSelf`, which passes such amounts through unchanged. See

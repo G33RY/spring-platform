@@ -17,8 +17,8 @@ complexity:
 
 style:
   MagicNumber:
-    # CurrencyCode's 171 enum constants each carry a numericCode/defaultFractionDigits
-    # literal — that's the data, not a code smell; ignoreEnums scopes the exemption to
+    # CurrencyCode's enum constants each carry numericCode/defaultFractionDigits/symbol
+    # literals — that's the data, not a code smell; ignoreEnums scopes the exemption to
     # enum constant argument lists only, not to arithmetic elsewhere in the codebase.
     ignoreEnums: true
   ForbiddenMethodCall:

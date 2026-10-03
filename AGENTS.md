@@ -271,18 +271,6 @@ recipe, not something a test in this repo currently exercises.
   `webSchemaOrdering`/`securitySchemaOrdering` (not a shared generic name) because a
   real consumer loads both auto-configurations together, and two bean *definitions*
   with the same name is a hard `BeanDefinitionOverrideException`, not a silent merge.
-- **Deriving an "active" ISO 4217 currency list from `java.util.Currency` needs two
-  passes, not one** — `Currency.getAvailableCurrencies()` also returns long-withdrawn
-  codes (it had 227 entries at the time `CurrencyCode` was built, vs. 171 genuinely
-  active ones), and it's JDK-version-dependent besides. `Currency.getInstance(new
-  Locale("", isoCountry))` over every `Locale.getISOCountries()` gives the currently
-  circulating currency per country (and picked up Bulgaria's BGN→EUR switch
-  automatically), but still misses non-national ISO 4217 "fund" codes (XDR, CHE, CLF,
-  ...) that aren't tied to any country. Cross-reference both against a maintained
-  external active/withdrawn table (e.g. the `datasets/currency-codes` mirror of SIX
-  Group's ISO 4217 "List One") to get the full active set without hand-typing it — see
-  `CurrencyCode`'s own KDoc in `platform-core/.../money/CurrencyCode.kt` for the exact
-  method and count used.
 - detekt's `MagicNumber` rule fires on every numeric literal in an enum constant's
   argument list by default; `config/detekt/detekt.yml`'s `style.MagicNumber.ignoreEnums:
   true` exempts enum constant declarations specifically (not arithmetic elsewhere) —
