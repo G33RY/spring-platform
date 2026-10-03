@@ -112,6 +112,9 @@ captain's own document and is out of scope for this check and for library PRs ge
   larger post-migration dependency graph. If OOMs recur after adding more modules or
   dependencies, raise both together, not just metaspace — the new pressure point is
   the in-process Kotlin compile worker, not just detekt.
+- **Colima/Testcontainers**: Testcontainers does not read the active Docker CLI context.
+  Run Gradle with `DOCKER_HOST=unix:///Users/g33ry/.colima/default/docker.sock` and
+  `TESTCONTAINERS_RYUK_DISABLED=true`; `docker info` succeeding is not sufficient.
 - **Doc code samples**: any code sample in `docs/` that claims to be real (not
   explicitly illustrative) must be a literal excerpt of a file under `examples/` or a
   test, marked with `<!-- include: path[#Lx-Ly] -->` immediately before its fence.

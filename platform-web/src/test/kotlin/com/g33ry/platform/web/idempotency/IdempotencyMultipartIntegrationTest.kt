@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestPart
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
 import java.net.URI
@@ -40,7 +40,7 @@ class IdempotencyMultipartIntegrationTest {
         val first = upload(key, "boundary-one", "first receipt")
 
         assertThat(first.statusCode()).isEqualTo(200)
-        assertThat(first.body()).isEqualTo("receipt.txt:first receipt")
+        assertThat(first.body()).isEqualTo("expense:receipt.txt:first receipt")
 
         val replay = upload(key, "boundary-two", "first receipt")
 
@@ -75,6 +75,9 @@ class IdempotencyMultipartIntegrationTest {
     ): ByteArray {
         val prefix =
             "--$boundary\r\n" +
+                "Content-Disposition: form-data; name=\"category\"\r\n\r\n" +
+                "expense\r\n" +
+                "--$boundary\r\n" +
                 "Content-Disposition: form-data; name=\"file\"; filename=\"receipt.txt\"\r\n" +
                 "Content-Type: text/plain\r\n\r\n"
         val suffix = "\r\n--$boundary--\r\n"
@@ -144,8 +147,9 @@ private class MultipartTestController {
     @PostMapping("/upload", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @RequiresIdempotencyKey
     fun upload(
-        @RequestPart("file") file: MultipartFile,
-    ): String = "${file.originalFilename}:${file.bytes.toString(StandardCharsets.UTF_8)}"
+        @RequestParam("category") category: String,
+        @RequestParam("file") file: MultipartFile,
+    ): String = "$category:${file.originalFilename}:${file.bytes.toString(StandardCharsets.UTF_8)}"
 }
 
 private class InMemoryIdempotencyStore : IdempotencyStore {
