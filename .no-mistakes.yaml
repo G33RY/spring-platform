@@ -5,7 +5,4 @@ commands:
       export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
       export TESTCONTAINERS_RYUK_DISABLED=true
     fi
-    if command -v lockf >/dev/null 2>&1; then
-      exec lockf -k /tmp/fm-full-gate.lock ./gradlew --no-daemon check --stacktrace
-    fi
-    exec ./gradlew --no-daemon check --stacktrace
+    exec lockf -k /tmp/fm-full-gate.lock ./gradlew --no-daemon check --stacktrace
