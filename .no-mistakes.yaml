@@ -5,4 +5,9 @@ commands:
       export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
       export TESTCONTAINERS_RYUK_DISABLED=true
     fi
-    exec lockf -k /tmp/fm-full-gate.lock ./gradlew --no-daemon check --stacktrace
+    lockf -k /tmp/fm-full-gate.lock sh -c '
+      set -e
+      ./gradlew --no-daemon check --stacktrace
+      python3 scripts/verify_doc_includes.py
+      ./gradlew --no-daemon publishToMavenLocal --stacktrace
+    '
