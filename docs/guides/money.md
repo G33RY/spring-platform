@@ -142,7 +142,7 @@ Some currencies have no defined minor unit: `XDR`, the precious metals (`XAG`, `
 is no correct scale to round such an amount to, so `scaledToCurrency` **throws**
 `PlatformException(MoneyError.NO_MINOR_UNIT)` (`money.no_minor_unit`, 500 — it's a
 programming error, not bad input) rather than silently producing a wrong value. If
-you're processing mixed currencies and want fund-code amounts passed through unchanged,
+you're processing mixed currencies and want amounts in no-minor-unit currencies passed through unchanged,
 use `scaledToCurrencyOrSelf(rounding)` — it returns `this` when `hasMinorUnit` is
 `false` and delegates to `scaledToCurrency` otherwise.
 

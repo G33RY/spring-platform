@@ -50,7 +50,7 @@ captain's own document and is out of scope for this check and for library PRs ge
 - `platform-core` — pure Kotlin, no Spring dependency at all (jackson-annotations only).
   The shared error contract (`ErrorType`, `PlatformException`), the shared authorization
   contract (`Permission`, `PrincipalKind`, `AppPrincipal`), `Money`/`CurrencyCode`
-  (every active ISO 4217 currency), keyset `Cursor`, `DomainEvent`, `deterministicId`,
+  (the Frankfurter v2 currency list), keyset `Cursor`, `DomainEvent`, `deterministicId`,
   and the `Identifier` JDBC helper.
 - `platform-web` — `Problems`/`FrameworkExceptionHandler` (RFC 9457), Jackson defaults,
   the `AppPrincipal` argument resolver, the Idempotency-Key filter (`IdempotencyStore`,
