@@ -88,7 +88,8 @@ captain's own document and is out of scope for this check and for library PRs ge
 ## Running things
 
 - Full gate, same as CI: `./gradlew check` (compiles, detekt, ktlint via spotless, all
-  tests).
+  tests), plus the CI-only steps listed in `.github/workflows/ci.yml`. The no-mistakes
+  Test step in `.no-mistakes.yaml` runs the complete set before push.
 - One module: `./gradlew :platform-core:check`.
 - One test class: `./gradlew :platform-core:test --tests "com.g33ry.platform.core.money.MoneyTest"`.
 - Auto-fix formatting: `./gradlew spotlessApply`.
