@@ -8,7 +8,6 @@ import com.g33ry.platform.web.idempotency.IdempotencyKeyFilter
 import com.g33ry.platform.web.idempotency.IdempotencyKeyPurger
 import com.g33ry.platform.web.idempotency.IdempotencyStore
 import com.g33ry.platform.web.idempotency.JdbcIdempotencyStore
-import com.g33ry.platform.web.json.MoneyJacksonModule
 import com.g33ry.platform.web.security.AppPrincipalArgumentResolver
 import io.micrometer.tracing.Tracer
 import jakarta.servlet.Filter
@@ -36,7 +35,7 @@ import java.time.Clock
 /**
  * Auto-configuration for spring-platform's web layer: [Problems] with its [ProblemDetailLocalizer],
  * [FrameworkExceptionHandler],
- * Jackson defaults, [MoneyJacksonModule], the [AppPrincipalArgumentResolver], and — when a [JdbcTemplate] bean
+ * Jackson defaults, the [AppPrincipalArgumentResolver], and — when a [JdbcTemplate] bean
  * is present and `platform.web.idempotency.enabled` is not `false` — the
  * [IdempotencyKeyFilter], plus the opt-in [IdempotencyKeyPurger]
  * (`platform.web.idempotency.purge.enabled`). Every bean is `@ConditionalOnMissingBean`, so a consuming
@@ -73,11 +72,6 @@ class PlatformWebAutoConfiguration {
             builder.disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
             builder.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
         }
-
-    // Name-scoped for the same reason: Boot registers every JacksonModule bean it finds.
-    @Bean
-    @ConditionalOnMissingBean(name = ["platformMoneyJacksonModule"])
-    fun platformMoneyJacksonModule(): MoneyJacksonModule = MoneyJacksonModule()
 
     @Bean
     @ConditionalOnMissingBean

@@ -303,9 +303,9 @@ handler here returns a `ProblemDetail`, never throws further.
 
 ### `com.g33ry.platform.web.json`
 
-**`MoneyJacksonModule`** — Jackson 3 `SimpleModule` for `Money`, registered by
-`PlatformWebAutoConfiguration` as the `platformMoneyJacksonModule` bean (override by
-name). Writes `{"amount":"<plain BigDecimal text>","currency":"<code>"}`; reads only that
+**`MoneyJacksonModule`** — Jackson 3 `SimpleModule` for `Money`, **not registered by
+default**: declare it as a bean (Boot adds every `JacksonModule` bean to its `JsonMapper`)
+or add it to one mapper. Writes `{"amount":"<plain BigDecimal text>","currency":"<code>"}`; reads only that
 shape and reports anything else (numeric amount, missing field, unknown code) as a
 `MismatchedInputException`, which `FrameworkExceptionHandler` renders as
 `400 request.malformed`. See [Money](../guides/money.md#putting-money-on-the-wire).
@@ -506,7 +506,7 @@ replace what it wires with your own beans.
 
 | Class | Module | Wires |
 | --- | --- | --- |
-| `PlatformWebAutoConfiguration` | platform-web | `Problems`, `ProblemDetailLocalizer`, `FrameworkExceptionHandler`, Jackson defaults, `MoneyJacksonModule`, the `AppPrincipal` argument resolver, the Idempotency-Key filter. |
+| `PlatformWebAutoConfiguration` | platform-web | `Problems`, `ProblemDetailLocalizer`, `FrameworkExceptionHandler`, Jackson defaults, the `AppPrincipal` argument resolver, the Idempotency-Key filter, the opt-in `IdempotencyKeyPurger`. |
 | `PlatformWebSchemaAutoConfiguration` | platform-web | The optional embedded Flyway instance for `idempotency_keys` — see [Schema migrations](../guides/schema-migrations.md). |
 | `PlatformSecurityAutoConfiguration` | platform-security | The API and management filter chains, `PermissionRegistry`, `@HasAuthority` method security. |
 | `PlatformSecuritySchemaAutoConfiguration` | platform-security | The optional embedded Flyway instance for `roles`/`role_permissions`/`user_roles` — see [Schema migrations](../guides/schema-migrations.md). |

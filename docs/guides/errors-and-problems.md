@@ -181,8 +181,8 @@ importing the other's types.
 - Dates/times serialize as ISO-8601 strings, not epoch-millis arrays.
 - **Tolerant reader**: `FAIL_ON_UNKNOWN_PROPERTIES` is disabled — an unrecognized JSON
   property in a request body does not fail deserialization.
-- `Money` reads and writes as `{"amount":"10.00","currency":"EUR"}` through a separate
-  bean, `platformMoneyJacksonModule` — see [Money](money.md#putting-money-on-the-wire).
+- No `Money` serializer: map `Money` to an explicit DTO, or opt in to
+  `MoneyJacksonModule` yourself — see [Money](money.md#putting-money-on-the-wire).
 
 Override this bean (name `platformJacksonCustomizer`) if you need different behavior;
 it's name-scoped so other, unrelated `JsonMapperBuilderCustomizer` beans coexist with it
