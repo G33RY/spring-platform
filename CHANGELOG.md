@@ -87,6 +87,9 @@ once the first tagged release ships.
   It uses the application's `Clock`, deletes in batches of 1,000 with
   `FOR UPDATE SKIP LOCKED` (at most 100,000 per run), and logs a failed run without
   ending the schedule.
+- `Money.split(parts, scale, remainder)` cuts an amount into shares that sum to it
+  exactly: each share is the amount divided by `parts`, truncated toward zero at
+  `scale`, and `SplitRemainder.FIRST`, `LAST` or `SPREAD` says where the rest goes.
 
 ### Fixed
 

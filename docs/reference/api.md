@@ -117,6 +117,7 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
     fun div(divisor: BigDecimal, scale: Int, rounding: RoundingMode): Money // throws PlatformException(MoneyError.DIVISION_BY_ZERO) for 0
     fun div(divisor: Int, scale: Int, rounding: RoundingMode): Money
     fun ratioTo(other: Money, scale: Int, rounding: RoundingMode): BigDecimal // same currency; DIVISION_BY_ZERO if other is 0
+    fun split(parts: Int, scale: Int, remainder: SplitRemainder): List<Money> // shares sum exactly; parts >= 1
     fun roundedTo(scale: Int, rounding: RoundingMode): Money                 // scale >= 0; 0 = whole units
     fun roundedToStep(step: BigDecimal, rounding: RoundingMode): Money       // step > 0; multiple of step, in the same units
     fun convert(rate: ExchangeRate): Money  // amount * rate.rate / rate.unit in rate.to, unrounded; CurrencyMismatchException if rate.from != currency
@@ -133,6 +134,8 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
 }
 
 fun Iterable<Money>.sum(currency: CurrencyCode): Money  // empty -> zero(currency); CurrencyMismatchException on any other currency
+
+enum class SplitRemainder { FIRST, LAST, SPREAD } // where Money.split puts the rest
 
 class CurrencyMismatchException(
     val left: CurrencyCode,

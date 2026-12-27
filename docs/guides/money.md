@@ -213,8 +213,33 @@ val deductible = (inputVat * share).roundedTo(0, RoundingMode.HALF_UP)
 
 Dividing by zero (in either method) throws `PlatformException(MoneyError.DIVISION_BY_ZERO)`
 (`money.division_by_zero`, 500: a programming error, not bad input). `ratioTo` across
-currencies throws `CurrencyMismatchException`. There is no allocation/splitting helper
-that distributes a remainder; `div` rounds one quotient.
+currencies throws `CurrencyMismatchException`. `div` rounds one quotient; to share an
+amount out without losing a unit, use `split`.
+
+### Splitting an amount
+
+`split(parts, scale, remainder)` cuts an amount into `parts` shares that sum to it
+exactly. Each share starts as the amount divided by `parts`, truncated toward zero at
+`scale` fraction digits, and `remainder` (a `SplitRemainder`, no default) says where
+the rest goes:
+
+```kotlin
+val yearly = Money(BigDecimal("100"), CurrencyCode.HUF)
+
+yearly.split(3, 0, SplitRemainder.FIRST)    // 34, 33, 33
+yearly.split(3, 0, SplitRemainder.LAST)     // 33, 33, 34
+yearly.split(3, 2, SplitRemainder.SPREAD)   // 33.34, 33.33, 33.33
+Money(BigDecimal("11"), CurrencyCode.HUF).split(4, 0, SplitRemainder.SPREAD) // 3, 3, 3, 2
+```
+
+- `FIRST` or `LAST` give the whole rest to one share. If the amount has more fraction
+  digits than `scale`, that share keeps them (`10.005` in 3 at scale 2 with `LAST` is
+  `3.33, 3.33, 3.345`).
+- `SPREAD` adds one smallest unit (`0.01` at scale 2) to each share from the first until
+  the rest is used up, so shares differ by at most that unit. It needs an amount with
+  no more fraction digits than `scale`, and throws `IllegalArgumentException` otherwise.
+- A negative amount splits into negative shares; the rest is negative too.
+- `parts` must be at least 1 and `scale` not negative.
 
 ## Converting between currencies
 

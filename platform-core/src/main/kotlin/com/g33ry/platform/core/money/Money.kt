@@ -71,6 +71,52 @@ class Money(
     ): Money = div(divisor.toBigDecimal(), scale, rounding)
 
     /**
+     * Splits this amount into [parts] shares that sum to it exactly. Every share starts as
+     * the amount divided by [parts], truncated toward zero at [scale] fraction digits;
+     * [remainder] says where the rest goes. The rest has the amount's sign, so a negative
+     * amount splits into negative shares the same way.
+     *
+     * `Money(BigDecimal("100"), HUF).split(3, 0, SplitRemainder.FIRST)` is 34, 33, 33;
+     * `split(3, 2, SplitRemainder.SPREAD)` is 33.34, 33.33, 33.33. With [SplitRemainder.FIRST]
+     * or [SplitRemainder.LAST], the share that takes the rest keeps any digits beyond
+     * [scale] the amount has.
+     *
+     * @throws IllegalArgumentException if [parts] is less than 1, [scale] is negative, or
+     *   [remainder] is [SplitRemainder.SPREAD] and the amount has more than [scale]
+     *   fraction digits.
+     */
+    fun split(
+        parts: Int,
+        scale: Int,
+        remainder: SplitRemainder,
+    ): List<Money> {
+        require(parts >= 1) { "Cannot split into $parts parts" }
+        requireScale(scale)
+        val base = amount.divide(parts.toBigDecimal(), scale, RoundingMode.DOWN)
+        val rest = amount - base * parts.toBigDecimal()
+        val shares = MutableList(parts) { base }
+        when (remainder) {
+            SplitRemainder.FIRST -> {
+                shares[0] += rest
+            }
+
+            SplitRemainder.LAST -> {
+                shares[parts - 1] += rest
+            }
+
+            SplitRemainder.SPREAD -> {
+                require(amount.stripTrailingZeros().scale() <= scale) {
+                    "Cannot spread $this over shares with $scale fraction digits"
+                }
+                val unit = BigDecimal.ONE.movePointLeft(scale).multiply(amount.signum().toBigDecimal())
+                val sharesWithExtra = if (rest.signum() == 0) 0 else rest.divide(unit).intValueExact()
+                for (index in 0 until sharesWithExtra) shares[index] += unit
+            }
+        }
+        return shares.map { Money(it, currency) }
+    }
+
+    /**
      * This amount as a fraction of [other], as a plain number rounded to [scale] fraction
      * digits with [rounding] — for example the deductible share in a proportional VAT
      * deduction: `taxableTurnover.ratioTo(totalTurnover, 4, RoundingMode.HALF_UP)`.
