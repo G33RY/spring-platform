@@ -144,6 +144,16 @@ class IdempotencyKeyFilterTest {
     }
 
     @Test
+    fun `a problem the filter writes is UTF-8 problem JSON`() {
+        val response = MockHttpServletResponse()
+
+        newFilter().doFilter(MockHttpServletRequest("POST", "/orders/1/charge"), response, controllerChain())
+
+        assertThat(response.contentType).isEqualTo("application/problem+json;charset=UTF-8")
+        assertThat(response.characterEncoding).isEqualTo("UTF-8")
+    }
+
+    @Test
     fun `a missing key on an endpoint that does not require one proceeds normally`() {
         val response = MockHttpServletResponse()
         val request = MockHttpServletRequest("POST", "/orders/1/note")

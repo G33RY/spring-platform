@@ -247,6 +247,18 @@ throws), `timestamp` (`Instant.now(clock)`). `extra` runs last, letting you add 
 drops any `PlatformException.properties` entry that reuses one instead of letting it
 overwrite the framework-set value.
 
+**`ProblemResponses`** — writes a `ProblemDetail` to an `HttpServletResponse` outside
+Spring MVC (filters, Spring Security handlers):
+```kotlin
+object ProblemResponses {
+    const val PROBLEM_JSON = "application/problem+json"
+    fun write(response: HttpServletResponse, problem: ProblemDetail, objectMapper: JsonMapper)
+}
+```
+Sets the status from `problem.status`, `Content-Type: application/problem+json;charset=UTF-8`,
+and writes the body with `objectMapper`. Every problem the library writes from a filter
+goes through it.
+
 **`FrameworkExceptionHandler`** — `@RestControllerAdvice`. See
 [Errors and Problems](../guides/errors-and-problems.md) for the full status table; every
 handler here returns a `ProblemDetail`, never throws further.

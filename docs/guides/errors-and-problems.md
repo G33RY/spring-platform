@@ -115,6 +115,16 @@ which defaults to a title-cased rendering of the code's last segment
 | `ErrorResponseException` | keeps `ex.statusCode` | `request.rejected` | `ex.body.detail` or `"Request failed"` | Generic pass-through for Spring's own status-carrying exceptions. |
 | Anything else (`Exception`) | 500 | `internal` | `"An unexpected error occurred."` (fixed string) | Full exception logged server-side at `ERROR`; **nothing** from it — not the message, class, or stack — reaches the client. |
 
+### Problems written before Spring MVC
+
+A filter or a Spring Security handler has no message converter to write a
+`ProblemDetail` for it. Those writers (the `Idempotency-Key` filter, the 401 entry
+point, the 403 handler) build the body with `Problems` and write it with
+`ProblemResponses.write(response, problem, objectMapper)`. That sets the status, and
+`Content-Type: application/problem+json;charset=UTF-8`, so a non-ASCII `detail` reaches
+the client intact. Use it in your own filters too; without an explicit encoding the
+servlet container writes ISO-8859-1.
+
 ### A library exception renders correctly with zero coupling
 
 `platform-core`'s own `InvalidCursorException` (see [Pagination](pagination.md)) is a

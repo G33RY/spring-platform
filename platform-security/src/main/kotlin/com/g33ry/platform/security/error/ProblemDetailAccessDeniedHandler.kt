@@ -1,5 +1,6 @@
 package com.g33ry.platform.security.error
 
+import com.g33ry.platform.web.error.ProblemResponses
 import com.g33ry.platform.web.error.Problems
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -7,8 +8,6 @@ import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.web.access.AccessDeniedHandler
 import tools.jackson.databind.json.JsonMapper
-
-private const val PROBLEM_JSON = "application/problem+json"
 
 /**
  * Renders a `403` with the same [Problems] shape platform-web's `FrameworkExceptionHandler`
@@ -25,9 +24,6 @@ class ProblemDetailAccessDeniedHandler(
         accessDeniedException: AccessDeniedException,
     ) {
         val body = problems.of(HttpStatus.FORBIDDEN, "Forbidden", "auth.forbidden")
-        response.status = HttpStatus.FORBIDDEN.value()
-        response.characterEncoding = Charsets.UTF_8.name()
-        response.contentType = PROBLEM_JSON
-        objectMapper.writeValue(response.writer, body)
+        ProblemResponses.write(response, body, objectMapper)
     }
 }

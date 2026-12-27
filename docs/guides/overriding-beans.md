@@ -161,6 +161,7 @@ instead, which this override does not touch:
 ```kotlin
 package com.g33ry.platform.examples.singletenant
 
+import com.g33ry.platform.web.error.ProblemResponses
 import com.g33ry.platform.web.error.Problems
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -193,9 +194,7 @@ class CustomAccessDeniedConfiguration {
                 problems.of(HttpStatus.FORBIDDEN, "Forbidden", "auth.forbidden") {
                     setProperty("supportUrl", "https://support.example.com")
                 }
-            response.status = HttpStatus.FORBIDDEN.value()
-            response.contentType = "application/problem+json"
-            objectMapper.writeValue(response.writer, body)
+            ProblemResponses.write(response, body, objectMapper)
         }
 }
 ```

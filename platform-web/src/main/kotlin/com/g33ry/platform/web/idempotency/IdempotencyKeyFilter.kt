@@ -1,6 +1,7 @@
 package com.g33ry.platform.web.idempotency
 
 import com.g33ry.platform.core.security.AppPrincipal
+import com.g33ry.platform.web.error.ProblemResponses
 import com.g33ry.platform.web.error.Problems
 import jakarta.servlet.FilterChain
 import jakarta.servlet.ServletException
@@ -22,7 +23,6 @@ import java.time.Duration
 import java.util.Base64
 
 private const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
-private const val PROBLEM_JSON = "application/problem+json"
 private const val REPLAYED_HEADER = "Idempotent-Replayed"
 
 private val NON_REPLAYABLE_HEADERS =
@@ -231,10 +231,7 @@ class IdempotencyKeyFilter(
         code: String,
         detail: String,
     ) {
-        val body = problems.of(status, detail, code)
-        response.status = status.value()
-        response.contentType = PROBLEM_JSON
-        objectMapper.writeValue(response.writer, body)
+        ProblemResponses.write(response, problems.of(status, detail, code), objectMapper)
     }
 
     private fun currentPrincipalSubject(): String =

@@ -48,6 +48,10 @@ once the first tagged release ships.
 
 ### Fixed
 
+- A problem written by a filter (the `Idempotency-Key` filter's 400/409/422) now has
+  `Content-Type: application/problem+json;charset=UTF-8`. It was sent as ISO-8859-1.
+  Every filter-level writer, including the 401/403 handlers, now goes through the new
+  `ProblemResponses.write`.
 - `docs/operations.md` and the observability guide named `spring-boot-starter-aop` as the
   dependency `@Observed` needs; since Boot 4 it is `spring-boot-starter-aspectj`.
 - The testing guide's integration-test pattern now uses Testcontainers 2.x module names
