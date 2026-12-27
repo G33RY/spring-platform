@@ -24,23 +24,30 @@ import org.springframework.http.converter.json.ProblemDetailJacksonMixin
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.ErrorResponseException
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.cfg.DateTimeFeature
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 
 private enum class TestError(
     override val code: String,
@@ -116,6 +123,33 @@ private class ExceptionThrowingController {
 
     @GetMapping("/boom")
     fun boom(): String = error("secret internal detail that must never leak")
+
+    @GetMapping("/conflict")
+    fun conflict(): String = throw ResponseStatusException(HttpStatus.CONFLICT, "Already archived")
+
+    @GetMapping("/unavailable")
+    fun unavailable(): String {
+        val internalDetail = "pool exhausted on db-7.internal"
+        throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, internalDetail)
+    }
+
+    @GetMapping("/search")
+    fun search(
+        @RequestParam q: String,
+    ): String = "found-$q"
+
+    @GetMapping("/things/{id}")
+    fun thing(
+        @PathVariable id: UUID,
+    ): String = "thing-$id"
+
+    @GetMapping("/tenant")
+    fun tenant(
+        @RequestHeader("X-Tenant") tenant: String,
+    ): String = "tenant-$tenant"
+
+    @GetMapping("/json-only", produces = [MediaType.APPLICATION_JSON_VALUE])
+    fun jsonOnly(): Map<String, String> = mapOf("ok" to "yes")
 
     @GetMapping("/cursor")
     fun cursor(): String {
@@ -303,6 +337,78 @@ class FrameworkExceptionHandlerTest {
             .perform(get("/test/error-response"))
             .andExpect(status().isServiceUnavailable)
             .andExpect(jsonPath("$.code").value("request.rejected"))
+    }
+
+    @Test
+    fun `a 4xx status exception keeps its detail, a 5xx one hides it`() {
+        mockMvc
+            .perform(get("/test/conflict"))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("request.rejected"))
+            .andExpect(jsonPath("$.detail").value("Already archived"))
+        mockMvc
+            .perform(get("/test/unavailable"))
+            .andExpect(status().isServiceUnavailable)
+            .andExpect(jsonPath("$.code").value("request.rejected"))
+            .andExpect(jsonPath("$.detail").value("Request failed"))
+    }
+
+    @Test
+    fun `an unknown route is a 404 with a code, not the catch-all 500`() {
+        mockMvc
+            .perform(get("/test/nope"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("request.not_found"))
+    }
+
+    @Test
+    fun `an unsupported method is a 405 naming the method, with the Allow header`() {
+        mockMvc
+            .perform(delete("/test/platform-exception"))
+            .andExpect(status().isMethodNotAllowed)
+            .andExpect(header().string("Allow", containsString("GET")))
+            .andExpect(jsonPath("$.code").value("request.method_not_allowed"))
+            .andExpect(jsonPath("$.method").value("DELETE"))
+    }
+
+    @Test
+    fun `an unsupported content type is a 415 with the Accept header`() {
+        mockMvc
+            .perform(post("/test/strict").contentType(MediaType.TEXT_PLAIN).content("name"))
+            .andExpect(status().isUnsupportedMediaType)
+            .andExpect(header().exists("Accept"))
+            .andExpect(jsonPath("$.code").value("request.unsupported_media_type"))
+            .andExpect(jsonPath("$.contentType").value("text/plain"))
+    }
+
+    @Test
+    fun `an Accept header nothing satisfies is a 406`() {
+        mockMvc
+            .perform(get("/test/json-only").accept(MediaType.TEXT_PLAIN))
+            .andExpect(status().isNotAcceptable)
+    }
+
+    @Test
+    fun `a missing request parameter or header is a 400 naming it`() {
+        mockMvc
+            .perform(get("/test/search"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("request.missing_parameter"))
+            .andExpect(jsonPath("$.parameter").value("q"))
+        mockMvc
+            .perform(get("/test/tenant"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("request.missing_header"))
+            .andExpect(jsonPath("$.header").value("X-Tenant"))
+    }
+
+    @Test
+    fun `a path variable of the wrong type is a 400 naming it, not a 500`() {
+        mockMvc
+            .perform(get("/test/things/not-a-uuid"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("request.invalid_parameter"))
+            .andExpect(jsonPath("$.parameter").value("id"))
     }
 
     @Test

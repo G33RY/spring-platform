@@ -143,8 +143,15 @@ that constant's `message`.
 | `MultipartException` — multipart body that cannot be parsed | 400 | `request.malformed_multipart` | `"Multipart request could not be read"` | |
 | `AccessDeniedException` (thrown inside a controller) | 403 | `auth.forbidden` | `"Forbidden"` | Same shape a filter-level 403 produces — a controller-level denial never falls through to the 500 catch-all. |
 | `AuthenticationException` (thrown inside a controller) | 401 | `auth.unauthorized` | `"Unauthorized"` | |
-| `ErrorResponseException` | keeps `ex.statusCode` | `request.rejected` | `ex.body.detail` or `"Request failed"` | Generic pass-through for Spring's own status-carrying exceptions. |
-| Anything else (`Exception`) | 500 | `internal` | `"An unexpected error occurred."` (fixed string) | Full exception logged server-side at `ERROR`; **nothing** from it — not the message, class, or stack — reaches the client. |
+| `NoResourceFoundException`, `NoHandlerFoundException` (unknown route) | 404 | `request.not_found` | `"No endpoint matches this request"` | |
+| `HttpRequestMethodNotSupportedException` | 405 | `request.method_not_allowed` | `"This endpoint does not support the request method"` | `method`; the `Allow` response header lists the supported ones. |
+| `HttpMediaTypeNotAcceptableException` | 406 | `request.not_acceptable` | `"No representation matches the Accept header"` | |
+| `HttpMediaTypeNotSupportedException` | 415 | `request.unsupported_media_type` | `"This endpoint does not accept the request's content type"` | `contentType`; the `Accept` response header lists the supported ones. |
+| `MissingServletRequestParameterException`, `MissingServletRequestPartException` | 400 | `request.missing_parameter` | `"A required request parameter is missing"` | `parameter`. |
+| `MissingRequestHeaderException` | 400 | `request.missing_header` | `"A required request header is missing"` | `header`. |
+| `MethodArgumentTypeMismatchException` (e.g. `abc` for a `UUID` path variable) | 400 | `request.invalid_parameter` | `"A request parameter has an invalid value"` | `parameter`. |
+| Any other `ErrorResponse` (`ErrorResponseException`, `ResponseStatusException`, the rest of Spring MVC's request errors) | keeps `ex.statusCode` | `request.rejected` | `ex.body.detail` for a 4xx; `"Request failed"` for a 5xx | Response headers from the exception are kept. A 5xx is logged at `ERROR` and never shows its detail. |
+| Anything else (`Exception`) that is not an `ErrorResponse` | 500 | `internal` | `"An unexpected error occurred."` (fixed string) | Full exception logged server-side at `ERROR`; **nothing** from it — not the message, class, or stack — reaches the client. |
 
 ### Problems written before Spring MVC
 
@@ -198,16 +205,16 @@ The library's own test of this exact rendering, from
 
 <!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L176-L185 -->
 ```kotlin
-    @Test
-    fun `PlatformException renders with its error's status, code and properties`() {
-        mockMvc
-            .perform(get("/test/platform-exception"))
-            .andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value("test.thing.not_found"))
-            .andExpect(jsonPath("$.detail").value("Thing not found"))
-            .andExpect(jsonPath("$.id").value("42"))
-            .andExpect(jsonPath("$.timestamp").value("2026-08-28T12:00:00Z"))
-    }
+                    type == FrameworkError.MALFORMED -> "A kérés törzse nem olvasható (${properties["field"]})"
+                    else -> null
+                }
+            }
+        val problems = Problems(clock, tracerProvider, localizer)
+        // Explicit: Jackson 3's databind has java.time support built in (no module
+        // needed), but the Kotlin module's missing-required-parameter strictness still
+        // matters for these tests, so build the mapper explicitly rather than relying on
+        // Boot's own auto-configured one.
+        //
 ```
 
 Built with `MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(FrameworkExceptionHandler(problems))`

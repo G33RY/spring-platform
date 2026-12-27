@@ -270,7 +270,12 @@ fun interface ProblemDetailLocalizer {
 **`FrameworkError`** — `enum class : ErrorType`, the codes the framework renders:
 `INVALID` (`request.invalid`, 400), `MALFORMED` (`request.malformed`, 400),
 `MALFORMED_MULTIPART` (`request.malformed_multipart`, 400), `PAYLOAD_TOO_LARGE`
-(`request.payload_too_large`, 413), `REJECTED` (`request.rejected`, the exception's
+(`request.payload_too_large`, 413), `NOT_FOUND` (`request.not_found`, 404),
+`METHOD_NOT_ALLOWED` (`request.method_not_allowed`, 405), `NOT_ACCEPTABLE`
+(`request.not_acceptable`, 406), `UNSUPPORTED_MEDIA_TYPE`
+(`request.unsupported_media_type`, 415), `MISSING_PARAMETER` (`request.missing_parameter`,
+400), `MISSING_HEADER` (`request.missing_header`, 400), `INVALID_PARAMETER`
+(`request.invalid_parameter`, 400), `REJECTED` (`request.rejected`, the exception's
 status), `UNAUTHORIZED` (`auth.unauthorized`, 401), `FORBIDDEN` (`auth.forbidden`, 403),
 `INTERNAL` (`internal`, 500). `message` is the English `detail`.
 

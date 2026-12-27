@@ -55,6 +55,15 @@ once the first tagged release ships.
 
 ### Fixed
 
+- Spring MVC's request errors that implement `ErrorResponse` without extending
+  `ErrorResponseException` no longer fall through to the 500 catch-all. An unknown route
+  is `404 request.not_found`, a wrong method `405 request.method_not_allowed` (with
+  `Allow`), an unsupported content type `415 request.unsupported_media_type`, an
+  unsatisfiable `Accept` `406 request.not_acceptable`, a missing parameter or header
+  `400 request.missing_parameter`/`request.missing_header`, and a path variable or
+  parameter of the wrong type `400 request.invalid_parameter`. Any other `ErrorResponse`
+  keeps its status and headers as `request.rejected`; a 5xx one no longer shows its
+  detail.
 - A problem written by a filter (the `Idempotency-Key` filter's 400/409/422) now has
   `Content-Type: application/problem+json;charset=UTF-8`. It was sent as ISO-8859-1.
   Every filter-level writer, including the 401/403 handlers, now goes through the new

@@ -124,6 +124,32 @@ class OrdersControllerTest {
     }
 
     @Test
+    fun `an unknown route and a wrong method keep their status and get a code`() {
+        val token = localTokenMinter.mintForHuman("demo@example.com")
+
+        val unknown =
+            client
+                .get()
+                .uri("/api/v1/no-such-endpoint")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
+        val wrongMethod =
+            client
+                .delete()
+                .uri("/api/v1/orders/1/charge")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
+
+        assertThat(unknown.status).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(unknown.responseBody).contains("request.not_found")
+        assertThat(wrongMethod.status).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED)
+        assertThat(wrongMethod.responseBody).contains("request.method_not_allowed")
+        assertThat(wrongMethod.responseHeaders.getFirst("Allow")).contains("POST")
+    }
+
+    @Test
     fun `charging a non-positive amount is rejected with the overridden error message`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
 

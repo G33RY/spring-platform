@@ -4,15 +4,26 @@ import com.g33ry.platform.core.error.PlatformException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.http.ProblemDetail
+import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.AuthenticationException
+import org.springframework.web.ErrorResponse
 import org.springframework.web.ErrorResponseException
+import org.springframework.web.HttpMediaTypeNotAcceptableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
+import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.MissingRequestHeaderException
+import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.multipart.MultipartException
+import org.springframework.web.multipart.support.MissingServletRequestPartException
+import org.springframework.web.servlet.NoHandlerFoundException
+import org.springframework.web.servlet.resource.NoResourceFoundException
 import tools.jackson.databind.exc.MismatchedInputException
 import java.util.Locale
 
@@ -21,9 +32,10 @@ import java.util.Locale
  *
  * 1. **HTTP-level**: validation violations, an unreadable request body (including the
  *    Kotlin missing-required-field case, which Jackson surfaces as a [MismatchedInputException]
- *    the same as any other type mismatch — see [onMalformed]), Spring's own
- *    status-carrying [ErrorResponseException], and 401/403 rendered directly so a
- *    security denial never falls through to the catch-all as a 500.
+ *    the same as any other type mismatch — see [onMalformed]), every Spring
+ *    [ErrorResponse] (unknown route, wrong method or media type, missing parameter)
+ *    with its own status, and 401/403 rendered directly so a security denial never
+ *    falls through to the catch-all as a 500.
  * 2. **Generic render**: [PlatformException] — renders any module's error without ever
  *    learning its name.
  * 3. **Catch-all**: an unhandled [Exception] becomes a 500 with no leaked detail.
@@ -98,30 +110,97 @@ class FrameworkExceptionHandler(
     @ExceptionHandler(MultipartException::class)
     fun onMalformedMultipart(locale: Locale): ProblemDetail = problems.of(FrameworkError.MALFORMED_MULTIPART, locale)
 
+    /** A path variable or request parameter that doesn't convert to its declared type, e.g. `abc` for a `UUID`. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun onArgumentTypeMismatch(
+        ex: MethodArgumentTypeMismatchException,
+        locale: Locale,
+    ): ProblemDetail = problems.of(FrameworkError.INVALID_PARAMETER, locale, properties = mapOf("parameter" to ex.name))
+
     /** Spring's own status-carrying exceptions keep their status. */
     @ExceptionHandler(ErrorResponseException::class)
     fun onErrorResponse(
         ex: ErrorResponseException,
         locale: Locale,
-    ): ProblemDetail =
-        problems.of(
-            FrameworkError.REJECTED,
-            locale,
-            detail = ex.body.detail ?: FrameworkError.REJECTED.message,
-            status = ex.statusCode,
-        )
+    ): ResponseEntity<ProblemDetail> = renderErrorResponse(ex, locale)
 
     /**
      * Tier 3: catch-all. The client gets a trace id and nothing else — never the
      * message, class name, or stack frame.
+     *
+     * Spring MVC's request errors (an unknown route, a wrong method or media type, a
+     * missing parameter) implement [ErrorResponse] without extending
+     * [ErrorResponseException], so they arrive here and keep their own status instead.
      */
     @ExceptionHandler(Exception::class)
     fun onUnexpected(
         ex: Exception,
         locale: Locale,
-    ): ProblemDetail {
+    ): ResponseEntity<ProblemDetail> {
+        if (ex is ErrorResponse) return renderErrorResponse(ex, locale)
         log.error("Unhandled exception", ex)
-        return problems.of(FrameworkError.INTERNAL, locale)
+        return ResponseEntity.internalServerError().body(problems.of(FrameworkError.INTERNAL, locale))
+    }
+
+    /**
+     * Keeps the exception's status and headers (`Allow` on a 405, `Accept` on a 415) and
+     * names the case with a [FrameworkError]. A status-carrying exception with no more
+     * specific code is `request.rejected`; a 5xx one never shows its detail.
+     */
+    private fun renderErrorResponse(
+        ex: ErrorResponse,
+        locale: Locale,
+    ): ResponseEntity<ProblemDetail> {
+        fun problem(
+            type: FrameworkError,
+            property: Pair<String, Any?>? = null,
+        ) = problems.of(type, locale, properties = listOfNotNull(property).toMap())
+
+        val body =
+            when (ex) {
+                is NoResourceFoundException, is NoHandlerFoundException -> {
+                    problem(FrameworkError.NOT_FOUND)
+                }
+
+                is HttpRequestMethodNotSupportedException -> {
+                    problem(FrameworkError.METHOD_NOT_ALLOWED, "method" to ex.method)
+                }
+
+                is HttpMediaTypeNotAcceptableException -> {
+                    problem(FrameworkError.NOT_ACCEPTABLE)
+                }
+
+                is HttpMediaTypeNotSupportedException -> {
+                    problem(FrameworkError.UNSUPPORTED_MEDIA_TYPE, "contentType" to ex.contentType?.toString())
+                }
+
+                is MissingServletRequestParameterException -> {
+                    problem(FrameworkError.MISSING_PARAMETER, "parameter" to ex.parameterName)
+                }
+
+                is MissingServletRequestPartException -> {
+                    problem(FrameworkError.MISSING_PARAMETER, "parameter" to ex.requestPartName)
+                }
+
+                is MissingRequestHeaderException -> {
+                    problem(FrameworkError.MISSING_HEADER, "header" to ex.headerName)
+                }
+
+                else -> {
+                    rejected(ex, locale)
+                }
+            }
+        return ResponseEntity.status(body.status).headers(ex.headers).body(body)
+    }
+
+    private fun rejected(
+        ex: ErrorResponse,
+        locale: Locale,
+    ): ProblemDetail {
+        val serverError = ex.statusCode.is5xxServerError
+        if (serverError) log.error("Request failed with a server-error status", ex as Throwable)
+        val detail = ex.body.detail?.takeUnless { serverError } ?: FrameworkError.REJECTED.message
+        return problems.of(FrameworkError.REJECTED, locale, detail = detail, status = ex.statusCode)
     }
 
     private companion object {
