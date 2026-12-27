@@ -15,8 +15,7 @@ complexity:
   LongParameterList:
     # PlatformWebAutoConfiguration#idempotencyKeyFilter is a wiring factory (store,
     # handlerMapping, clock, properties, problems, objectMapper) — one more parameter
-    # each time it grows a pluggable, defaulted collaborator, same shape as
-    # durable-tasks' own DurableTasks.create.
+    # each time it grows a pluggable, defaulted collaborator.
     functionThreshold: 7
     constructorThreshold: 7
 

@@ -14,11 +14,11 @@ tenant-agnostic design rule (the one rule that shapes every artifact): see
 developer documentation (a guide per feature, config/API/schema reference, operations,
 testing, troubleshooting): [`docs/index.md`](docs/index.md).
 
-This repository's build, quality, and publishing conventions deliberately mirror its
-sibling library [`durable-tasks`](https://github.com/G33RY/durable-tasks) — same
-`build-logic/` shape, same detekt/ktlint/locking setup, same CI/publish workflow
-structure, same clock discipline. When in doubt about a build-logic decision not
-explained below, that repository's `AGENTS.md` is the other half of the story.
+This repository's build, quality, and publishing conventions (`build-logic/` shape,
+detekt/ktlint/locking setup, CI/publish workflow structure, clock discipline) were
+originally copied from the sibling durable-tasks repository. That is their origin, not
+a dependency: nothing here uses durable-tasks, and the conventions are maintained and
+explained in this file.
 
 ## Documentation is part of the change
 
@@ -103,8 +103,7 @@ captain's own document and is out of scope for this check and for library PRs ge
   1536m heap / 512m metaspace daemon, 512m Kotlin daemon, `workers.max=1`,
   `parallel=false`, in-process Kotlin compilation). Run `./gradlew --stop` between a
   long compile phase and a long test phase, and never run two Gradle invocations at
-  once — this is tighter than durable-tasks' own settings (which were raised after an
-  OOM there), so don't casually copy that repo's numbers back in.
+  once.
 - **Sharp edge — metaspace**: the original 256m `MaxMetaspaceSize` reproducibly threw
   `OutOfMemoryError: Metaspace` during detekt's type-resolution pass (`detektMain`);
   384m was the minimum found for that. After the full Boot 4.1.1 migration added many
@@ -332,7 +331,7 @@ recipe, not something a test in this repo currently exercises.
     lines. `spring-boot-dependencies` imports `tools.jackson:jackson-bom`, whose POM pins
     every Jackson module to one release, and `spring-boot-jackson` is built against it.
     Going past Boot's Jackson would mean replacing that BOM import in
-    `platform.spring-conventions` (mirrored from durable-tasks), not editing the catalog.
+    `platform.spring-conventions`, not editing the catalog.
     `jacksonAnnotations` follows the 2.x scheme that `jackson-bom` pins (2.21).
   - `micrometer`/`postgresql`/`hikaricp`/`testcontainers`/`snakeyaml`/`slf4j` are set
     to the versions Boot manages. Boot's constraint is a floor, not a cap: a higher

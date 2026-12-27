@@ -250,7 +250,7 @@ port it arrived on.
 platform:
   security:
     management:
-      permitted-endpoints: [health, info, prometheus, durabletasks]  # default: [health, info, prometheus]
+      permitted-endpoints: [health, info, prometheus, metrics]  # default: [health, info, prometheus]
 ```
 
 Everything on the allow-list is open with **no authentication**; everything else on this

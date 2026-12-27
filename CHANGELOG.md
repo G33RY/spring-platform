@@ -370,7 +370,7 @@ once the first tagged release ships.
 - `platform-security`: the management chain's allow-list is now configurable via
   `platform.security.management.permitted-endpoints` (default `health`, `info`,
   `prometheus` — unchanged behaviour when unset), so a project can expose an
-  additional Actuator endpoint (e.g. `durabletasks`) on the management port without
+  additional Actuator endpoint (e.g. `metrics`) on the management port without
   replacing the whole security chain. See README's "Management port" section.
 
 ## [0.1.0] - 2026-08-28

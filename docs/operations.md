@@ -40,7 +40,7 @@ management:
 platform:
   security:
     management:
-      permitted-endpoints: [health, info, prometheus, durabletasks]
+      permitted-endpoints: [health, info, prometheus, metrics]
 ```
 
 Widening this list is an operator decision, made only for a deployment where the

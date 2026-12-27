@@ -107,14 +107,15 @@ mechanisms agree on the same forbidden-call list. This is what makes `MutableClo
 (published in `platform-observability`'s `testFixtures`) usable for deterministic
 tests everywhere downstream, including in consuming projects.
 
-### House style mirrors `durable-tasks`
+### House style taken from an earlier sibling repository
 
 Build shape (Gradle Kotlin DSL multi-module, version catalog, `build-logic/`
 convention plugins), quality gate (detekt + ktlint via Spotless, dependency locking),
-and CI/publish workflow shape are copied from the sibling repository
-[`durable-tasks`](https://github.com/G33RY/durable-tasks) rather than designed fresh.
-Two engineers moving between these repositories should recognize the build
-immediately. Deviations (see `AGENTS.md`) are documented, not silent.
+and CI/publish workflow shape were originally copied from the sibling repository
+`durable-tasks` rather than designed fresh. That is where the conventions came from,
+not a dependency: spring-platform does not use it, and neither does an application
+built on spring-platform. The conventions are maintained here on their own and
+described in `AGENTS.md`.
 
 ## Consequences
 
