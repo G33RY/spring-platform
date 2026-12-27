@@ -17,9 +17,10 @@ import java.math.RoundingMode
  * this type.
  *
  * `Money` never rounds implicitly. Every rounding — [scaledToCurrency], [roundedTo],
- * [roundedToStep], [div], [ratioTo] — is an explicit call that takes a [RoundingMode]
- * with no default, because the right rounding is a legal or business rule the caller
- * has to name.
+ * [roundedToStep], [div], [ratioTo], [split] — is an explicit call. All but
+ * [scaledToCurrency] and [scaledToCurrencyOrSelf] (which default to `HALF_EVEN`) take a
+ * [RoundingMode] with no default, because the right rounding is a legal or business
+ * rule the caller has to name.
  *
  * `min`/`max` need nothing extra: `minOf(a, b)`, `maxOf(a, b)` and `list.max()` use
  * [compareTo], so they throw [CurrencyMismatchException] across currencies.
@@ -281,7 +282,8 @@ class Money(
 
     /**
      * Scales [amount] to [currency]'s ISO 4217 minor unit
-     * ([CurrencyCode.defaultFractionDigits]) using [rounding]. The minor unit is a
+     * ([CurrencyCode.defaultFractionDigits]) using [rounding] (default `HALF_EVEN`, aka
+     * banker's rounding). The minor unit is a
      * presentation and storage convention, not a legal rounding rule: HUF has 2 ISO
      * fraction digits, yet Hungarian payable amounts are whole forints. Where a rule names
      * the unit, use [roundedTo] or [roundedToStep].
@@ -291,14 +293,15 @@ class Money(
      *   is no correct scale to round to. Use [scaledToCurrencyOrSelf] to pass such a
      *   value through unchanged instead.
      */
-    fun scaledToCurrency(rounding: RoundingMode): Money = Money(amount.setScale(minorUnitDigits(), rounding), currency)
+    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money =
+        Money(amount.setScale(minorUnitDigits(), rounding), currency)
 
     /**
      * Like [scaledToCurrency], but returns `this` unchanged when [currency] has no
      * defined minor unit instead of throwing — for callers handling mixed currencies
      * that don't want to special-case no-minor-unit currencies themselves.
      */
-    fun scaledToCurrencyOrSelf(rounding: RoundingMode): Money {
+    fun scaledToCurrencyOrSelf(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money {
         if (!currency.hasMinorUnit) return this
         return scaledToCurrency(rounding)
     }

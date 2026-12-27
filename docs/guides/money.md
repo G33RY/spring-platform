@@ -149,19 +149,21 @@ exception.
 ## Minor units and rounding
 
 `defaultFractionDigits` is the currency's minor-unit count from ISO 4217 — how many
-decimal places a normally-presented amount has. `scaledToCurrency(rounding)` scales a
-`Money`'s amount to that count, with the rounding mode you name:
+decimal places a normally-presented amount has. `scaledToCurrency` scales a `Money`'s
+amount to that count, with `HALF_EVEN` unless you name another mode:
 
 ```kotlin
-Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency(RoundingMode.HALF_EVEN) // 20.00 USD
-Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency(RoundingMode.DOWN)      // 19.99 USD
-Money(BigDecimal("125"), CurrencyCode.JPY).scaledToCurrency(RoundingMode.HALF_EVEN)    // 125 JPY (0 fraction digits)
+Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency()                 // 20.00 USD (HALF_EVEN)
+Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency(RoundingMode.DOWN) // 19.99 USD
+Money(BigDecimal("125"), CurrencyCode.JPY).scaledToCurrency()                    // 125 JPY (0 fraction digits)
 ```
 
 The ISO minor unit is a presentation and storage convention, **not a legal rounding
 rule**. HUF has 2 ISO fraction digits, but a Hungarian payable amount is whole forints
 and a tax return rounds to thousands. When a rule says how to round, use `roundedTo` or
-`roundedToStep` (see [Rounding to a legal unit](#rounding-to-a-legal-unit)).
+`roundedToStep` with an explicit mode (see [Rounding to a legal unit](#rounding-to-a-legal-unit)).
+A project that wants every call to name its mode can forbid the no-argument
+`scaledToCurrency()`/`scaledToCurrencyOrSelf()` with a lint rule of its own.
 
 **`Money` never rounds implicitly.** Every arithmetic operation (`plus`, `minus`,
 `times`, `unaryMinus`, `convert`) preserves whatever scale `BigDecimal` arithmetic
@@ -477,12 +479,7 @@ With `JdbcClient`, bind the two parts by name and read with `getMoney`:
 
 ## Migrating from 0.9.x
 
-0.10.0 mostly adds to `Money`. One change breaks compilation:
-
-- `scaledToCurrency()` and `scaledToCurrencyOrSelf()` no longer default to `HALF_EVEN`.
-  Write the mode you meant, `scaledToCurrency(RoundingMode.HALF_EVEN)` for the old
-  behaviour, and check whether the call was a legal rounding that should be
-  `roundedTo`/`roundedToStep` instead.
+0.10.0 only adds to `Money`.
 
 Nothing changes on the wire: a `Money` DTO you map explicitly keeps its shape, and
 `MoneyJacksonModule` is new and opt-in. `CurrencyMismatchException` now exposes `left`
@@ -576,8 +573,8 @@ assertThatThrownBy { CurrencyCode.of("ZZZ") }
   negative money, check for it at your own boundary.
 - There is no `/` operator on purpose: `div` makes you name the scale and rounding, and
   `split` shares an amount out without losing the remainder.
-- No rounding method has a default `RoundingMode`, `scaledToCurrency` and
-  `scaledToCurrencyOrSelf` included (they defaulted to `HALF_EVEN` before 0.10.0).
+- `scaledToCurrency`/`scaledToCurrencyOrSelf` keep their `HALF_EVEN` default for
+  compatibility. `roundedTo`/`roundedToStep`/`div`/`ratioTo`/`split` have no default.
 - Currencies with no defined minor unit (`defaultFractionDigits == null`) make
   `scaledToCurrency` throw — see
   [Currencies with no minor unit](#currencies-with-no-minor-unit) above.

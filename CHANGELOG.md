@@ -33,11 +33,6 @@ once the first tagged release ships.
   different clock.
 - `MutableClock` keeps its zone: `reset()` returns to the system clock in the same
   zone, and `fixedAt(instant)` defaults to the current zone rather than UTC.
-- **Breaking**: `Money.scaledToCurrency(rounding)` and `scaledToCurrencyOrSelf(rounding)`
-  no longer default to `HALF_EVEN`, so no rounding method on `Money` has a default. The
-  docs now say the ISO minor unit is a presentation convention, not a legal rounding
-  rule; `roundedTo`/`roundedToStep` are for rules. Pass `RoundingMode.HALF_EVEN` to keep
-  the old behaviour.
 
 ### Added
 

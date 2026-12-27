@@ -106,9 +106,9 @@ class MoneyTest {
 
     @Test
     fun `scaledToCurrency rounds to the currency's minor units`() {
-        assertThat(Money(BigDecimal("19.995"), usd).scaledToCurrency(RoundingMode.HALF_EVEN))
+        assertThat(Money(BigDecimal("19.995"), usd).scaledToCurrency())
             .isEqualTo(Money(BigDecimal("20.00"), usd))
-        assertThat(Money(BigDecimal("125"), jpy).scaledToCurrency(RoundingMode.HALF_EVEN))
+        assertThat(Money(BigDecimal("125"), jpy).scaledToCurrency())
             .isEqualTo(Money(BigDecimal("125"), jpy))
         assertThat(Money(BigDecimal("19.995"), usd).scaledToCurrency(RoundingMode.DOWN))
             .isEqualTo(Money(BigDecimal("19.99"), usd))
@@ -122,7 +122,7 @@ class MoneyTest {
             CurrencyCode.XPT,
             CurrencyCode.CNH,
         )) {
-            assertThatThrownBy { Money(BigDecimal("125"), fund).scaledToCurrency(RoundingMode.HALF_EVEN) }
+            assertThatThrownBy { Money(BigDecimal("125"), fund).scaledToCurrency() }
                 .isInstanceOf(com.g33ry.platform.core.error.PlatformException::class.java)
                 .satisfies({ e ->
                     val ex = e as com.g33ry.platform.core.error.PlatformException
@@ -137,9 +137,9 @@ class MoneyTest {
     @Test
     fun `scaledToCurrencyOrSelf passes a no-minor-unit currency through unchanged`() {
         val xdr = Money(BigDecimal("125.4321"), CurrencyCode.XDR)
-        assertThat(xdr.scaledToCurrencyOrSelf(RoundingMode.HALF_EVEN)).isSameAs(xdr)
+        assertThat(xdr.scaledToCurrencyOrSelf()).isSameAs(xdr)
 
-        assertThat(Money(BigDecimal("19.995"), usd).scaledToCurrencyOrSelf(RoundingMode.HALF_EVEN))
+        assertThat(Money(BigDecimal("19.995"), usd).scaledToCurrencyOrSelf())
             .isEqualTo(Money(BigDecimal("20.00"), usd))
     }
 }
