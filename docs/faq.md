@@ -18,12 +18,14 @@ servlet API transitively, and a fix in one module doesn't force a version bump i
 other three. The cost is that your dependency block can grow stale per-module rather
 than all at once — accepted in exchange for not forcing a lockstep release train.
 
-## Why does `Money` have no `div` operator?
+## Why does `Money` have no `/` operator?
 
-Dividing money safely requires a rounding and remainder-distribution policy (who gets
-the leftover cent when splitting $10 three ways?) that varies by domain. `Money`
-deliberately doesn't impose one — implement division in your own domain code, where you
-can choose the policy that's actually correct for your use case.
+A quotient of money almost never fits in a finite decimal, so it has to be rounded, and
+the scale and rounding mode are domain rules (whole forints, `HALF_UP`, for a Hungarian
+VAT amount). An operator can't take them as arguments. `div(divisor, scale, rounding)`
+and `ratioTo(other, scale, rounding)` can, so they exist and `/` doesn't. Splitting an
+amount into parts that add back up exactly (who gets the leftover cent when splitting
+$10 three ways?) is still left to your domain: see [Money](guides/money.md#division-and-ratios).
 
 ## Why is idempotency-key cleanup not automatic?
 

@@ -23,6 +23,28 @@ once the first tagged release ships.
 - An idempotency payload mismatch is still `422`; the filter now names it with
   `HttpStatus.UNPROCESSABLE_CONTENT` (Spring Framework 7.1 deprecates
   `UNPROCESSABLE_ENTITY`). The response does not change.
+- `Money` now serializes as `{"amount":"10.00","currency":"EUR"}` (amount as a string)
+  wherever `platform-web` is on the classpath, through the new `platformMoneyJacksonModule`
+  bean. Before, a `Money` returned directly was written as a bean with a numeric amount.
+  A DTO carrying `amount: String` and `currency: CurrencyCode` has the same wire shape
+  and can be replaced by `Money`.
+- `CurrencyMismatchException` exposes `left` and `right` and takes an optional message.
+
+### Added
+
+- `Money.roundedTo(scale, rounding)` and `Money.roundedToStep(step, rounding)` round to
+  a rule's unit rather than the ISO minor unit (whole forints, thousands of forints).
+  Neither has a default rounding mode.
+- `Money.div(divisor, scale, rounding)` (with `BigDecimal` and `Int` divisors) and
+  `Money.ratioTo(other, scale, rounding)`. A zero divisor throws
+  `PlatformException(MoneyError.DIVISION_BY_ZERO)` (`money.division_by_zero`, 500).
+- `ExchangeRate(from, to, rate)` and `Money.convert(rate)`, the explicit, unrounded
+  currency conversion. A rate from another currency throws `CurrencyMismatchException`.
+- `Iterable<Money>.sum(currency)`, `Money.isZero`/`isPositive`/`isNegative` and
+  `Money.abs()`.
+- `PreparedStatement.setMoney` and `ResultSet.getMoney`/`getMoneyOrNull`, for an amount
+  stored as a `numeric` column plus a `char(3)` currency column.
+- `MoneyJacksonModule` in `platform-web` (`com.g33ry.platform.web.json`).
 
 ### Fixed
 

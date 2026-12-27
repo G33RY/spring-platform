@@ -133,6 +133,8 @@ importing the other's types.
 - Dates/times serialize as ISO-8601 strings, not epoch-millis arrays.
 - **Tolerant reader**: `FAIL_ON_UNKNOWN_PROPERTIES` is disabled — an unrecognized JSON
   property in a request body does not fail deserialization.
+- `Money` reads and writes as `{"amount":"10.00","currency":"EUR"}` through a separate
+  bean, `platformMoneyJacksonModule` — see [Money](money.md#putting-money-on-the-wire).
 
 Override this bean (name `platformJacksonCustomizer`) if you need different behavior;
 it's name-scoped so other, unrelated `JsonMapperBuilderCustomizer` beans coexist with it
@@ -153,7 +155,7 @@ fine.
 The library's own test of this exact rendering, from
 [`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L153-L162 -->
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L165-L174 -->
 ```kotlin
     @Test
     fun `PlatformException renders with its error's status, code and properties`() {

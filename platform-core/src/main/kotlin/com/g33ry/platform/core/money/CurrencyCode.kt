@@ -11,7 +11,8 @@ private const val DEFAULT_DISPLAY_FRACTION_DIGITS = 2
  * Money-domain error types: [UNKNOWN_CURRENCY] is thrown by [CurrencyCode.of] for a
  * code this enum does not recognise; [NO_MINOR_UNIT] is thrown by
  * [Money.scaledToCurrency] for a currency with no defined minor unit
- * ([CurrencyCode.defaultFractionDigits] is `null`).
+ * ([CurrencyCode.defaultFractionDigits] is `null`); [DIVISION_BY_ZERO] is thrown by
+ * [Money.div] and [Money.ratioTo] for a zero divisor.
  */
 enum class MoneyError(
     override val code: String,
@@ -19,6 +20,7 @@ enum class MoneyError(
 ) : ErrorType {
     UNKNOWN_CURRENCY("money.unknown_currency", HTTP_BAD_REQUEST),
     NO_MINOR_UNIT("money.no_minor_unit", HTTP_INTERNAL_SERVER_ERROR),
+    DIVISION_BY_ZERO("money.division_by_zero", HTTP_INTERNAL_SERVER_ERROR),
 }
 
 /** Position of [CurrencyCode.symbol] relative to the amount. */

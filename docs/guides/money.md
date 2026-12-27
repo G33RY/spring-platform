@@ -1,6 +1,7 @@
 # Money
 
-Module: `platform-core` (`com.g33ry.platform.core.money`).
+Module: `platform-core` (`com.g33ry.platform.core.money`); JSON support in
+`platform-web` (`com.g33ry.platform.web.json`).
 
 ## Why
 
@@ -40,11 +41,22 @@ price > tax        // true, same-currency comparison
 Money(BigDecimal("1.10"), CurrencyCode.USD) == Money(BigDecimal("1.1"), CurrencyCode.USD)  // true — numeric value, not BigDecimal.equals
 ```
 
-`Money.zero(currency)` is a convenient starting point for folding a list:
+### Sums, signs and extremes
 
 ```kotlin
-val orderTotal = lineItems.fold(Money.zero(CurrencyCode.USD)) { acc, item -> acc + item.price }
+val orderTotal = lineItems.map { it.price }.sum(CurrencyCode.USD)  // empty list -> 0 USD
+val refund = Money(BigDecimal("-12.50"), CurrencyCode.EUR)
+refund.isNegative   // true; also isZero, isPositive
+refund.abs()        // 12.50 EUR
+
+val cheapest = prices.min()           // Comparable: min(), max(), minOf(a, b), maxOf(a, b)
+val capped = minOf(claimed, limit)
 ```
+
+`sum(currency)` takes the currency explicitly so an empty list still has one, and throws
+`CurrencyMismatchException` if any element is in another currency. `min`/`max` need no
+`Money`-specific helper: they go through `compareTo`, which throws the same exception
+across currencies. `Money.zero(currency)` is still there for a hand-written fold.
 
 ### Parsing at a boundary
 
@@ -128,11 +140,11 @@ Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency(RoundingMode.DOWN
 Money(BigDecimal("125"), CurrencyCode.JPY).scaledToCurrency()                    // 125 JPY (0 fraction digits)
 ```
 
-**`Money` never calls this implicitly.** Every arithmetic operation (`plus`, `minus`,
-`times`, `unaryMinus`) preserves whatever scale `BigDecimal` arithmetic naturally
-produces — call `scaledToCurrency` yourself at the point in your domain where an amount
-needs to become presentable or storable (e.g. right before writing to a `numeric(19,4)`
-column, or right before rendering to a customer).
+**`Money` never rounds implicitly.** Every arithmetic operation (`plus`, `minus`,
+`times`, `unaryMinus`, `convert`) preserves whatever scale `BigDecimal` arithmetic
+naturally produces. Round yourself, at the point in your domain where a rule says an
+amount is rounded (e.g. right before writing it to a `numeric(19,4)` column, or right
+before rendering it to a customer).
 
 ### Currencies with no minor unit
 
@@ -146,68 +158,188 @@ you're processing mixed currencies and want amounts in no-minor-unit currencies 
 use `scaledToCurrencyOrSelf(rounding)` — it returns `this` when `hasMinorUnit` is
 `false` and delegates to `scaledToCurrency` otherwise.
 
+## Rounding to a legal unit
+
+The ISO minor unit is not always the unit a rule rounds to. HUF has 2 ISO fraction
+digits, but a Hungarian payable amount is rounded to whole forints and the VAT return's
+main sheet to thousands of forints. Two methods round to whatever the rule says. Neither
+has a default rounding mode: the caller names it, because the mode is part of the rule.
+
+```kotlin
+val total = Money(BigDecimal("1234.50"), CurrencyCode.HUF)
+
+total.roundedTo(0, RoundingMode.HALF_UP)       // 1235 HUF (whole forints)
+total.roundedTo(0, RoundingMode.DOWN)          // 1234 HUF (truncated)
+
+val vat = Money(BigDecimal("1500"), CurrencyCode.HUF)
+vat.roundedToStep(BigDecimal("1000"), RoundingMode.HALF_UP)   // 2000 HUF, still in forints
+Money(BigDecimal("1499"), CurrencyCode.HUF)
+    .roundedToStep(BigDecimal("1000"), RoundingMode.HALF_UP)  // 1000 HUF
+Money(BigDecimal("-1500"), CurrencyCode.HUF)
+    .roundedToStep(BigDecimal("1000"), RoundingMode.HALF_UP)  // -2000 HUF (HALF_UP rounds away from zero)
+```
+
+- `roundedTo(scale, rounding)` sets the number of fraction digits; `0` is whole units.
+  It works for every currency, including those with no ISO minor unit. A negative
+  scale is rejected (`IllegalArgumentException`); use a step for tens, hundreds or
+  thousands.
+- `roundedToStep(step, rounding)` rounds to a multiple of `step` (`1000`, `5`, `0.05`).
+  The value stays in the currency's units and gets the step's scale, so a step of
+  `1000` gives a whole-unit amount like `2000`, never `2E+3`. A step that is not
+  positive is rejected.
+- Remember `RoundingMode` semantics on negative amounts: `HALF_UP` and `DOWN` are
+  symmetric around zero (`-1500` → `-2000`, `-1999` → `-1000` respectively); `FLOOR`
+  and `CEILING` are not. `HALF_EVEN` rounds an exact half to the even neighbour
+  (`2500` → `2000`, `1500` → `2000`).
+
+## Division and ratios
+
+`Money` has no `/` operator, because a quotient almost never fits in a finite decimal.
+`div` takes the scale and rounding mode the result is rounded to:
+
+```kotlin
+val gross = Money(BigDecimal("1000"), CurrencyCode.HUF)
+val vatInGross = (gross * 27).div(127, 0, RoundingMode.HALF_UP)   // 213 HUF, the VAT in a 27% gross amount
+val perPerson = bill.div(BigDecimal("3"), 2, RoundingMode.HALF_EVEN)
+```
+
+`ratioTo` divides two amounts in the same currency and returns a plain `BigDecimal`,
+e.g. the deductible share in a proportional VAT deduction:
+
+```kotlin
+val share = taxableTurnover.ratioTo(totalTurnover, 4, RoundingMode.HALF_UP)  // 0.7500
+val deductible = (inputVat * share).roundedTo(0, RoundingMode.HALF_UP)
+```
+
+Dividing by zero (in either method) throws `PlatformException(MoneyError.DIVISION_BY_ZERO)`
+(`money.division_by_zero`, 500: a programming error, not bad input). `ratioTo` across
+currencies throws `CurrencyMismatchException`. There is no allocation/splitting helper
+that distributes a remainder; `div` rounds one quotient.
+
+## Converting between currencies
+
+`Money` never converts silently. An `ExchangeRate` says how many units of `to` one unit
+of `from` is worth, and `convert` applies it:
+
+```kotlin
+val mnbRate = ExchangeRate(CurrencyCode.EUR, CurrencyCode.HUF, BigDecimal("391.25"))
+
+val invoiceTotal = Money(BigDecimal("123.45"), CurrencyCode.EUR)
+val inHuf = invoiceTotal.convert(mnbRate)                    // 48299.8125 HUF, not rounded
+val payable = inHuf.roundedTo(0, RoundingMode.HALF_UP)        // 48300 HUF
+```
+
+- `convert` checks that `rate.from` is the amount's currency and throws
+  `CurrencyMismatchException` ("Cannot convert USD with a EUR to HUF rate") otherwise.
+  The exception's `left` is the amount's currency and `right` the rate's source.
+- The result is not rounded. Round it with `roundedTo`/`scaledToCurrency` where your
+  rule says.
+- `ExchangeRate` requires `rate > 0`, and a rate whose `from` equals `to` must be 1.
+  Equality compares the rate by numeric value, like `Money`.
+- `ExchangeRate` carries no date or source. Which publisher's rate for which day was
+  used is your record to keep next to it (e.g. your own `RateQuote(date, source, rate)`
+  row), in the shape your audit rules need. A rate published per 100 units (some
+  central banks quote `JPY` that way) is divided by 100 before it goes in.
+
 ## Putting `Money` on the wire
 
 `platform-core` has no Jackson dependency (and never will — see
 [the tenancy rule](../tenancy.md) for why every module here stays deliberately
-narrow), so `Money` itself isn't directly `@JsonCreator`/`@JsonProperty`-annotated. The
-recommended pattern is a small DTO in your own project: a `String` for the amount
-(never a JSON number — floating-point can't represent every decimal value exactly) and
-`CurrencyCode` for the currency, which Jackson serializes as its enum name with no extra
-module needed on top of whatever Jackson setup your project already has.
+narrow). `platform-web` registers `MoneyJacksonModule` as the
+`platformMoneyJacksonModule` bean, and Boot adds every `JacksonModule` bean to its
+`JsonMapper`, so a `Money` property in a request or response DTO needs no code:
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/MoneyDto.kt -->
-```kotlin
-package com.g33ry.platform.examples.singletenant
-
-import com.g33ry.platform.core.money.CurrencyCode
-import com.g33ry.platform.core.money.Money
-
-/**
- * The recommended shape for putting a [Money] value on the wire - see
- * docs/guides/money.md. `amount` stays a `String` (never a JSON number - floating-point
- * can't represent every decimal value exactly, e.g. `0.1 + 0.2`) and `currency` is
- * [CurrencyCode] itself, which Jackson serializes as its name with no extra module
- * needed - `platform-core` stays Jackson-free.
- */
-data class MoneyDto(
-    val amount: String,
-    val currency: CurrencyCode,
-)
-
-fun Money.toDto(): MoneyDto = MoneyDto(amount.toPlainString(), currency)
-
-fun MoneyDto.toMoney(): Money = Money.of(amount, currency)
+```json
+{"total": {"amount": "1234.50", "currency": "HUF"}}
 ```
 
-Round-trips as `{"amount":"10.00","currency":"EUR"}`:
+The amount is a JSON string holding the exact `BigDecimal` text, never a JSON number
+(a client may parse a number as a binary float, and `0.1 + 0.2` is not `0.3` there).
+The currency is the alphabetic code. The test that pins the shape:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/MoneyDtoTest.kt -->
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/json/MoneyJacksonModuleTest.kt#L44-L52 -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
-
-import com.g33ry.platform.core.money.CurrencyCode
-import com.g33ry.platform.core.money.Money
-import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Test
-import tools.jackson.databind.json.JsonMapper
-import tools.jackson.module.kotlin.KotlinModule
-import java.math.BigDecimal
-
-class MoneyDtoTest {
-    private val objectMapper = JsonMapper.builder().addModule(KotlinModule.Builder().build()).build()
-
     @Test
-    fun `a Money-carrying DTO round-trips through JSON as amount and currency name`() {
-        val money = Money(BigDecimal("10.00"), CurrencyCode.EUR)
+    fun `round-trips Money inside a DTO, including a null one`() {
+        val invoice = Invoice(Money(BigDecimal("-10.005"), CurrencyCode.EUR), null)
 
-        val json = objectMapper.writeValueAsString(money.toDto())
+        val json = mapper.writeValueAsString(invoice)
 
-        assertThat(json).isEqualTo("""{"amount":"10.00","currency":"EUR"}""")
-        assertThat(objectMapper.readValue(json, MoneyDto::class.java).toMoney()).isEqualTo(money)
+        assertThat(json).isEqualTo("""{"total":{"amount":"-10.005","currency":"EUR"},"discount":null}""")
+        assertThat(mapper.readValue<Invoice>(json)).isEqualTo(invoice)
     }
-}
 ```
+
+Reading accepts only that shape. A numeric `amount`, a missing field, an amount that is
+not a decimal, or an unknown (or lower-case) currency code is a Jackson input mismatch,
+which `FrameworkExceptionHandler` renders as `400` with `code = request.malformed` and
+the DTO field in `field` (see [Errors and Problems](errors-and-problems.md)). A JSON
+`null` for a nullable `Money?` property is `null`.
+
+Building your own `JsonMapper` (a test, a non-Boot context)? Add the module yourself:
+`JsonMapper.builder().addModule(MoneyJacksonModule())`. To change the shape, define
+your own bean named `platformMoneyJacksonModule`.
+
+## Storing `Money`
+
+Store an amount as two columns: an exact `numeric` amount and a `char(3)` currency code.
+
+```sql
+total_amount   numeric(19, 4) NOT NULL,
+total_currency char(3)        NOT NULL
+```
+
+Choose the `numeric` scale for the most precise amount you keep (a converted, not yet
+rounded amount has more digits than the currency's minor unit). Reading `numeric(19,4)`
+gives `1234.5000`; `Money` equality is by numeric value, so that is equal to `1234.50`.
+
+With `JdbcClient`, bind the two parts by name and read with `getMoney`:
+
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/money/MoneyPersistenceTest.kt#L44-L63 -->
+```kotlin
+    @Test
+    fun `JdbcClient named parameters and getMoney round-trip an amount exactly`() {
+        val total = Money(BigDecimal("-1234567.8912"), CurrencyCode.HUF)
+
+        jdbc
+            .sql("INSERT INTO invoice (id, total_amount, total_currency) VALUES (1, :amount, :currency)")
+            .param("amount", total.amount)
+            .param("currency", total.currency.code)
+            .update()
+        val (read, discount) =
+            jdbc
+                .sql("SELECT * FROM invoice WHERE id = 1")
+                .query { rs, _ ->
+                    val read = rs.getMoney("total_amount", "total_currency")
+                    read to rs.getMoneyOrNull("discount_amount", "discount_currency")
+                }.single()
+
+        assertThat(read).isEqualTo(total)
+        assertThat(discount).isNull()
+    }
+```
+
+`platform-core` has three JDBC helpers in `com.g33ry.platform.core.money`:
+
+- `PreparedStatement.setMoney(amountIndex, currencyIndex, money)` binds both columns
+  for positional parameters.
+- `ResultSet.getMoney(amountColumn, currencyColumn)` reads a `Money`. It throws
+  `IllegalStateException` if either column is `NULL`, or if the stored code is not a
+  `CurrencyCode` (wrong data in the database is not a client error, so it is not the
+  400 `money.unknown_currency`).
+- `ResultSet.getMoneyOrNull(amountColumn, currencyColumn)` returns `null` when both
+  columns are `NULL`, and throws if only one is.
+
+## Migrating from 0.9.x
+
+0.10.0 only adds to `Money`, with one behaviour change if you return `Money` from a
+controller directly:
+
+- With `platform-web`, `Money` now serializes as `{"amount":"…","currency":"…"}`. Before,
+  Jackson wrote it as a bean, with the amount as a JSON number. A DTO that already
+  carried `amount: String` and `currency: CurrencyCode` (the pattern this guide used to
+  recommend) has the same wire shape; you can replace it with `Money`.
+- `CurrencyMismatchException` exposes `left` and `right` and takes an optional message.
 
 ## Migrating from 0.8.x
 
@@ -237,8 +369,9 @@ removed the deprecated `java.util.Currency` constructor entirely:
 
 ## Configuration
 
-None — `Money` and `CurrencyCode` have no Spring wiring, no bean, no property. They're
-plain value types you construct directly.
+No properties. `Money`, `CurrencyCode` and `ExchangeRate` are plain value types you
+construct directly. The only bean is `platform-web`'s `platformMoneyJacksonModule`
+(see [Putting `Money` on the wire](#putting-money-on-the-wire)).
 
 ## Behaviour under failure
 
@@ -250,13 +383,21 @@ Money(BigDecimal.TEN, CurrencyCode.USD) + Money(BigDecimal.TEN, CurrencyCode.EUR
 // CurrencyMismatchException: Cannot combine USD and EUR
 ```
 
-`times`/`unaryMinus` never throw a currency mismatch — they're single-currency/single-operand
-operations by construction.
+`times`/`unaryMinus`/`div` never throw a currency mismatch — they're single-currency
+operations by construction. `ratioTo`, `sum` and `convert` (against the rate's `from`)
+do.
 
-There is **no rounding, no scale normalization, and no `div` operator**. `10.00 * 3`
-naturally preserves scale to `30.00` because `BigDecimal` arithmetic does, but nothing
-in `Money` enforces a fixed number of decimal places unless you call
-`scaledToCurrency` yourself.
+| Call | Fails with |
+| --- | --- |
+| `div`, `ratioTo` with a zero divisor | `PlatformException(MoneyError.DIVISION_BY_ZERO)`, `money.division_by_zero`, 500 |
+| `roundedTo`, `div`, `ratioTo` with a negative scale | `IllegalArgumentException` |
+| `roundedToStep` with a step ≤ 0 | `IllegalArgumentException` |
+| `ExchangeRate` with a rate ≤ 0, or `from == to` with a rate other than 1 | `IllegalArgumentException` |
+| `getMoney` on a `NULL` column or unknown stored code | `IllegalStateException` |
+
+There is **no implicit rounding and no scale normalization**. `10.00 * 3` naturally
+preserves scale to `30.00` because `BigDecimal` arithmetic does, but nothing in `Money`
+enforces a fixed number of decimal places unless you call a rounding method yourself.
 
 ## Testing it
 
@@ -282,9 +423,11 @@ assertThatThrownBy { CurrencyCode.of("ZZZ") }
 - The primary constructor (`Money(amount, currency)`) performs **no validation** — a
   negative amount, or any `BigDecimal`, is accepted directly. If your domain forbids
   negative money, check for it at your own boundary.
-- No division operator exists on purpose — dividing money safely requires a rounding
-  and remainder-distribution policy this library deliberately doesn't impose. Implement
-  it in your own domain if you need it.
+- There is no `/` operator on purpose: `div` makes you name the scale and rounding.
+  Splitting an amount into parts that add back up exactly (distributing the rounding
+  remainder) is not provided; implement it in your own domain if you need it.
+- `scaledToCurrency`/`scaledToCurrencyOrSelf` keep their `HALF_EVEN` default for
+  compatibility. `roundedTo`/`roundedToStep`/`div`/`ratioTo` have no default.
 - Currencies with no defined minor unit (`defaultFractionDigits == null`) make
   `scaledToCurrency` throw — see
   [Currencies with no minor unit](#currencies-with-no-minor-unit) above.

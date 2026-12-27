@@ -59,11 +59,13 @@ what you should see at each step**: [`docs/getting-started.md`](docs/getting-sta
 
 - **`platform-core`** — no Spring dependency at all. `ErrorType`/`PlatformException`
   (the shared error contract), `Permission`/`PrincipalKind`/`AppPrincipal` (the shared
-  authorization contract), `Money`, a keyset `Cursor` (HMAC-signed, with a key-rotation
+  authorization contract), `Money` with explicit rounding, division and `ExchangeRate`
+  conversion, a keyset `Cursor` (HMAC-signed, with a key-rotation
   seam), `DomainEvent`, `deterministicId`, and the `Identifier` JDBC helper for id value
   classes.
 - **`platform-web`** — `Problems` (RFC 9457 `ProblemDetail`), the three-tier
-  `FrameworkExceptionHandler`, Jackson defaults (non-null, ISO dates, tolerant reader),
+  `FrameworkExceptionHandler`, Jackson defaults (non-null, ISO dates, tolerant reader,
+  `Money` as `{"amount","currency"}`),
   the `AppPrincipal` argument resolver, the `Idempotency-Key` filter (with JSON and
   multipart payload-mismatch detection, a JDBC `IdempotencyStore`, and its own schema
   migration), and an ETag/If-Match helper for optimistic locking.

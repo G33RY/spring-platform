@@ -95,6 +95,7 @@ enum class CurrencyCode(
 enum class MoneyError(override val code: String, override val status: Int) : ErrorType {
     UNKNOWN_CURRENCY, // "money.unknown_currency", 400
     NO_MINOR_UNIT,    // "money.no_minor_unit", 500
+    DIVISION_BY_ZERO, // "money.division_by_zero", 500
 }
 ```
 `of` never throws `IllegalArgumentException` for an unrecognised code — always
@@ -109,6 +110,16 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
     operator fun unaryMinus(): Money
     operator fun times(factor: BigDecimal): Money
     operator fun times(factor: Int): Money
+    val isZero: Boolean
+    val isPositive: Boolean
+    val isNegative: Boolean
+    fun abs(): Money
+    fun div(divisor: BigDecimal, scale: Int, rounding: RoundingMode): Money // throws PlatformException(MoneyError.DIVISION_BY_ZERO) for 0
+    fun div(divisor: Int, scale: Int, rounding: RoundingMode): Money
+    fun ratioTo(other: Money, scale: Int, rounding: RoundingMode): BigDecimal // same currency; DIVISION_BY_ZERO if other is 0
+    fun roundedTo(scale: Int, rounding: RoundingMode): Money                 // scale >= 0; 0 = whole units
+    fun roundedToStep(step: BigDecimal, rounding: RoundingMode): Money       // step > 0; multiple of step, in the same units
+    fun convert(rate: ExchangeRate): Money  // amount * rate.rate in rate.to, unrounded; CurrencyMismatchException if rate.from != currency
     fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money       // throws PlatformException(MoneyError.NO_MINOR_UNIT) if !currency.hasMinorUnit
     fun scaledToCurrencyOrSelf(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money // returns this unchanged if !currency.hasMinorUnit
     override fun compareTo(other: Money): Int // throws CurrencyMismatchException cross-currency
@@ -121,11 +132,34 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
     }
 }
 
-class CurrencyMismatchException(left: CurrencyCode, right: CurrencyCode) : IllegalArgumentException
+fun Iterable<Money>.sum(currency: CurrencyCode): Money  // empty -> zero(currency); CurrencyMismatchException on any other currency
+
+class CurrencyMismatchException(
+    val left: CurrencyCode,
+    val right: CurrencyCode,
+    message: String = "Cannot combine ${left.code} and ${right.code}",
+) : IllegalArgumentException
 ```
-No `div`. No rounding or scale normalization on any arithmetic operator — raw
-`BigDecimal` arithmetic; `scaledToCurrency` is the one explicit opt-in to rounding.
-Immutable, thread-safe. See [Money](../guides/money.md).
+No `/` operator and no rounding on any arithmetic operator — raw `BigDecimal`
+arithmetic. Rounding happens only in `scaledToCurrency`, `roundedTo`, `roundedToStep`,
+`div` and `ratioTo`; all but `scaledToCurrency` require an explicit `RoundingMode`.
+`min`/`max`/`minOf`/`maxOf` work through `compareTo`. Immutable, thread-safe. See
+[Money](../guides/money.md).
+
+**`ExchangeRate`** — plain class; 1 `from` = `rate` `to`.
+```kotlin
+class ExchangeRate(val from: CurrencyCode, val to: CurrencyCode, val rate: BigDecimal)
+// rate > 0; from == to only with rate 1 (IllegalArgumentException otherwise)
+// equals compares rate by numeric value; toString() is "1 EUR = 391.25 HUF"
+```
+No date or source: provenance is the consumer's to record.
+
+**JDBC helpers** — top-level extension functions, no Spring dependency:
+```kotlin
+fun PreparedStatement.setMoney(amountIndex: Int, currencyIndex: Int, money: Money)
+fun ResultSet.getMoney(amountColumn: String, currencyColumn: String): Money        // IllegalStateException on NULL or unknown stored code
+fun ResultSet.getMoneyOrNull(amountColumn: String, currencyColumn: String): Money? // null when both columns are NULL
+```
 
 ### `com.g33ry.platform.core.paging`
 
@@ -216,6 +250,15 @@ overwrite the framework-set value.
 **`FrameworkExceptionHandler`** — `@RestControllerAdvice`. See
 [Errors and Problems](../guides/errors-and-problems.md) for the full status table; every
 handler here returns a `ProblemDetail`, never throws further.
+
+### `com.g33ry.platform.web.json`
+
+**`MoneyJacksonModule`** — Jackson 3 `SimpleModule` for `Money`, registered by
+`PlatformWebAutoConfiguration` as the `platformMoneyJacksonModule` bean (override by
+name). Writes `{"amount":"<plain BigDecimal text>","currency":"<code>"}`; reads only that
+shape and reports anything else (numeric amount, missing field, unknown code) as a
+`MismatchedInputException`, which `FrameworkExceptionHandler` renders as
+`400 request.malformed`. See [Money](../guides/money.md#putting-money-on-the-wire).
 
 ### `com.g33ry.platform.web.etag`
 
@@ -377,7 +420,7 @@ replace what it wires with your own beans.
 
 | Class | Module | Wires |
 | --- | --- | --- |
-| `PlatformWebAutoConfiguration` | platform-web | `Problems`, `FrameworkExceptionHandler`, Jackson defaults, the `AppPrincipal` argument resolver, the Idempotency-Key filter. |
+| `PlatformWebAutoConfiguration` | platform-web | `Problems`, `FrameworkExceptionHandler`, Jackson defaults, `MoneyJacksonModule`, the `AppPrincipal` argument resolver, the Idempotency-Key filter. |
 | `PlatformWebSchemaAutoConfiguration` | platform-web | The optional embedded Flyway instance for `idempotency_keys` — see [Schema migrations](../guides/schema-migrations.md). |
 | `PlatformSecurityAutoConfiguration` | platform-security | The API and management filter chains, `PermissionRegistry`, `@HasAuthority` method security. |
 | `PlatformSecuritySchemaAutoConfiguration` | platform-security | The optional embedded Flyway instance for `roles`/`role_permissions`/`user_roles` — see [Schema migrations](../guides/schema-migrations.md). |

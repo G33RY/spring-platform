@@ -31,6 +31,7 @@ overridable this way.
 | `problems` (`Problems`) | web | type | Change every rendered error's shape globally. |
 | `frameworkExceptionHandler` | web | type | Replace all exception-handling tiers. |
 | `platformJacksonCustomizer` | web | **name** | Change Jackson defaults (null-inclusion, date format, tolerant reader). |
+| `platformMoneyJacksonModule` | web | **name** | Change how `Money` reads and writes as JSON. |
 | `appPrincipalArgumentResolver` | web | type | Change how `AppPrincipal` is resolved as a controller argument. |
 | `jdbcIdempotencyStore` (`IdempotencyStore`) | web | type, `@ConditionalOnBean(JdbcTemplate::class)` | Swap the idempotency backing store (e.g. Redis). |
 | `idempotencyKeyFilter` | web | **name**, plus `@ConditionalOnBean(IdempotencyStore::class)` and `platform.web.idempotency.enabled` | Replace the whole idempotency filter. |

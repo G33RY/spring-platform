@@ -2,8 +2,10 @@ package com.g33ry.platform.web.error
 
 import com.g33ry.platform.core.error.ErrorType
 import com.g33ry.platform.core.error.PlatformException
+import com.g33ry.platform.core.money.Money
 import com.g33ry.platform.core.paging.Cursor
 import com.g33ry.platform.core.paging.CursorCodec
+import com.g33ry.platform.web.json.MoneyJacksonModule
 import io.micrometer.tracing.Tracer
 import io.mockk.every
 import io.mockk.mockk
@@ -72,6 +74,10 @@ private data class StrictThing(
     val name: String,
 )
 
+private data class PricedThing(
+    val price: Money,
+)
+
 @RestController
 @RequestMapping("/test")
 private class ExceptionThrowingController {
@@ -84,6 +90,11 @@ private class ExceptionThrowingController {
     fun strict(
         @RequestBody request: StrictThing,
     ): String = "ok-${request.name}"
+
+    @PostMapping("/priced")
+    fun priced(
+        @RequestBody request: PricedThing,
+    ): String = "ok-${request.price}"
 
     @GetMapping("/platform-exception")
     fun platformException(): String = throw ThingNotFound("42")
@@ -138,6 +149,7 @@ class FrameworkExceptionHandlerTest {
             JsonMapper
                 .builder()
                 .addModule(KotlinModule.Builder().build())
+                .addModule(MoneyJacksonModule())
                 .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
                 .addMixIn(ProblemDetail::class.java, ProblemDetailJacksonMixin::class.java)
                 .build()
@@ -200,6 +212,29 @@ class FrameworkExceptionHandlerTest {
             ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value("request.malformed"))
             .andExpect(jsonPath("$.field").value("name"))
+    }
+
+    @Test
+    fun `a Money with an unknown currency is rejected as malformed, naming the field`() {
+        mockMvc
+            .perform(
+                post("/test/priced")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"price": {"amount": "10.00", "currency": "ZZZ"}}"""),
+            ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("request.malformed"))
+            .andExpect(jsonPath("$.field").value("price"))
+    }
+
+    @Test
+    fun `a Money with a numeric amount is rejected as malformed`() {
+        mockMvc
+            .perform(
+                post("/test/priced")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"price": {"amount": 10.5, "currency": "EUR"}}"""),
+            ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("request.malformed"))
     }
 
     @Test

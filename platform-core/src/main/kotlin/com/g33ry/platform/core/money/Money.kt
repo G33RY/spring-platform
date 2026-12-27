@@ -14,6 +14,14 @@ import java.math.RoundingMode
  * `equals`), so `Money(BigDecimal("1.10"), CurrencyCode.USD) == Money(BigDecimal("1.1"),
  * CurrencyCode.USD)` — the classic `BigDecimal.equals` scale trap does not leak into
  * this type.
+ *
+ * `Money` never rounds implicitly. Every rounding — [scaledToCurrency], [roundedTo],
+ * [roundedToStep], [div], [ratioTo] — is an explicit call. [roundedTo], [roundedToStep],
+ * [div] and [ratioTo] take a [RoundingMode] with no default, because the right rounding
+ * is a legal or business rule the caller has to name.
+ *
+ * `min`/`max` need nothing extra: `minOf(a, b)`, `maxOf(a, b)` and `list.max()` use
+ * [compareTo], so they throw [CurrencyMismatchException] across currencies.
  */
 class Money(
     val amount: BigDecimal,
@@ -28,6 +36,110 @@ class Money(
     operator fun times(factor: BigDecimal): Money = Money(amount * factor, currency)
 
     operator fun times(factor: Int): Money = times(factor.toBigDecimal())
+
+    /** `true` when [amount] is zero at any scale (`0`, `0.00`). */
+    val isZero: Boolean get() = amount.signum() == 0
+
+    /** `true` when [amount] is greater than zero. */
+    val isPositive: Boolean get() = amount.signum() > 0
+
+    /** `true` when [amount] is less than zero. */
+    val isNegative: Boolean get() = amount.signum() < 0
+
+    /** The same amount without its sign, in the same currency. */
+    fun abs(): Money = if (isNegative) -this else this
+
+    /**
+     * Divides [amount] by [divisor], rounding the quotient to [scale] fraction digits with
+     * [rounding]. For example, the VAT contained in a 27% gross amount is
+     * `(gross * 27).div(127, 0, RoundingMode.HALF_UP)`.
+     *
+     * @throws PlatformException with [MoneyError.DIVISION_BY_ZERO] if [divisor] is zero.
+     * @throws IllegalArgumentException if [scale] is negative.
+     */
+    fun div(
+        divisor: BigDecimal,
+        scale: Int,
+        rounding: RoundingMode,
+    ): Money = Money(divide(amount, divisor, scale, rounding), currency)
+
+    /** [div] with an `Int` divisor. */
+    fun div(
+        divisor: Int,
+        scale: Int,
+        rounding: RoundingMode,
+    ): Money = div(divisor.toBigDecimal(), scale, rounding)
+
+    /**
+     * This amount as a fraction of [other], as a plain number rounded to [scale] fraction
+     * digits with [rounding] — for example the deductible share in a proportional VAT
+     * deduction: `taxableTurnover.ratioTo(totalTurnover, 4, RoundingMode.HALF_UP)`.
+     *
+     * @throws CurrencyMismatchException if [other] has a different currency.
+     * @throws PlatformException with [MoneyError.DIVISION_BY_ZERO] if [other] is zero.
+     * @throws IllegalArgumentException if [scale] is negative.
+     */
+    fun ratioTo(
+        other: Money,
+        scale: Int,
+        rounding: RoundingMode,
+    ): BigDecimal {
+        requireSameCurrency(other)
+        return divide(amount, other.amount, scale, rounding)
+    }
+
+    /**
+     * Rounds [amount] to [scale] fraction digits with [rounding]: `0` gives whole units,
+     * `2` gives hundredths. Unlike [scaledToCurrency], the scale is whatever the caller's
+     * rule says, not the currency's ISO 4217 minor unit — Hungarian payable amounts are
+     * whole forints although HUF has 2 ISO fraction digits:
+     * `total.roundedTo(0, RoundingMode.HALF_UP)`.
+     *
+     * @throws IllegalArgumentException if [scale] is negative; use [roundedToStep] to
+     *   round to tens, hundreds or thousands.
+     */
+    fun roundedTo(
+        scale: Int,
+        rounding: RoundingMode,
+    ): Money {
+        requireScale(scale)
+        return Money(amount.setScale(scale, rounding), currency)
+    }
+
+    /**
+     * Rounds [amount] to a multiple of [step] with [rounding]; the result stays in
+     * [currency]'s units. `roundedToStep(BigDecimal("1000"), RoundingMode.HALF_UP)` turns
+     * 1 500 HUF into 2 000 HUF; a step of `0.05` rounds to five hundredths. The result
+     * has [step]'s scale (never a negative one), so `1000` gives whole units.
+     *
+     * @throws IllegalArgumentException if [step] is not positive.
+     */
+    fun roundedToStep(
+        step: BigDecimal,
+        rounding: RoundingMode,
+    ): Money {
+        require(step.signum() > 0) { "Rounding step must be positive, was $step" }
+        val multiple = amount.divide(step, 0, rounding).multiply(step)
+        return Money(if (multiple.scale() < 0) multiple.setScale(0) else multiple, currency)
+    }
+
+    /**
+     * Converts this amount into [rate]'s target currency: `amount * rate.rate`, in
+     * `rate.to`. Nothing is rounded — round the result explicitly with [roundedTo] or
+     * [scaledToCurrency] where your rule says to.
+     *
+     * @throws CurrencyMismatchException if `rate.from` is not this amount's [currency].
+     */
+    fun convert(rate: ExchangeRate): Money {
+        if (rate.from != currency) {
+            throw CurrencyMismatchException(
+                currency,
+                rate.from,
+                "Cannot convert ${currency.code} with a ${rate.from.code} to ${rate.to.code} rate",
+            )
+        }
+        return Money(amount * rate.rate, rate.to)
+    }
 
     /**
      * Scales [amount] to [currency]'s [CurrencyCode.defaultFractionDigits] using
@@ -84,6 +196,23 @@ class Money(
         if (currency != other.currency) throw CurrencyMismatchException(currency, other.currency)
     }
 
+    private fun divide(
+        dividend: BigDecimal,
+        divisor: BigDecimal,
+        scale: Int,
+        rounding: RoundingMode,
+    ): BigDecimal {
+        requireScale(scale)
+        if (divisor.signum() == 0) {
+            throw PlatformException(MoneyError.DIVISION_BY_ZERO, properties = mapOf("currency" to currency.code))
+        }
+        return dividend.divide(divisor, scale, rounding)
+    }
+
+    private fun requireScale(scale: Int) {
+        require(scale >= 0) { "Scale must not be negative, was $scale" }
+    }
+
     companion object {
         private const val PRIME = 31
 
@@ -128,8 +257,20 @@ class Money(
     }
 }
 
-/** Thrown when arithmetic is attempted between two [Money] values in different currencies. */
+/**
+ * Sums these amounts in [currency]; an empty collection gives [Money.zero] of [currency].
+ *
+ * @throws CurrencyMismatchException if any element is in a different currency.
+ */
+fun Iterable<Money>.sum(currency: CurrencyCode): Money = fold(Money.zero(currency)) { total, money -> total + money }
+
+/**
+ * Thrown when two [Money] values in different currencies are combined or compared, or
+ * when [Money.convert] gets a rate whose source currency is not the amount's. [left] is
+ * the currency of the receiving [Money]; [right] is the other one.
+ */
 class CurrencyMismatchException(
-    left: CurrencyCode,
-    right: CurrencyCode,
-) : IllegalArgumentException("Cannot combine ${left.code} and ${right.code}")
+    val left: CurrencyCode,
+    val right: CurrencyCode,
+    message: String = "Cannot combine ${left.code} and ${right.code}",
+) : IllegalArgumentException(message)
