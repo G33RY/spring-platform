@@ -138,6 +138,13 @@ doesn't match the resource's current version.
 **Fix**: the client should re-fetch the resource, get its current `ETag`, and retry the
 write with that. See [ETag](guides/etag.md).
 
+### `428 Precondition Required`, `code: web.etag.if_match_required`
+
+**Cause**: `ETagSupport.requireIfMatch(..., required = true)` was called on a request
+with no `If-Match` header.
+**Fix**: read the resource first and send its `ETag` back as `If-Match`; the problem's
+`expectedETag` is the current one. See [ETag](guides/etag.md).
+
 ### `400 Bad Request`, `code: paging.invalid_cursor`
 
 **Cause**: a client-supplied cursor is malformed, tampered, or signed with a key your

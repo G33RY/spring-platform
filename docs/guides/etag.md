@@ -60,7 +60,8 @@ class SettingsController {
     ): SettingsResponse {
         while (true) {
             val current = settings.get()
-            ETagSupport.requireIfMatch(httpRequest, current.version)
+            // required: a write without If-Match is a 428, never a blind overwrite.
+            ETagSupport.requireIfMatch(httpRequest, current.version, required = true)
             val updated = Settings(version = current.version + 1, message = request.message)
             if (settings.compareAndSet(current, updated)) {
                 return SettingsResponse(updated.message)
@@ -89,7 +90,8 @@ data class UpdateSettingsRequest(
 ```kotlin
 object ETagSupport {
     fun toETag(version: Any): String                                    // "\"$version\""
-    fun requireIfMatch(request: HttpServletRequest, currentVersion: Any) // throws ETagMismatchException on mismatch
+    // throws ETagMismatchException on mismatch; ETagRequiredException if required and absent
+    fun requireIfMatch(request: HttpServletRequest, currentVersion: Any, required: Boolean = false)
 }
 ```
 
@@ -104,7 +106,8 @@ None — `ETagSupport` is a plain Kotlin `object`, called directly. No bean, no 
 
 | `If-Match` header | Behaviour |
 | --- | --- |
-| Absent | **No exception** — treated as unconditional. Enforce presence yourself (e.g. a manual header check before calling `requireIfMatch`) if a write must always be conditional. |
+| Absent, `required = false` (default) | **No exception** — treated as unconditional. |
+| Absent, `required = true` | Throws `ETagRequiredException` → `428 Precondition Required`, `code=web.etag.if_match_required`, with `expectedETag`. Use it for a write that must never overwrite blindly. |
 | `*` | Always passes, regardless of the current version. |
 | Matches `toETag(currentVersion)` | Passes. |
 | Doesn't match | Throws `ETagMismatchException` → renders as `409 Conflict` via [`FrameworkExceptionHandler`](errors-and-problems.md), `code=web.etag.version_mismatch`. |
@@ -147,7 +150,7 @@ the version you read (checking the affected-row count), not a plain
 Unit-level, directly against `ETagSupport` — the real test from
 [`ETagSupportTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/etag/ETagSupportTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/etag/ETagSupportTest.kt#L38-L48 -->
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/etag/ETagSupportTest.kt#L67-L77 -->
 ```kotlin
     @Test
     fun `a mismatched If-Match header throws ETagMismatchException with the version details`() {
@@ -187,7 +190,7 @@ Full-stack, against the real `SettingsController` above — the real test from
 
 And the concurrency proof — two threads racing the same valid `If-Match`, exactly one wins:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L83-L116 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L99-L132 -->
 ```kotlin
     @Test
     fun `two concurrent writes with the same valid If-Match - only one succeeds`() {

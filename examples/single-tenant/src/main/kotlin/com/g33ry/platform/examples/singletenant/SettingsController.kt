@@ -40,7 +40,8 @@ class SettingsController {
     ): SettingsResponse {
         while (true) {
             val current = settings.get()
-            ETagSupport.requireIfMatch(httpRequest, current.version)
+            // required: a write without If-Match is a 428, never a blind overwrite.
+            ETagSupport.requireIfMatch(httpRequest, current.version, required = true)
             val updated = Settings(version = current.version + 1, message = request.message)
             if (settings.compareAndSet(current, updated)) {
                 return SettingsResponse(updated.message)

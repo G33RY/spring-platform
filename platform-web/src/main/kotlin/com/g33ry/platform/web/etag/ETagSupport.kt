@@ -16,6 +16,11 @@ enum class ETagError(
         HttpStatus.CONFLICT.value(),
         "The resource has been modified since it was last read",
     ),
+    PRECONDITION_REQUIRED(
+        "web.etag.if_match_required",
+        HttpStatus.PRECONDITION_REQUIRED.value(),
+        "This request must include an If-Match header with the resource's current ETag",
+    ),
 }
 
 /**
@@ -32,6 +37,14 @@ class ETagMismatchException(
     )
 
 /**
+ * Thrown by [ETagSupport.requireIfMatch] with `required = true` when the request has no
+ * `If-Match` header — rendered as `428 Precondition Required` (RFC 6585).
+ */
+class ETagRequiredException(
+    expectedETag: String,
+) : PlatformException(ETagError.PRECONDITION_REQUIRED, properties = mapOf("expectedETag" to expectedETag))
+
+/**
  * A small helper for optimistic locking via `ETag`/`If-Match`: a caller reads a
  * resource's version, sends it back as `If-Match` on the next write, and
  * [requireIfMatch] throws [ETagMismatchException] if the resource moved on since.
@@ -41,16 +54,23 @@ object ETagSupport {
     fun toETag(version: Any): String = "\"$version\""
 
     /**
-     * Compares [request]'s `If-Match` header against [currentVersion]. A missing header
-     * is treated as unconditional (no check) — enforce its presence separately if a
-     * write must always be conditional. `If-Match: *` always passes.
+     * Compares [request]'s `If-Match` header against [currentVersion]. `If-Match: *`
+     * always passes. A missing header throws [ETagRequiredException] when [required] is
+     * true (a write that must always be conditional); otherwise the write is treated as
+     * unconditional and not checked.
      */
+    @JvmOverloads
     fun requireIfMatch(
         request: HttpServletRequest,
         currentVersion: Any,
+        required: Boolean = false,
     ) {
-        val ifMatch = request.getHeader(HttpHeaders.IF_MATCH) ?: return
         val expected = toETag(currentVersion)
+        val ifMatch = request.getHeader(HttpHeaders.IF_MATCH)
+        if (ifMatch == null) {
+            if (required) throw ETagRequiredException(expected)
+            return
+        }
         if (ifMatch != expected && ifMatch != "*") {
             throw ETagMismatchException(expected, ifMatch)
         }

@@ -66,6 +66,10 @@ once the first tagged release ships.
   order. If no such chain exists, the application refuses to boot.
   `platform.security.api.public-paths` opens paths inside the API chain without
   authentication, keeping its security headers.
+- `ETagSupport.requireIfMatch(request, version, required = true)` rejects a request
+  without `If-Match` with `428 Precondition Required` (`ETagRequiredException`,
+  `code` `web.etag.if_match_required`, with `expectedETag`). The default stays
+  `required = false`, which treats a missing header as unconditional.
 
 ### Fixed
 

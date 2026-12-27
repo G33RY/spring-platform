@@ -309,12 +309,18 @@ shape and reports anything else (numeric amount, missing field, unknown code) as
 ```kotlin
 object ETagSupport {
     fun toETag(version: Any): String                                   // "\"$version\""
-    fun requireIfMatch(request: HttpServletRequest, currentVersion: Any) // throws ETagMismatchException on mismatch
+    fun requireIfMatch(request: HttpServletRequest, currentVersion: Any, required: Boolean = false)
+}
+enum class ETagError : ErrorType {
+    VERSION_MISMATCH,      // "web.etag.version_mismatch", 409
+    PRECONDITION_REQUIRED, // "web.etag.if_match_required", 428
 }
 class ETagMismatchException(expectedETag: String, providedIfMatch: String?) : PlatformException(ETagError.VERSION_MISMATCH, ...)
+class ETagRequiredException(expectedETag: String) : PlatformException(ETagError.PRECONDITION_REQUIRED, ...)
 ```
-Missing `If-Match` header: treated as unconditional, no exception — enforce presence
-separately if a write must always be conditional. `If-Match: *` always passes.
+A stale `If-Match` throws `ETagMismatchException`. A missing one throws
+`ETagRequiredException` when `required = true`, and is otherwise treated as
+unconditional. `If-Match: *` always passes.
 
 ### `com.g33ry.platform.web.idempotency`
 

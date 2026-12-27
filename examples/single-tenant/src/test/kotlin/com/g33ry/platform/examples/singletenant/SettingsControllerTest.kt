@@ -81,6 +81,22 @@ class SettingsControllerTest {
     }
 
     @Test
+    fun `a write without If-Match is rejected as precondition required`() {
+        val put =
+            client
+                .put()
+                .uri("/api/v1/settings")
+                .headers(::authenticate)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""{"message":"Updated"}""")
+                .exchange()
+                .returnResult<String>()
+
+        assertThat(put.status).isEqualTo(HttpStatus.PRECONDITION_REQUIRED)
+        assertThat(put.responseBody).contains("web.etag.if_match_required")
+    }
+
+    @Test
     fun `two concurrent writes with the same valid If-Match - only one succeeds`() {
         val get =
             client
