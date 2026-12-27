@@ -131,14 +131,19 @@ exception.
 ## Minor units and rounding
 
 `defaultFractionDigits` is the currency's minor-unit count from ISO 4217 — how many
-decimal places a normally-presented amount has. `scaledToCurrency` scales a `Money`'s
-amount to that count:
+decimal places a normally-presented amount has. `scaledToCurrency(rounding)` scales a
+`Money`'s amount to that count, with the rounding mode you name:
 
 ```kotlin
-Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency()                 // 20.00 USD (HALF_EVEN)
-Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency(RoundingMode.DOWN) // 19.99 USD
-Money(BigDecimal("125"), CurrencyCode.JPY).scaledToCurrency()                    // 125 JPY (0 fraction digits)
+Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency(RoundingMode.HALF_EVEN) // 20.00 USD
+Money(BigDecimal("19.995"), CurrencyCode.USD).scaledToCurrency(RoundingMode.DOWN)      // 19.99 USD
+Money(BigDecimal("125"), CurrencyCode.JPY).scaledToCurrency(RoundingMode.HALF_EVEN)    // 125 JPY (0 fraction digits)
 ```
+
+The ISO minor unit is a presentation and storage convention, **not a legal rounding
+rule**. HUF has 2 ISO fraction digits, but a Hungarian payable amount is whole forints
+and a tax return rounds to thousands. When a rule says how to round, use `roundedTo` or
+`roundedToStep` (see [Rounding to a legal unit](#rounding-to-a-legal-unit)).
 
 **`Money` never rounds implicitly.** Every arithmetic operation (`plus`, `minus`,
 `times`, `unaryMinus`, `convert`) preserves whatever scale `BigDecimal` arithmetic
@@ -364,8 +369,13 @@ With `JdbcClient`, bind the two parts by name and read with `getMoney`:
 
 ## Migrating from 0.9.x
 
-0.10.0 only adds to `Money`, with one behaviour change if you return `Money` from a
-controller directly:
+0.10.0 mostly adds to `Money`. One change breaks compilation, and one changes behaviour
+if you return `Money` from a controller directly:
+
+- `scaledToCurrency()` and `scaledToCurrencyOrSelf()` no longer default to `HALF_EVEN`.
+  Write the mode you meant, `scaledToCurrency(RoundingMode.HALF_EVEN)` for the old
+  behaviour, and check whether the call was a legal rounding that should be
+  `roundedTo`/`roundedToStep` instead.
 
 - With `platform-web`, `Money` now serializes as `{"amount":"…","currency":"…"}`. Before,
   Jackson wrote it as a bean, with the amount as a JSON number. A DTO that already
@@ -424,7 +434,8 @@ do.
 | `div`, `ratioTo` with a zero divisor | `PlatformException(MoneyError.DIVISION_BY_ZERO)`, `money.division_by_zero`, 500 |
 | `roundedTo`, `div`, `ratioTo` with a negative scale | `IllegalArgumentException` |
 | `roundedToStep` with a step ≤ 0 | `IllegalArgumentException` |
-| `ExchangeRate` with a rate ≤ 0, or `from == to` with a rate other than 1 | `IllegalArgumentException` |
+| `ExchangeRate` with a rate ≤ 0, a unit < 1, or `from == to` with a rate other than its unit | `IllegalArgumentException` |
+| `split` with fewer than 1 part, a negative scale, or `SPREAD` on an amount finer than the scale | `IllegalArgumentException` |
 | `getMoney` on a `NULL` column or unknown stored code | `IllegalStateException` |
 
 There is **no implicit rounding and no scale normalization**. `10.00 * 3` naturally
@@ -455,11 +466,10 @@ assertThatThrownBy { CurrencyCode.of("ZZZ") }
 - The primary constructor (`Money(amount, currency)`) performs **no validation** — a
   negative amount, or any `BigDecimal`, is accepted directly. If your domain forbids
   negative money, check for it at your own boundary.
-- There is no `/` operator on purpose: `div` makes you name the scale and rounding.
-  Splitting an amount into parts that add back up exactly (distributing the rounding
-  remainder) is not provided; implement it in your own domain if you need it.
-- `scaledToCurrency`/`scaledToCurrencyOrSelf` keep their `HALF_EVEN` default for
-  compatibility. `roundedTo`/`roundedToStep`/`div`/`ratioTo` have no default.
+- There is no `/` operator on purpose: `div` makes you name the scale and rounding, and
+  `split` shares an amount out without losing the remainder.
+- No rounding method has a default `RoundingMode`, `scaledToCurrency` and
+  `scaledToCurrencyOrSelf` included (they defaulted to `HALF_EVEN` before 0.10.0).
 - Currencies with no defined minor unit (`defaultFractionDigits == null`) make
   `scaledToCurrency` throw — see
   [Currencies with no minor unit](#currencies-with-no-minor-unit) above.

@@ -16,9 +16,9 @@ import java.math.RoundingMode
  * this type.
  *
  * `Money` never rounds implicitly. Every rounding — [scaledToCurrency], [roundedTo],
- * [roundedToStep], [div], [ratioTo] — is an explicit call. [roundedTo], [roundedToStep],
- * [div] and [ratioTo] take a [RoundingMode] with no default, because the right rounding
- * is a legal or business rule the caller has to name.
+ * [roundedToStep], [div], [ratioTo] — is an explicit call that takes a [RoundingMode]
+ * with no default, because the right rounding is a legal or business rule the caller
+ * has to name.
  *
  * `min`/`max` need nothing extra: `minOf(a, b)`, `maxOf(a, b)` and `list.max()` use
  * [compareTo], so they throw [CurrencyMismatchException] across currencies.
@@ -189,18 +189,18 @@ class Money(
     }
 
     /**
-     * Scales [amount] to [currency]'s [CurrencyCode.defaultFractionDigits] using
-     * [rounding] (default `HALF_EVEN`, aka banker's rounding). `Money` never rounds
-     * implicitly — every other operation on this type preserves whatever scale the
-     * `BigDecimal` arithmetic naturally produces; call this explicitly at the point in
-     * your domain where a monetary amount needs to become presentable/storable.
+     * Scales [amount] to [currency]'s ISO 4217 minor unit
+     * ([CurrencyCode.defaultFractionDigits]) using [rounding]. The minor unit is a
+     * presentation and storage convention, not a legal rounding rule: HUF has 2 ISO
+     * fraction digits, yet Hungarian payable amounts are whole forints. Where a rule names
+     * the unit, use [roundedTo] or [roundedToStep].
      *
      * @throws PlatformException with [MoneyError.NO_MINOR_UNIT] if [currency] has no
      *   defined minor unit ([CurrencyCode.hasMinorUnit] is `false`, e.g. `XDR`) — there
      *   is no correct scale to round to. Use [scaledToCurrencyOrSelf] to pass such a
      *   value through unchanged instead.
      */
-    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money {
+    fun scaledToCurrency(rounding: RoundingMode): Money {
         val digits =
             currency.defaultFractionDigits ?: throw PlatformException(
                 MoneyError.NO_MINOR_UNIT,
@@ -214,8 +214,10 @@ class Money(
      * defined minor unit instead of throwing — for callers handling mixed currencies
      * that don't want to special-case no-minor-unit currencies themselves.
      */
-    fun scaledToCurrencyOrSelf(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money =
-        if (currency.hasMinorUnit) scaledToCurrency(rounding) else this
+    fun scaledToCurrencyOrSelf(rounding: RoundingMode): Money {
+        if (!currency.hasMinorUnit) return this
+        return scaledToCurrency(rounding)
+    }
 
     override fun compareTo(other: Money): Int {
         requireSameCurrency(other)

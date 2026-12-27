@@ -121,8 +121,8 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
     fun roundedTo(scale: Int, rounding: RoundingMode): Money                 // scale >= 0; 0 = whole units
     fun roundedToStep(step: BigDecimal, rounding: RoundingMode): Money       // step > 0; multiple of step, in the same units
     fun convert(rate: ExchangeRate): Money  // amount * rate.rate / rate.unit in rate.to, unrounded; CurrencyMismatchException if rate.from != currency
-    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money       // throws PlatformException(MoneyError.NO_MINOR_UNIT) if !currency.hasMinorUnit
-    fun scaledToCurrencyOrSelf(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money // returns this unchanged if !currency.hasMinorUnit
+    fun scaledToCurrency(rounding: RoundingMode): Money       // ISO minor unit; throws PlatformException(MoneyError.NO_MINOR_UNIT) if !currency.hasMinorUnit
+    fun scaledToCurrencyOrSelf(rounding: RoundingMode): Money // returns this unchanged if !currency.hasMinorUnit
     override fun compareTo(other: Money): Int // throws CurrencyMismatchException cross-currency
     override fun equals(other: Any?): Boolean // numeric value (BigDecimal.compareTo) + currency, not BigDecimal.equals
     companion object {
@@ -145,7 +145,8 @@ class CurrencyMismatchException(
 ```
 No `/` operator and no rounding on any arithmetic operator — raw `BigDecimal`
 arithmetic. Rounding happens only in `scaledToCurrency`, `roundedTo`, `roundedToStep`,
-`div` and `ratioTo`; all but `scaledToCurrency` require an explicit `RoundingMode`.
+`div`, `ratioTo` and `split`; every one of them requires an explicit `RoundingMode`
+(`split` truncates and places the rest as told).
 `min`/`max`/`minOf`/`maxOf` work through `compareTo`. Immutable, thread-safe. See
 [Money](../guides/money.md).
 
