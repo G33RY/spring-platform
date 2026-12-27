@@ -54,9 +54,8 @@ captain's own document and is out of scope for this check and for library PRs ge
   `Cursor`, `DomainEvent`, `deterministicId`, and the `Identifier` JDBC helper. `Money`
   never rounds implicitly: every method that rounds to a caller-chosen precision takes a
   `RoundingMode` with no default.
-- `platform-web` — `Problems`/`FrameworkExceptionHandler` (RFC 9457), Jackson defaults,
-  the opt-in `MoneyJacksonModule` (never registered by default; `Money` goes on the wire
-  through explicit DTOs),
+- `platform-web` — `Problems`/`FrameworkExceptionHandler` (RFC 9457), Jackson defaults
+  plus `MoneyJacksonModule` (`Money` as `{"amount":"…","currency":"…"}`),
   the `AppPrincipal` argument resolver, the Idempotency-Key filter (`IdempotencyStore`,
   `JdbcIdempotencyStore`), ETag helper. Owns and runs its own `idempotency_keys` schema
   migration (`com.g33ry.platform.web.schema`, DDL at

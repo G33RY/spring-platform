@@ -25,19 +25,33 @@ class MoneyJacksonAutoConfigurationTest {
         )
 
     @Test
-    fun `platform-web registers no Money serializer of its own`() {
-        runner.run { ctx -> assertThat(ctx).doesNotHaveBean(MoneyJacksonModule::class.java) }
+    fun `Boot's JsonMapper writes Money in the platform shape`() {
+        runner.run { ctx ->
+            assertThat(ctx).hasBean("platformMoneyJacksonModule")
+
+            val mapper = ctx.getBean(JsonMapper::class.java)
+            val json = mapper.writeValueAsString(Money(BigDecimal("5.00"), CurrencyCode.EUR))
+
+            assertThat(json).isEqualTo("""{"amount":"5.00","currency":"EUR"}""")
+        }
     }
 
     @Test
-    fun `an application that declares the module gets the platform shape from Boot's JsonMapper`() {
-        runner
-            .withBean(MoneyJacksonModule::class.java, { MoneyJacksonModule() })
-            .run { ctx ->
-                val mapper = ctx.getBean(JsonMapper::class.java)
-                val json = mapper.writeValueAsString(Money(BigDecimal("5.00"), CurrencyCode.EUR))
+    fun `platform-web json money enabled false leaves Money to Jackson's default bean shape`() {
+        runner.withPropertyValues("platform.web.json.money.enabled=false").run { ctx ->
+            assertThat(ctx).doesNotHaveBean("platformMoneyJacksonModule")
 
-                assertThat(json).isEqualTo("""{"amount":"5.00","currency":"EUR"}""")
-            }
+            val mapper = ctx.getBean(JsonMapper::class.java)
+            val json = mapper.writeValueAsString(Money(BigDecimal("5.00"), CurrencyCode.EUR))
+
+            assertThat(json).contains("\"amount\":5.00")
+        }
+    }
+
+    @Test
+    fun `a project's own platformMoneyJacksonModule bean replaces the default`() {
+        runner
+            .withBean("platformMoneyJacksonModule", MoneyJacksonModule::class.java, { MoneyJacksonModule() })
+            .run { ctx -> assertThat(ctx).hasSingleBean(MoneyJacksonModule::class.java) }
     }
 }

@@ -19,12 +19,7 @@ import tools.jackson.databind.module.SimpleModule
  * Reading accepts only that shape: a numeric `amount`, a missing field, an amount that
  * is not a decimal, or a code [CurrencyCode] does not know is reported as a Jackson
  * input mismatch, which `FrameworkExceptionHandler` renders as `400 request.malformed`.
- *
- * Not registered by default: the recommended way to put [Money] on the wire is an
- * explicit DTO per API type. To use this module everywhere Boot's `JsonMapper` writes a
- * [Money], declare it as a bean (Boot adds every `JacksonModule` bean); for one mapper,
- * `JsonMapper.builder().addModule(MoneyJacksonModule())`. Opting in globally also changes
- * the JSON of every [Money] in data you serialize with that mapper and store or hash.
+ * Registered by `PlatformWebAutoConfiguration` as the `platformMoneyJacksonModule` bean.
  */
 class MoneyJacksonModule : SimpleModule("platform-money") {
     init {

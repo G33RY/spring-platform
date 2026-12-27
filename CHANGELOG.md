@@ -23,6 +23,13 @@ once the first tagged release ships.
 - An idempotency payload mismatch is still `422`; the filter now names it with
   `HttpStatus.UNPROCESSABLE_CONTENT` (Spring Framework 7.1 deprecates
   `UNPROCESSABLE_ENTITY`). The response does not change.
+- `Money` now serializes as `{"amount":"10.00","currency":"EUR"}` (an object with the
+  amount as a string) wherever `platform-web` is on the classpath, through the new
+  `platformMoneyJacksonModule` bean. Before, a `Money` returned directly was written as a
+  bean with a numeric amount. This applies to everything Boot's `JsonMapper` writes,
+  including JSON an application stores or hashes. A DTO carrying `amount: String` and
+  `currency: CurrencyCode` has the same wire shape and can be replaced by `Money`;
+  `platform.web.json.money.enabled=false` keeps the old shape.
 - `CurrencyMismatchException` exposes `left` and `right` and takes an optional message.
 - **Breaking**: the scalar `platform.clock` property is replaced by
   `platform.clock.zone` (a `ZoneId`, default `UTC`; `PlatformClockProperties`). The
@@ -57,10 +64,8 @@ once the first tagged release ships.
   `Money.abs()`.
 - `PreparedStatement.setMoney` and `ResultSet.getMoney`/`getMoneyOrNull`, for an amount
   stored as a `numeric` column plus a `char(3)` currency column.
-- `MoneyJacksonModule` in `platform-web` (`com.g33ry.platform.web.json`), which reads
-  and writes `Money` as `{"amount":"10.00","currency":"EUR"}`. It is opt-in: nothing
-  registers it, because a global serializer would also change JSON an application has
-  stored or hashed. The money guide recommends an explicit DTO per API type.
+- `MoneyJacksonModule` in `platform-web` (`com.g33ry.platform.web.json`), registered
+  by default and switched off with `platform.web.json.money.enabled=false`.
 - `platform.security.csrf.same-origin` runs a new `SameOriginFilter` on the API chain:
   a state-changing request a browser sent from another site (by `Sec-Fetch-Site`, else
   `Origin` against `Host`) is a `403` problem with `code` `request.cross_site_rejected`;

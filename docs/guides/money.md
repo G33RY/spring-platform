@@ -320,89 +320,19 @@ Money(BigDecimal("12345"), CurrencyCode.JPY).convert(jpy)     // 31045.206 HUF
 
 ## Putting `Money` on the wire
 
-Map `Money` to a DTO of your own in every API type, rather than letting one global
-serializer decide its JSON. `platform-core` has no Jackson dependency (and never will —
-see [the tenancy rule](../tenancy.md) for why every module here stays deliberately
-narrow), and `platform-web` registers no `Money` serializer. The recommended DTO keeps
-the amount a `String` (never a JSON number — a client may parse a number as a binary
-float, and `0.1 + 0.2` is not `0.3` there) and the currency a `CurrencyCode`, which
-Jackson writes as its code with no extra module:
+`platform-core` has no Jackson dependency (and never will — see
+[the tenancy rule](../tenancy.md) for why every module here stays deliberately
+narrow). `platform-web` registers `MoneyJacksonModule` as the
+`platformMoneyJacksonModule` bean, and Boot adds every `JacksonModule` bean to its
+`JsonMapper`, so a `Money` property in a request or response DTO needs no code:
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/MoneyDto.kt -->
-```kotlin
-package com.g33ry.platform.examples.singletenant
-
-import com.g33ry.platform.core.money.CurrencyCode
-import com.g33ry.platform.core.money.Money
-
-/**
- * The recommended shape for putting a [Money] value on the wire - see
- * docs/guides/money.md. Mapping each DTO explicitly keeps the JSON in this type's hands:
- * no global serializer decides it, so it can't change under JSON you have stored or
- * hashed. `amount` stays a `String` (never a JSON number - floating-point can't represent
- * every decimal value exactly, e.g. `0.1 + 0.2`) and `currency` is [CurrencyCode] itself,
- * which Jackson writes as its code with no extra module.
- */
-data class MoneyDto(
-    val amount: String,
-    val currency: CurrencyCode,
-)
-
-fun Money.toDto(): MoneyDto = MoneyDto(amount.toPlainString(), currency)
-
-fun MoneyDto.toMoney(): Money = Money.of(amount, currency)
+```json
+{"total": {"amount": "1234.50", "currency": "HUF"}}
 ```
 
-Round-trips as `{"amount":"10.00","currency":"EUR"}`:
-
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/MoneyDtoTest.kt -->
-```kotlin
-package com.g33ry.platform.examples.singletenant
-
-import com.g33ry.platform.core.money.CurrencyCode
-import com.g33ry.platform.core.money.Money
-import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Test
-import tools.jackson.databind.json.JsonMapper
-import tools.jackson.module.kotlin.KotlinModule
-import java.math.BigDecimal
-
-class MoneyDtoTest {
-    private val objectMapper = JsonMapper.builder().addModule(KotlinModule.Builder().build()).build()
-
-    @Test
-    fun `a Money-carrying DTO round-trips through JSON as amount and currency name`() {
-        val money = Money(BigDecimal("10.00"), CurrencyCode.EUR)
-
-        val json = objectMapper.writeValueAsString(money.toDto())
-
-        assertThat(json).isEqualTo("""{"amount":"10.00","currency":"EUR"}""")
-        assertThat(objectMapper.readValue(json, MoneyDto::class.java).toMoney()).isEqualTo(money)
-    }
-}
-```
-
-**Why not a global serializer.** A `JacksonModule` bean changes the JSON of every
-`Money` that Boot's `JsonMapper` writes: API responses, but also JSON you store (a
-`jsonb` column, an outbox or audit payload) and anything you hash or sign over its
-serialized form. Changing that module later, or adding one to a running system,
-silently changes documents already written and hashes already recorded. With an
-explicit DTO, each wire format changes only when you change that DTO.
-
-### `MoneyJacksonModule` (opt-in)
-
-`platform-web` ships `MoneyJacksonModule` (`com.g33ry.platform.web.json`) for an
-application that does want one `Money` shape everywhere. It writes
-`{"amount":"1234.50","currency":"HUF"}` (the exact `BigDecimal` text as a string, the
-alphabetic code) and is **not registered** until you ask:
-
-```kotlin
-@Bean
-fun moneyJacksonModule(): MoneyJacksonModule = MoneyJacksonModule() // Boot adds it to its JsonMapper
-```
-
-or, for one mapper only, `JsonMapper.builder().addModule(MoneyJacksonModule())`. The
-test that pins the shape:
+The amount is a JSON string holding the exact `BigDecimal` text, never a JSON number
+(a client may parse a number as a binary float, and `0.1 + 0.2` is not `0.3` there).
+The currency is the alphabetic code. The test that pins the shape:
 
 <!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/json/MoneyJacksonModuleTest.kt#L44-L52 -->
 ```kotlin
@@ -421,8 +351,20 @@ Reading accepts only that shape. A numeric `amount`, a missing field, an amount 
 not a decimal, or an unknown (or lower-case) currency code is a Jackson input mismatch,
 which `FrameworkExceptionHandler` renders as `400` with `code = request.malformed` and
 the DTO field in `field` (see [Errors and Problems](errors-and-problems.md)). A JSON
-`null` for a nullable `Money?` property is `null`. Before you opt in globally, check
-what else your `JsonMapper` writes and keeps (see above).
+`null` for a nullable `Money?` property is `null`.
+
+**What else follows this shape.** The module decides the JSON of every `Money` that
+Boot's `JsonMapper` writes, not only in API responses: a `jsonb` column, an outbox or
+audit payload, and anything you hash or sign over its JSON follow it too. An application
+that persists or hashes JSON should snapshot `Money` into its own types first (for
+example an `amount: String` and a `currency: CurrencyCode`), so what it stored can't
+change with this module, or turn the module off with
+`platform.web.json.money.enabled=false`.
+
+Building your own `JsonMapper` (a test, a non-Boot context)? Add the module yourself:
+`JsonMapper.builder().addModule(MoneyJacksonModule())`. To change the shape, define
+your own bean named `platformMoneyJacksonModule`; to drop it, set
+`platform.web.json.money.enabled=false` (the `Json`/`JsonMoney` properties classes).
 
 ## Storing `Money`
 
@@ -479,11 +421,15 @@ With `JdbcClient`, bind the two parts by name and read with `getMoney`:
 
 ## Migrating from 0.9.x
 
-0.10.0 only adds to `Money`.
+0.10.0 only adds to `Money`, with one behaviour change if you return `Money` from a
+controller directly:
 
-Nothing changes on the wire: a `Money` DTO you map explicitly keeps its shape, and
-`MoneyJacksonModule` is new and opt-in. `CurrencyMismatchException` now exposes `left`
-and `right` and takes an optional message.
+- With `platform-web`, `Money` now serializes as `{"amount":"…","currency":"…"}`. Before,
+  Jackson wrote it as a bean, with the amount as a JSON number. A DTO that already
+  carried `amount: String` and `currency: CurrencyCode` (the pattern this guide used to
+  recommend) has the same wire shape; you can replace it with `Money`. Set
+  `platform.web.json.money.enabled=false` to keep the old bean shape.
+- `CurrencyMismatchException` exposes `left` and `right` and takes an optional message.
 
 ## Migrating from 0.8.x
 
@@ -513,8 +459,8 @@ removed the deprecated `java.util.Currency` constructor entirely:
 
 ## Configuration
 
-No properties and no beans. `Money`, `CurrencyCode` and `ExchangeRate` are plain value
-types you construct directly; `MoneyJacksonModule` is registered only if you declare it
+No properties. `Money`, `CurrencyCode` and `ExchangeRate` are plain value types you
+construct directly. The only bean is `platform-web`'s `platformMoneyJacksonModule`
 (see [Putting `Money` on the wire](#putting-money-on-the-wire)).
 
 ## Behaviour under failure

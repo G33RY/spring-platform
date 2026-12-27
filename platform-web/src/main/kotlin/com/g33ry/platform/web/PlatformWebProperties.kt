@@ -9,6 +9,7 @@ import java.time.Duration
 data class PlatformWebProperties(
     val idempotency: Idempotency = Idempotency(),
     val schema: Schema = Schema(),
+    val json: Json = Json(),
 ) {
     data class Idempotency(
         /** Whether the [com.g33ry.platform.web.idempotency.IdempotencyKeyFilter] is wired at all. */
@@ -38,6 +39,19 @@ data class PlatformWebProperties(
             require(interval.isPositive) { "platform.web.idempotency.purge.interval must be positive" }
         }
     }
+
+    /** JSON settings, under `platform.web.json.*`. */
+    data class Json(
+        val money: JsonMoney = JsonMoney(),
+    )
+
+    /**
+     * Whether the `platformMoneyJacksonModule` bean is registered, so Boot's `JsonMapper`
+     * writes `Money` as `{"amount":"10.00","currency":"EUR"}`.
+     */
+    data class JsonMoney(
+        val enabled: Boolean = true,
+    )
 
     /** See [com.g33ry.platform.web.schema.PlatformWebSchemaInitializer]. */
     data class Schema(
