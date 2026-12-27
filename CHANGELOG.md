@@ -8,7 +8,7 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-27
+## [0.10.0] - 2026-12-28
 
 ### Changed
 
