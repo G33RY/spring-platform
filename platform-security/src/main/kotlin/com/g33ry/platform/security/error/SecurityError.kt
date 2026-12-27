@@ -10,4 +10,7 @@ enum class SecurityError(
 ) : ErrorType {
     /** A cross-origin request from an origin not in `platform.security.cors.allowed-origins`. */
     CORS_REJECTED("request.cors_rejected", 403, "Cross-origin requests from this origin are not allowed"),
+
+    /** A state-changing browser request from another site, rejected by the same-origin check. */
+    CROSS_SITE_REJECTED("request.cross_site_rejected", 403, "Cross-site requests are not allowed"),
 }

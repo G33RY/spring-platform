@@ -113,9 +113,9 @@ production.
 One `SecurityFilterChain`, active in every environment, for every edge:
 
 - **Stateless**: `SessionCreationPolicy.STATELESS` — no session, no cookie-based auth.
-- **CSRF disabled** — safe *only* because authentication is a header the browser never
-  adds by itself (no cookie fallback, no session). Re-enable it yourself if either
-  changes for your deployment.
+- **No CSRF token** — there is no session or form login to protect. Where the edge turns
+  a browser cookie into the authentication header, a same-origin check rejects
+  cross-site writes instead (see [Cross-site requests](#cross-site-requests)).
 - **Security headers**: `Content-Security-Policy: default-src 'none'`, HSTS with
   `includeSubDomains`, `X-Frame-Options: DENY`.
 - **CORS**: built from `platform.security.cors.*` (see below).
@@ -150,6 +150,48 @@ that is not) gets a `403` problem with `code` `request.cors_rejected`
 (`SecurityError.CORS_REJECTED`), written by `ProblemDetailCorsProcessor`. "Cross-origin"
 is judged against the origin the application sees, so behind a proxy configure
 `server.forward-headers-strategy` or the browser's own origin looks foreign too.
+
+### Cross-site requests
+
+Spring's CSRF token protects a session cookie; the API chain has none, so it is off.
+The question that matters instead is whether a page on another site can make the
+browser send an **authenticated** request:
+
+- **`oidc` and `local`**: no. The bearer token is a header only your own front-end code
+  adds; a foreign page cannot make the browser attach it.
+- **`cloudflare` and `composite`**: yes. Cloudflare Access sets a `CF_Authorization`
+  cookie for the browser and, at the edge, turns it into the `Cf-Access-Jwt-Assertion`
+  header on every request that carries it — a cross-site form post included (the
+  cookie's `SameSite` setting is the only other guard, and it is configured in Access,
+  not here).
+
+So on `cloudflare` and `composite` the API chain runs `SameOriginFilter`, right after
+CORS. For an unsafe method (anything but `GET`, `HEAD`, `OPTIONS`, `TRACE`):
+
+1. an `Origin` listed in `platform.security.cors.allowed-origins` passes;
+2. `Sec-Fetch-Site: same-origin` or `none` passes; `same-site` and `cross-site` are
+   rejected (a sibling subdomain is another origin);
+3. without `Sec-Fetch-Site` (an older browser), an `Origin` whose host and port match
+   the request's `Host` passes, any other `Origin` (including `null`) is rejected;
+4. a request with neither header is not from a browser and passes.
+
+A rejection is a `403` problem with `code` `request.cross_site_rejected`
+(`SecurityError.CROSS_SITE_REJECTED`). Safe methods are never checked, so they must not
+change state.
+
+```yaml
+platform:
+  security:
+    csrf:
+      same-origin: true   # unset: on for cloudflare/composite, off for oidc/local
+```
+
+Turn it on for `oidc` if your deployment adds credentials outside your code (a proxy
+that exchanges a session cookie for a bearer token, for example); turn it off only if
+nothing but your own clients can reach the API with credentials. The `Host` comparison
+uses the header the application receives, so behind a proxy that rewrites `Host`,
+keep it (Boot's `server.forward-headers-strategy` does not change the `Host` header)
+or list your public origin in `cors.allowed-origins`.
 
 ## Management port
 

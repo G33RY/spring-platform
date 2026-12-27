@@ -17,6 +17,7 @@ data class PlatformSecurityProperties(
     val google: GoogleIdentity = GoogleIdentity(),
     val management: Management = Management(),
     val schema: Schema = Schema(),
+    val csrf: Csrf = Csrf(),
 ) {
     /**
      * The API chain's CORS allow-list. Empty [allowedOrigins] means CORS is not
@@ -64,6 +65,25 @@ data class PlatformSecurityProperties(
         val permittedEndpoints: List<String> = listOf("health", "info", "prometheus"),
     )
 
+    /**
+     * The API chain's CSRF defence. [sameOrigin] turns on
+     * [com.g33ry.platform.security.chain.SameOriginFilter]; unset means "on for an edge
+     * where the browser's credentials reach the application by themselves" (see
+     * [sameOriginCheckEnabled]).
+     */
+    data class Csrf(
+        val sameOrigin: Boolean? = null,
+    )
+
+    /**
+     * Whether the API chain runs the same-origin check: [Csrf.sameOrigin] if set, else
+     * on for `cloudflare` and `composite`. Behind Cloudflare Access the browser's
+     * `CF_Authorization` cookie becomes the `Cf-Access-Jwt-Assertion` header at the edge,
+     * so a request a foreign page makes the browser send can arrive authenticated. The
+     * `oidc` and `local` edges take a bearer token only the application's own code adds.
+     */
+    fun sameOriginCheckEnabled(): Boolean = csrf.sameOrigin ?: (edge in AMBIENT_CREDENTIAL_EDGES)
+
     /** See [com.g33ry.platform.security.schema.PlatformSecuritySchemaInitializer]. */
     data class Schema(
         val management: SchemaManagement = SchemaManagement.VALIDATE,
@@ -74,5 +94,7 @@ data class PlatformSecurityProperties(
         const val EDGE_OIDC = "oidc"
         const val EDGE_LOCAL = "local"
         const val EDGE_COMPOSITE = "composite"
+
+        private val AMBIENT_CREDENTIAL_EDGES = setOf(EDGE_CLOUDFLARE, EDGE_COMPOSITE)
     }
 }

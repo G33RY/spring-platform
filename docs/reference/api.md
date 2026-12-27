@@ -381,6 +381,17 @@ undeclared `@HasAuthority` value on a mapped endpoint. It does **not** warn abou
 declared permission no role currently grants. See
 [Authorization](../guides/authorization.md).
 
+### `com.g33ry.platform.security.chain`
+
+```kotlin
+class SameOriginFilter(trustedOrigins: List<String>, problems: Problems, objectMapper: JsonMapper) :
+    OncePerRequestFilter
+```
+The API chain's cross-site check, added after the CORS filter when
+`PlatformSecurityProperties.sameOriginCheckEnabled()` is true
+(`platform.security.csrf.same-origin`, on by default for `cloudflare` and `composite`).
+See [Authorization](../guides/authorization.md#cross-site-requests).
+
 ### `com.g33ry.platform.security.edge`
 
 ```kotlin
@@ -416,7 +427,8 @@ is `final`; only `extractPrincipal` is overridable per edge. See
 
 ```kotlin
 enum class SecurityError : ErrorType {
-    CORS_REJECTED, // "request.cors_rejected", 403
+    CORS_REJECTED,       // "request.cors_rejected", 403
+    CROSS_SITE_REJECTED, // "request.cross_site_rejected", 403
 }
 class ProblemDetailCorsProcessor(problems: Problems, objectMapper: JsonMapper) : DefaultCorsProcessor
 ```

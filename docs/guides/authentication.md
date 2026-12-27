@@ -72,10 +72,11 @@ platform:
 ```
 
 Cloudflare Access does **not** use `Authorization: Bearer`. It signs a JWT into the
-`Cf-Access-Jwt-Assertion` header (and, for browser navigation, a `CF_Authorization`
-cookie — deliberately **not** read by this library: a cookie-authenticated request is
-one the browser sends cross-site, and this chain runs with CSRF disabled. A browser
-front end reads the cookie itself and forwards it as the header). The decoder validates
+`Cf-Access-Jwt-Assertion` header. For a browser it also sets a `CF_Authorization`
+cookie, which this library never reads — but the Access edge does: it validates the
+cookie and adds the header to every request that carries it, including one a foreign
+page makes the browser send. That is why the API chain runs a same-origin check by
+default on this edge (see [Authorization](authorization.md#cross-site-requests)). The decoder validates
 the token's issuer (`https://{team-domain}`) against Access's own JWKS
 (`{issuer}/cdn-cgi/access/certs`) and requires `aud-tag` in the token's `aud` claim.
 

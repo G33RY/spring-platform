@@ -52,6 +52,14 @@ once the first tagged release ships.
 - `PreparedStatement.setMoney` and `ResultSet.getMoney`/`getMoneyOrNull`, for an amount
   stored as a `numeric` column plus a `char(3)` currency column.
 - `MoneyJacksonModule` in `platform-web` (`com.g33ry.platform.web.json`).
+- `platform.security.csrf.same-origin` runs a new `SameOriginFilter` on the API chain:
+  a state-changing request a browser sent from another site (by `Sec-Fetch-Site`, else
+  `Origin` against `Host`) is a `403` problem with `code` `request.cross_site_rejected`;
+  origins in `platform.security.cors.allowed-origins` pass. Unset, it is on for the
+  `cloudflare` and `composite` edges, where Cloudflare Access turns the browser's
+  `CF_Authorization` cookie into the authentication header, so a cross-site request
+  could arrive authenticated. The code comments that called those edges CSRF-safe
+  because "the browser never adds the header" are corrected.
 
 ### Fixed
 

@@ -96,8 +96,9 @@ class SecurityConfiguration {
         objectMapper: JsonMapper,
     ): SecurityFilterChain =
         http
-            // Safe ONLY because authentication is a header the browser never adds by
-            // itself (no cookie fallback, no session). Re-enable if either changes.
+            // No CSRF token: there is no session or form login to protect. Where the edge
+            // turns a browser cookie into the authentication header (Cloudflare Access),
+            // SameOriginFilter below rejects cross-site writes instead.
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .headers {
@@ -105,7 +106,12 @@ class SecurityConfiguration {
                 it.httpStrictTransportSecurity { hsts -> hsts.includeSubDomains(true) }
                 it.frameOptions { frame -> frame.deny() }
             }.addFilter(corsFilter(properties.cors, ProblemDetailCorsProcessor(problems, objectMapper)))
-            .authorizeHttpRequests {
+            .apply {
+                if (properties.sameOriginCheckEnabled()) {
+                    val sameOrigin = SameOriginFilter(properties.cors.allowedOrigins, problems, objectMapper)
+                    addFilterAfter(sameOrigin, CorsFilter::class.java)
+                }
+            }.authorizeHttpRequests {
                 // Default-deny: a new endpoint is closed until someone opens it. The
                 // failure mode of forgetting is a support ticket, not a breach.
                 it.anyRequest().authenticated()
