@@ -64,4 +64,16 @@ class MoneyJdbcTest {
             .isInstanceOf(IllegalStateException::class.java)
             .hasMessageContaining("ZZZ")
     }
+
+    @Test
+    fun `a column with a fixed currency reads with that currency, and NULL as null`() {
+        val row: ResultSet = mockk { every { getBigDecimal("net_huf") } returns BigDecimal("1000") }
+        val empty: ResultSet = mockk { every { getBigDecimal("net_huf") } returns null }
+
+        assertThat(row.getMoney("net_huf", CurrencyCode.HUF)).isEqualTo(Money(BigDecimal("1000"), CurrencyCode.HUF))
+        assertThat(empty.getMoneyOrNull("net_huf", CurrencyCode.HUF)).isNull()
+        assertThatThrownBy { empty.getMoney("net_huf", CurrencyCode.HUF) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("net_huf")
+    }
 }

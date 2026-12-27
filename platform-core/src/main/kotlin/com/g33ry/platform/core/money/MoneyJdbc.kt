@@ -34,6 +34,26 @@ fun ResultSet.getMoney(
     }
 
 /**
+ * Reads a [Money] from an amount column whose currency is fixed by the schema rather than
+ * stored, e.g. `rs.getMoney("net_huf", CurrencyCode.HUF)`.
+ *
+ * @throws IllegalStateException if the column is SQL `NULL` (use [getMoneyOrNull]).
+ */
+fun ResultSet.getMoney(
+    amountColumn: String,
+    currency: CurrencyCode,
+): Money {
+    val money = getMoneyOrNull(amountColumn, currency)
+    return checkNotNull(money) { "Column $amountColumn is NULL; read it with getMoneyOrNull" }
+}
+
+/** Like [getMoney] with a fixed currency, but returns `null` when the column is SQL `NULL`. */
+fun ResultSet.getMoneyOrNull(
+    amountColumn: String,
+    currency: CurrencyCode,
+): Money? = getBigDecimal(amountColumn)?.let { Money(it, currency) }
+
+/**
  * Like [getMoney], but returns `null` when both columns are SQL `NULL`.
  *
  * @throws IllegalStateException if exactly one of the two columns is `NULL`, or if the

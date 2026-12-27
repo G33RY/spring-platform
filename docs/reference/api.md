@@ -113,10 +113,18 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
     val isZero: Boolean
     val isPositive: Boolean
     val isNegative: Boolean
+    val signum: Int                                       // -1, 0 or 1
     fun abs(): Money
+    fun requireCurrency(expected: CurrencyCode): Money    // this, or CurrencyMismatchException
+    fun hasMoreDecimalsThanCurrency(): Boolean            // significant digits > ISO minor unit; NO_MINOR_UNIT if none
+    fun amountExact(scale: Int): BigDecimal               // padded to scale, never rounded; IllegalArgumentException if finer
+    fun amountInUnitsOf(step: BigDecimal): BigDecimal     // whole number of steps; IllegalArgumentException if not a multiple
     fun div(divisor: BigDecimal, scale: Int, rounding: RoundingMode): Money // throws PlatformException(MoneyError.DIVISION_BY_ZERO) for 0
     fun div(divisor: Int, scale: Int, rounding: RoundingMode): Money
+    fun div(divisor: Long, scale: Int, rounding: RoundingMode): Money
+    fun div(divisor: BigDecimal, mathContext: MathContext): Money          // significant digits; DIVISION_BY_ZERO for 0
     fun ratioTo(other: Money, scale: Int, rounding: RoundingMode): BigDecimal // same currency; DIVISION_BY_ZERO if other is 0
+    fun ratioTo(other: Money, mathContext: MathContext): BigDecimal
     fun split(parts: Int, scale: Int, remainder: SplitRemainder): List<Money> // shares sum exactly; parts >= 1
     fun roundedTo(scale: Int, rounding: RoundingMode): Money                 // scale >= 0; 0 = whole units
     fun roundedToStep(step: BigDecimal, rounding: RoundingMode): Money       // step > 0; multiple of step, in the same units
@@ -129,6 +137,7 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
         fun of(amount: BigDecimal, currency: CurrencyCode): Money    // alias for the primary constructor
         fun of(amount: String, currency: CurrencyCode): Money        // boundary use: amount as text
         fun of(amount: String, currencyCode: String): Money          // boundary use: amount and currency as text, resolves via CurrencyCode.of
+        fun ofUnits(units: BigDecimal, step: BigDecimal, currency: CurrencyCode): Money // units * step; inverse of amountInUnitsOf
         fun zero(currency: CurrencyCode): Money
     }
 }
@@ -165,6 +174,8 @@ No date or source: provenance is the consumer's to record.
 fun PreparedStatement.setMoney(amountIndex: Int, currencyIndex: Int, money: Money)
 fun ResultSet.getMoney(amountColumn: String, currencyColumn: String): Money        // IllegalStateException on NULL or unknown stored code
 fun ResultSet.getMoneyOrNull(amountColumn: String, currencyColumn: String): Money? // null when both columns are NULL
+fun ResultSet.getMoney(amountColumn: String, currency: CurrencyCode): Money        // fixed currency; IllegalStateException on NULL
+fun ResultSet.getMoneyOrNull(amountColumn: String, currency: CurrencyCode): Money? // fixed currency; null on NULL
 ```
 
 ### `com.g33ry.platform.core.paging`

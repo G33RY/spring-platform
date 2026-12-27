@@ -2,6 +2,7 @@ package com.g33ry.platform.core.money
 
 import com.g33ry.platform.core.error.PlatformException
 import java.math.BigDecimal
+import java.math.MathContext
 import java.math.RoundingMode
 
 /**
@@ -46,8 +47,60 @@ class Money(
     /** `true` when [amount] is less than zero. */
     val isNegative: Boolean get() = amount.signum() < 0
 
+    /** `-1`, `0` or `1` as [amount] is negative, zero or positive. */
+    val signum: Int get() = amount.signum()
+
     /** The same amount without its sign, in the same currency. */
     fun abs(): Money = if (isNegative) -this else this
+
+    /**
+     * Returns this amount if it is in [expected], so an entry point can state the currency
+     * it works in: `fun assess(base: Money) { base.requireCurrency(HUF) ... }`.
+     *
+     * @throws CurrencyMismatchException if [currency] is not [expected].
+     */
+    fun requireCurrency(expected: CurrencyCode): Money {
+        if (currency != expected) {
+            throw CurrencyMismatchException(currency, expected, "Expected ${expected.code}, was ${currency.code}")
+        }
+        return this
+    }
+
+    /**
+     * Whether [amount] has more significant fraction digits than [currency]'s ISO 4217
+     * minor unit: `10.005 EUR` does, `10.50 EUR` and `10.500 EUR` do not.
+     *
+     * @throws PlatformException with [MoneyError.NO_MINOR_UNIT] if [currency] has no
+     *   defined minor unit.
+     */
+    fun hasMoreDecimalsThanCurrency(): Boolean = significantScale() > minorUnitDigits()
+
+    /**
+     * [amount] at exactly [scale] fraction digits, padded with zeros, for a format that
+     * demands a fixed scale (`1234.5` at scale 2 is `1234.50`). Never rounds.
+     *
+     * @throws IllegalArgumentException if [amount] has more than [scale] significant
+     *   fraction digits, or [scale] is negative.
+     */
+    fun amountExact(scale: Int): BigDecimal {
+        requireScale(scale)
+        require(significantScale() <= scale) { "$this has more than $scale fraction digits" }
+        return amount.setScale(scale, RoundingMode.UNNECESSARY)
+    }
+
+    /**
+     * How many [step]s [amount] is, as a whole number: `25000 HUF` in thousands
+     * (`amountInUnitsOf(BigDecimal("1000"))`) is `25`. Never rounds; round first with
+     * [roundedToStep] if the amount may not be a multiple. [Money.ofUnits] is the inverse.
+     *
+     * @throws IllegalArgumentException if [step] is not positive or [amount] is not a
+     *   whole multiple of it.
+     */
+    fun amountInUnitsOf(step: BigDecimal): BigDecimal {
+        require(step.signum() > 0) { "Unit step must be positive, was $step" }
+        require(amount.remainder(step).signum() == 0) { "$this is not a whole multiple of $step" }
+        return amount.divide(step, 0, RoundingMode.UNNECESSARY)
+    }
 
     /**
      * Divides [amount] by [divisor], rounding the quotient to [scale] fraction digits with
@@ -69,6 +122,27 @@ class Money(
         scale: Int,
         rounding: RoundingMode,
     ): Money = div(divisor.toBigDecimal(), scale, rounding)
+
+    /** [div] with a `Long` divisor, such as a day count from `ChronoUnit.DAYS.between`. */
+    fun div(
+        divisor: Long,
+        scale: Int,
+        rounding: RoundingMode,
+    ): Money = div(divisor.toBigDecimal(), scale, rounding)
+
+    /**
+     * Divides [amount] by [divisor] to [mathContext]'s precision (significant digits, not
+     * fraction digits), for an intermediate result that is rounded again later:
+     * `yearly.div(BigDecimal(365), MathContext.DECIMAL64)`.
+     *
+     * @throws PlatformException with [MoneyError.DIVISION_BY_ZERO] if [divisor] is zero.
+     * @throws ArithmeticException if [mathContext] is [MathContext.UNLIMITED] and the
+     *   quotient does not terminate.
+     */
+    fun div(
+        divisor: BigDecimal,
+        mathContext: MathContext,
+    ): Money = Money(divide(amount, divisor, mathContext), currency)
 
     /**
      * Splits this amount into [parts] shares that sum to it exactly. Every share starts as
@@ -132,6 +206,23 @@ class Money(
     ): BigDecimal {
         requireSameCurrency(other)
         return divide(amount, other.amount, scale, rounding)
+    }
+
+    /**
+     * [ratioTo] to [mathContext]'s precision (significant digits) rather than a fixed
+     * number of fraction digits.
+     *
+     * @throws CurrencyMismatchException if [other] has a different currency.
+     * @throws PlatformException with [MoneyError.DIVISION_BY_ZERO] if [other] is zero.
+     * @throws ArithmeticException if [mathContext] is [MathContext.UNLIMITED] and the
+     *   ratio does not terminate.
+     */
+    fun ratioTo(
+        other: Money,
+        mathContext: MathContext,
+    ): BigDecimal {
+        requireSameCurrency(other)
+        return divide(amount, other.amount, mathContext)
     }
 
     /**
@@ -200,14 +291,7 @@ class Money(
      *   is no correct scale to round to. Use [scaledToCurrencyOrSelf] to pass such a
      *   value through unchanged instead.
      */
-    fun scaledToCurrency(rounding: RoundingMode): Money {
-        val digits =
-            currency.defaultFractionDigits ?: throw PlatformException(
-                MoneyError.NO_MINOR_UNIT,
-                properties = mapOf("currency" to currency.code),
-            )
-        return Money(amount.setScale(digits, rounding), currency)
-    }
+    fun scaledToCurrency(rounding: RoundingMode): Money = Money(amount.setScale(minorUnitDigits(), rounding), currency)
 
     /**
      * Like [scaledToCurrency], but returns `this` unchanged when [currency] has no
@@ -252,11 +336,32 @@ class Money(
         rounding: RoundingMode,
     ): BigDecimal {
         requireScale(scale)
+        requireNonZero(divisor)
+        return dividend.divide(divisor, scale, rounding)
+    }
+
+    private fun divide(
+        dividend: BigDecimal,
+        divisor: BigDecimal,
+        mathContext: MathContext,
+    ): BigDecimal {
+        requireNonZero(divisor)
+        return dividend.divide(divisor, mathContext)
+    }
+
+    private fun requireNonZero(divisor: BigDecimal) {
         if (divisor.signum() == 0) {
             throw PlatformException(MoneyError.DIVISION_BY_ZERO, properties = mapOf("currency" to currency.code))
         }
-        return dividend.divide(divisor, scale, rounding)
     }
+
+    private fun minorUnitDigits(): Int =
+        currency.defaultFractionDigits
+            ?: throw PlatformException(MoneyError.NO_MINOR_UNIT, properties = mapOf("currency" to currency.code))
+
+    // Fraction digits without trailing zeros; negative for a multiple of ten, which is fine
+    // for every "at most N digits" comparison here.
+    private fun significantScale(): Int = amount.stripTrailingZeros().scale()
 
     private fun requireScale(scale: Int) {
         require(scale >= 0) { "Scale must not be negative, was $scale" }
@@ -300,6 +405,22 @@ class Money(
             amount: String,
             currencyCode: String,
         ): Money = Money(BigDecimal(amount), CurrencyCode.of(currencyCode))
+
+        /**
+         * [units] [step]s in [currency], the inverse of [amountInUnitsOf]: a return line of
+         * `25` thousand forints is `Money.ofUnits(BigDecimal("25"), BigDecimal("1000"), HUF)`.
+         *
+         * @throws IllegalArgumentException if [step] is not positive.
+         */
+        fun ofUnits(
+            units: BigDecimal,
+            step: BigDecimal,
+            currency: CurrencyCode,
+        ): Money {
+            require(step.signum() > 0) { "Unit step must be positive, was $step" }
+            val amount = units * step
+            return Money(if (amount.scale() < 0) amount.setScale(0) else amount, currency)
+        }
 
         /** Zero in the given currency — a common starting point for a fold/reduce over a list of [Money]. */
         fun zero(currency: CurrencyCode): Money = Money(BigDecimal.ZERO, currency)

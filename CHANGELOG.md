@@ -93,6 +93,13 @@ once the first tagged release ships.
 - `Money.split(parts, scale, remainder)` cuts an amount into shares that sum to it
   exactly: each share is the amount divided by `parts`, truncated toward zero at
   `scale`, and `SplitRemainder.FIRST`, `LAST` or `SPREAD` says where the rest goes.
+- Smaller `Money` helpers for accounting code: `signum`; `requireCurrency(expected)`;
+  `hasMoreDecimalsThanCurrency()`; `amountExact(scale)` (padded, never rounded);
+  `amountInUnitsOf(step)` and its inverse `Money.ofUnits(units, step, currency)` for
+  amounts stated in thousands; `div(divisor: Long, scale, rounding)`; precision forms
+  `div(divisor, MathContext)` and `ratioTo(other, MathContext)`; and
+  `ResultSet.getMoney(amountColumn, currency)`/`getMoneyOrNull(amountColumn, currency)`
+  for a column whose currency the schema fixes.
 
 ### Fixed
 

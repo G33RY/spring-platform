@@ -47,6 +47,7 @@ Money(BigDecimal("1.10"), CurrencyCode.USD) == Money(BigDecimal("1.1"), Currency
 val orderTotal = lineItems.map { it.price }.sum(CurrencyCode.USD)  // empty list -> 0 USD
 val refund = Money(BigDecimal("-12.50"), CurrencyCode.EUR)
 refund.isNegative   // true; also isZero, isPositive
+refund.signum       // -1 (0 for zero, 1 for positive)
 refund.abs()        // 12.50 EUR
 
 val cheapest = prices.min()           // Comparable: min(), max(), minOf(a, b), maxOf(a, b)
@@ -57,6 +58,23 @@ val capped = minOf(claimed, limit)
 `CurrencyMismatchException` if any element is in another currency. `min`/`max` need no
 `Money`-specific helper: they go through `compareTo`, which throws the same exception
 across currencies. `Money.zero(currency)` is still there for a hand-written fold.
+
+### Checking the currency and the precision
+
+```kotlin
+fun assessVat(base: Money): Money {
+    base.requireCurrency(CurrencyCode.HUF)   // CurrencyMismatchException "Expected HUF, was EUR"
+    // ...
+}
+
+Money(BigDecimal("10.005"), CurrencyCode.EUR).hasMoreDecimalsThanCurrency()   // true
+Money(BigDecimal("10.500"), CurrencyCode.EUR).hasMoreDecimalsThanCurrency()   // false: trailing zeros don't count
+```
+
+`requireCurrency` returns the amount, so it also works inline. `hasMoreDecimalsThanCurrency`
+compares the amount's significant fraction digits with the ISO minor unit, e.g. to flag an
+invoice line that can't be paid as written; like `scaledToCurrency` it throws
+`money.no_minor_unit` for a currency without one.
 
 ### Parsing at a boundary
 
@@ -192,6 +210,14 @@ Money(BigDecimal("-1500"), CurrencyCode.HUF)
   The value stays in the currency's units and gets the step's scale, so a step of
   `1000` gives a whole-unit amount like `2000`, never `2E+3`. A step that is not
   positive is rejected.
+- `amountExact(scale)` returns the amount at exactly `scale` fraction digits, padding
+  with zeros (`1234.5` at scale 2 is `1234.50`), for a format that demands a fixed
+  scale. It never rounds: more significant digits than `scale` throw
+  `IllegalArgumentException`.
+- `amountInUnitsOf(step)` counts whole steps: `25000 HUF` in thousands is `25`, the
+  number a return line in thousands of forints holds. It never rounds either; round with
+  `roundedToStep` first if the amount may not be a multiple. `Money.ofUnits(units, step,
+  currency)` goes back: `ofUnits(BigDecimal("25"), BigDecimal("1000"), HUF)` is `25000 HUF`.
 - Remember `RoundingMode` semantics on negative amounts: `HALF_UP` and `DOWN` are
   symmetric around zero (`-1500` → `-2000`, `-1999` → `-1000` respectively); `FLOOR`
   and `CEILING` are not. `HALF_EVEN` rounds an exact half to the even neighbour
@@ -216,7 +242,19 @@ val share = taxableTurnover.ratioTo(totalTurnover, 4, RoundingMode.HALF_UP)  // 
 val deductible = (inputVat * share).roundedTo(0, RoundingMode.HALF_UP)
 ```
 
-Dividing by zero (in either method) throws `PlatformException(MoneyError.DIVISION_BY_ZERO)`
+Both also come in a precision form, for an intermediate value you round again later.
+`MathContext` counts significant digits, not fraction digits:
+
+```kotlin
+val daily = yearly.div(BigDecimal(365), MathContext.DECIMAL64)          // 16 significant digits
+val share = taxableTurnover.ratioTo(totalTurnover, MathContext.DECIMAL64)
+val perDay = yearly.div(ChronoUnit.DAYS.between(start, end), 2, RoundingMode.HALF_UP) // Long divisor
+```
+
+`MathContext.UNLIMITED` throws `ArithmeticException` for a quotient that doesn't
+terminate (`1 / 3`), so give it a finite precision.
+
+Dividing by zero (in any of these methods) throws `PlatformException(MoneyError.DIVISION_BY_ZERO)`
 (`money.division_by_zero`, 500: a programming error, not bad input). `ratioTo` across
 currencies throws `CurrencyMismatchException`. `div` rounds one quotient; to share an
 amount out without losing a unit, use `split`.
@@ -433,6 +471,9 @@ With `JdbcClient`, bind the two parts by name and read with `getMoney`:
   400 `money.unknown_currency`).
 - `ResultSet.getMoneyOrNull(amountColumn, currencyColumn)` returns `null` when both
   columns are `NULL`, and throws if only one is.
+- `ResultSet.getMoney(amountColumn, currency)` and `getMoneyOrNull(amountColumn,
+  currency)` read a column whose currency the schema fixes (`net_huf`) with that
+  `CurrencyCode`, so no currency column is needed.
 
 ## Migrating from 0.9.x
 
@@ -500,6 +541,9 @@ do.
 | `roundedToStep` with a step ≤ 0 | `IllegalArgumentException` |
 | `ExchangeRate` with a rate ≤ 0, a unit < 1, or `from == to` with a rate other than its unit | `IllegalArgumentException` |
 | `split` with fewer than 1 part, a negative scale, or `SPREAD` on an amount finer than the scale | `IllegalArgumentException` |
+| `amountExact` with more digits than the scale; `amountInUnitsOf` on an amount that is not a multiple | `IllegalArgumentException` |
+| `requireCurrency` with another currency | `CurrencyMismatchException` |
+| `hasMoreDecimalsThanCurrency` on a currency with no minor unit | `PlatformException(MoneyError.NO_MINOR_UNIT)`, 500 |
 | `getMoney` on a `NULL` column or unknown stored code | `IllegalStateException` |
 
 There is **no implicit rounding and no scale normalization**. `10.00 * 3` naturally
