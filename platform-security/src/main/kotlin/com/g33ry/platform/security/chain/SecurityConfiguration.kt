@@ -2,6 +2,8 @@ package com.g33ry.platform.security.chain
 
 import com.g33ry.platform.security.PlatformSecurityProperties
 import com.g33ry.platform.security.edge.EdgeJwtCustomizer
+import com.g33ry.platform.security.error.ProblemDetailCorsProcessor
+import com.g33ry.platform.web.error.Problems
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -16,7 +18,10 @@ import org.springframework.security.web.access.AccessDeniedHandler
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
+import org.springframework.web.cors.CorsProcessor
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
+import org.springframework.web.filter.CorsFilter
+import tools.jackson.databind.json.JsonMapper
 
 /**
  * ONE chain, in every environment, for every edge. Nothing in here is
@@ -77,6 +82,9 @@ class SecurityConfiguration {
     /** Chain 2: the API. Header-authenticated, stateless, default-deny. */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE + 1)
+    // A @Bean method's parameters are the chain's injected collaborators; grouping them
+    // into a holder type would only hide what the chain depends on.
+    @Suppress("LongParameterList")
     fun apiChain(
         http: HttpSecurity,
         // required: no bean (no edge selected), no boot.
@@ -84,6 +92,8 @@ class SecurityConfiguration {
         properties: PlatformSecurityProperties,
         authEntryPoint: AuthenticationEntryPoint,
         accessDeniedHandler: AccessDeniedHandler,
+        problems: Problems,
+        objectMapper: JsonMapper,
     ): SecurityFilterChain =
         http
             // Safe ONLY because authentication is a header the browser never adds by
@@ -94,7 +104,7 @@ class SecurityConfiguration {
                 it.contentSecurityPolicy { csp -> csp.policyDirectives("default-src 'none'") }
                 it.httpStrictTransportSecurity { hsts -> hsts.includeSubDomains(true) }
                 it.frameOptions { frame -> frame.deny() }
-            }.cors { it.configurationSource(corsConfigurationSource(properties.cors)) }
+            }.addFilter(corsFilter(properties.cors, ProblemDetailCorsProcessor(problems, objectMapper)))
             .authorizeHttpRequests {
                 // Default-deny: a new endpoint is closed until someone opens it. The
                 // failure mode of forgetting is a support ticket, not a breach.
@@ -110,6 +120,13 @@ class SecurityConfiguration {
                 it.authenticationEntryPoint(authEntryPoint)
                 it.accessDeniedHandler(accessDeniedHandler)
             }.build()
+
+    // A CorsFilter of our own rather than http.cors { }: CorsConfigurer offers no way to
+    // set the CorsProcessor, and the default one answers a rejection in plain text.
+    private fun corsFilter(
+        cors: PlatformSecurityProperties.Cors,
+        processor: CorsProcessor,
+    ): CorsFilter = CorsFilter(corsConfigurationSource(cors)).apply { setCorsProcessor(processor) }
 
     private fun corsConfigurationSource(cors: PlatformSecurityProperties.Cors): CorsConfigurationSource {
         val configuration =

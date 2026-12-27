@@ -75,6 +75,9 @@ once the first tagged release ships.
   `org.testcontainers.postgresql.PostgreSQLContainer` package, and `RestTestClient` with
   `@AutoConfigureRestTestClient` in place of `TestRestTemplate`, which Boot 4.2
   deprecates.
+- A cross-origin request the API chain's CORS configuration rejects is now a
+  `403` problem with `code` `request.cors_rejected`, not Spring's plain-text
+  `Invalid CORS request`.
 
 ## [0.9.0] - 2026-10-03
 

@@ -412,6 +412,19 @@ inside your own implementation if the lookup is expensive. `ClaimsPrincipalConve
 is `final`; only `extractPrincipal` is overridable per edge. See
 [Authentication](../guides/authentication.md).
 
+### `com.g33ry.platform.security.error`
+
+```kotlin
+enum class SecurityError : ErrorType {
+    CORS_REJECTED, // "request.cors_rejected", 403
+}
+class ProblemDetailCorsProcessor(problems: Problems, objectMapper: JsonMapper) : DefaultCorsProcessor
+```
+`ProblemDetailCorsProcessor` is the API chain's CORS processor: Spring's checks, with a
+rejection written as a `SecurityError.CORS_REJECTED` problem through `ProblemResponses`.
+`ProblemDetailAuthEntryPoint` and `ProblemDetailAccessDeniedHandler` write the
+`auth.unauthorized`/`auth.forbidden` problems the same way.
+
 ### `com.g33ry.platform.security.schema`
 
 Same shape as `platform-web`'s — `SchemaManagement` enum,

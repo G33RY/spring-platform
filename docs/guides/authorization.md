@@ -145,6 +145,12 @@ platform:
 `allowed-origins` defaults to an empty list — meaning no cross-origin browser access is
 configured until you set it.
 
+A cross-origin request from an origin that is not allowed (or with a method or header
+that is not) gets a `403` problem with `code` `request.cors_rejected`
+(`SecurityError.CORS_REJECTED`), written by `ProblemDetailCorsProcessor`. "Cross-origin"
+is judged against the origin the application sees, so behind a proxy configure
+`server.forward-headers-strategy` or the browser's own origin looks foreign too.
+
 ## Management port
 
 The management chain (Actuator, on `management.server.port`) is evaluated **first**,
