@@ -8,6 +8,150 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28
+
+### Changed
+
+- **Breaking**: the library now targets Spring Boot 4.2.1 (up from 4.1.1) and Kotlin
+  2.5.0 (up from 2.3.21), and is compiled to Java 25 bytecode (up from 24), so it needs
+  a Java 25 runtime. Through Boot 4.2.1 that means Spring Framework 7.1, Spring Security
+  7.2, Jackson 3.1.9, Micrometer 1.18, HikariCP 7.1, Flyway 12.11 and PostgreSQL driver
+  42.7.15. Applications still on Boot 4.1 should stay on 0.9.0.
+- The published modules carry `org.jetbrains.kotlin:kotlin-bom:2.5.0` as a platform
+  dependency, so `kotlin-reflect` resolves to the same version as `kotlin-stdlib` instead
+  of Boot's older managed version.
+- An idempotency payload mismatch is still `422`; the filter now names it with
+  `HttpStatus.UNPROCESSABLE_CONTENT` (Spring Framework 7.1 deprecates
+  `UNPROCESSABLE_ENTITY`). The response does not change.
+- `Money` now serializes as `{"amount":"10.00","currency":"EUR"}` (an object with the
+  amount as a string) wherever `platform-web` is on the classpath, through the new
+  `platformMoneyJacksonModule` bean. Before, a `Money` returned directly was written as a
+  bean with a numeric amount. This applies to everything Boot's `JsonMapper` writes,
+  including JSON an application stores or hashes. A DTO carrying `amount: String` and
+  `currency: CurrencyCode` has the same wire shape and can be replaced by `Money`;
+  `platform.web.json.money.enabled=false` keeps the old shape.
+- `CurrencyMismatchException` exposes `left` and `right` and takes an optional message.
+- **Breaking**: the scalar `platform.clock` property is replaced by
+  `platform.clock.zone` (a `ZoneId`, default `UTC`; `PlatformClockProperties`). The
+  default `Clock` bean is `Clock.system(zone)`, so `LocalDate.now(clock)` gives the
+  local business date of, say, `Europe/Budapest`. `platform.clock=system` and the
+  "any other value drops the default bean" switch are gone, and a leftover value now
+  refuses to boot instead of being ignored. Declare your own `Clock` bean for a
+  different clock.
+- `MutableClock` keeps its zone: `reset()` returns to the system clock in the same
+  zone, and `fixedAt(instant)` defaults to the current zone rather than UTC.
+
+### Added
+
+- `ProblemDetailLocalizer` (`problemDetailLocalizer` bean): translates a problem's `detail`
+  into the request's locale for every problem built from an `ErrorType`, including
+  `PlatformException`s, the framework's own errors, the `Idempotency-Key` filter's
+  problems and the 401/403 handlers. The default keeps the English text.
+- `Problems.of(type: ErrorType, locale, detail, properties, status)`, and the
+  `FrameworkError` and `IdempotencyError` enums naming the codes the framework renders.
+  `FrameworkExceptionHandler`'s handler methods now take the request `Locale`.
+- `Money.roundedTo(scale, rounding)` and `Money.roundedToStep(step, rounding)` round to
+  a rule's unit rather than the ISO minor unit (whole forints, thousands of forints).
+  Neither has a default rounding mode.
+- `Money.div(divisor, scale, rounding)` (with `BigDecimal` and `Int` divisors) and
+  `Money.ratioTo(other, scale, rounding)`. A zero divisor throws
+  `PlatformException(MoneyError.DIVISION_BY_ZERO)` (`money.division_by_zero`, 500).
+- `ExchangeRate(from, to, rate, unit = 1)` and `Money.convert(rate)`, the explicit,
+  unrounded currency conversion (`amount * rate / unit`). A rate quoted per 100 units
+  goes in as published with `unit = 100`; equality compares the value per unit. A rate
+  from another currency throws `CurrencyMismatchException`.
+- `Iterable<Money>.sum(currency)`, `Money.isZero`/`isPositive`/`isNegative` and
+  `Money.abs()`.
+- `PreparedStatement.setMoney` and `ResultSet.getMoney`/`getMoneyOrNull`, for an amount
+  stored as a `numeric` column plus a `char(3)` currency column.
+- `MoneyJacksonModule` in `platform-web` (`com.g33ry.platform.web.json`), registered
+  by default and switched off with `platform.web.json.money.enabled=false`.
+- `platform.security.csrf.same-origin` runs a new `SameOriginFilter` on the API chain:
+  a state-changing request a browser sent from another site (by `Sec-Fetch-Site`, else
+  `Origin` against `Host`) is a `403` problem with `code` `request.cross_site_rejected`;
+  origins in `platform.security.cors.allowed-origins` pass. Unset, it is on for the
+  `cloudflare` and `composite` edges, where Cloudflare Access turns the browser's
+  `CF_Authorization` cookie into the authentication header, so a cross-site request
+  could arrive authenticated. The code comments that called those edges CSRF-safe
+  because "the browser never adds the header" are corrected.
+- `platform.security.api.path-patterns` (default `/**`) narrows the API chain to the
+  given paths, so an application can serve the rest, such as an SPA that needs its own
+  `Content-Security-Policy`, from a `SecurityFilterChain` of its own at the default
+  order. If no such chain exists, the application refuses to boot.
+  `platform.security.api.public-paths` opens paths inside the API chain without
+  authentication, keeping its security headers.
+- `ETagSupport.requireIfMatch(request, version, required = true)` rejects a request
+  without `If-Match` with `428 Precondition Required` (`ETagRequiredException`,
+  `code` `web.etag.if_match_required`, with `expectedETag`). The default stays
+  `required = false`, which treats a missing header as unconditional.
+- `platform.web.idempotency.purge.enabled` (default `false`) registers
+  `IdempotencyKeyPurger`, which deletes expired `idempotency_keys` rows once at startup
+  and then every `purge.interval` (default `1h`), after `purge.retention` (default `0s`).
+  It uses the application's `Clock`, deletes in batches of 1,000 with
+  `FOR UPDATE SKIP LOCKED` (at most 100,000 per run), and logs a failed run without
+  ending the schedule.
+- `Money.split(parts, scale, remainder)` cuts an amount into shares that sum to it
+  exactly: each share is the amount divided by `parts`, truncated toward zero at
+  `scale`, and `SplitRemainder.FIRST`, `LAST` or `SPREAD` says where the rest goes.
+- Smaller `Money` helpers for accounting code: `signum`; `requireCurrency(expected)`;
+  `hasMoreDecimalsThanCurrency()`; `amountExact(scale)` (padded, never rounded);
+  `amountInUnitsOf(step)` and its inverse `Money.ofUnits(units, step, currency)` for
+  amounts stated in thousands; `div(divisor: Long, scale, rounding)`; precision forms
+  `div(divisor, MathContext)` and `ratioTo(other, MathContext)`; and
+  `ResultSet.getMoney(amountColumn, currency)`/`getMoneyOrNull(amountColumn, currency)`
+  for a column whose currency the schema fixes.
+
+### Fixed
+
+- Spring MVC's request errors that implement `ErrorResponse` without extending
+  `ErrorResponseException` no longer fall through to the 500 catch-all. An unknown route
+  is `404 request.not_found`, a wrong method `405 request.method_not_allowed` (with
+  `Allow`), an unsupported content type `415 request.unsupported_media_type`, an
+  unsatisfiable `Accept` `406 request.not_acceptable`, a missing parameter or header
+  `400 request.missing_parameter`/`request.missing_header`, and a path variable or
+  parameter of the wrong type `400 request.invalid_parameter`. Any other `ErrorResponse`
+  keeps its status and headers as `request.rejected`; a 5xx one no longer shows its
+  detail.
+- A problem written by a filter (the `Idempotency-Key` filter's 400/409/422) now has
+  `Content-Type: application/problem+json;charset=UTF-8`. It was sent as ISO-8859-1.
+  Every filter-level writer, including the 401/403 handlers, now goes through the new
+  `ProblemResponses.write`.
+- `docs/operations.md` and the observability guide named `spring-boot-starter-aop` as the
+  dependency `@Observed` needs; since Boot 4 it is `spring-boot-starter-aspectj`.
+- The testing guide's integration-test pattern now uses Testcontainers 2.x module names
+  (`testcontainers-postgresql`, `testcontainers-junit-jupiter`), the
+  `org.testcontainers.postgresql.PostgreSQLContainer` package, and `RestTestClient` with
+  `@AutoConfigureRestTestClient` in place of `TestRestTemplate`, which Boot 4.2
+  deprecates.
+- A cross-origin request the API chain's CORS configuration rejects is now a
+  `403` problem with `code` `request.cors_rejected`, not Spring's plain-text
+  `Invalid CORS request`.
+- The schema-migrations guide and troubleshooting now say that an application whose
+  own Flyway migrations start at `V1` needs `spring.flyway.baseline-version: 0` next to
+  `baseline-on-migrate: true`. With the default baseline version `1`, the library's
+  tables make the application's Flyway baseline on a fresh database and silently skip
+  its `V1`.
+- The published POMs of all four modules now give every dependency an explicit version.
+  Dependencies whose version came from the Spring Boot BOM (`nimbus-jose-jwt`,
+  `jackson-databind`, the Boot modules, ...) were published without one and resolved
+  only for a consumer that applied the same BOM import. The resolved versions are now
+  written into the POM and the Gradle module metadata, and the build's
+  `verifyPomDependencyVersions` check (part of `check`) fails if one goes missing.
+
+### Documentation
+
+- [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md) is rewritten
+  for this baseline: Spring Boot 4.2.1, Kotlin 2.5.0, Java 25, Jackson 3, Spring Modulith
+  2.2, jOOQ 3.21, Flyway 12, PostgreSQL 18 and spring-platform 0.10.0. It no longer uses
+  durable-tasks. Recurring work is a `ScheduledJob` run by a project-owned `JobRunner`
+  (a Postgres advisory lock so one instance runs it at a time, a `job_run` row per run,
+  a timeout, metrics and alert rules). Work that must be retried is a database row with
+  an attempt count and `next_attempt_at`. Cross-module events use Modulith's JDBC
+  registry with staleness limits, a resubmission job and abandonment alerts. The local
+  and test profiles switch off OTLP metrics export, so a project without a collector
+  does not log a failed push every minute. The other pages, ADR 0001 and AGENTS.md no
+  longer refer to durable-tasks.
+
 ## [0.9.0] - 2026-10-03
 
 ### Changed
@@ -240,7 +384,7 @@ once the first tagged release ships.
 - `platform-security`: the management chain's allow-list is now configurable via
   `platform.security.management.permitted-endpoints` (default `health`, `info`,
   `prometheus` — unchanged behaviour when unset), so a project can expose an
-  additional Actuator endpoint (e.g. `durabletasks`) on the management port without
+  additional Actuator endpoint (e.g. `metrics`) on the management port without
   replacing the whole security chain. See README's "Management port" section.
 
 ## [0.1.0] - 2026-08-28

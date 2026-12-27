@@ -40,7 +40,7 @@ management:
 platform:
   security:
     management:
-      permitted-endpoints: [health, info, prometheus, durabletasks]
+      permitted-endpoints: [health, info, prometheus, metrics]
 ```
 
 Widening this list is an operator decision, made only for a deployment where the
@@ -54,7 +54,7 @@ network restriction genuinely holds.
 | --- | --- | --- |
 | Every meter, tagged `environment=<platform.environment>` | `platformCommonTags` | Filter/group dashboards by deployment environment. |
 | `http.server.requests` | `httpServerRequestsSloCustomizer` + Boot's own web metrics | Histogram buckets at 100ms/500ms/2s in addition to whatever `management.metrics.distribution.*` you've configured — build an SLO burn-rate alert directly off these buckets. |
-| Any `@Observed`-annotated method | `ObservedAspect` (requires `spring-boot-starter-aop` on your classpath) | Per-operation timing/count, independent of the HTTP layer. |
+| Any `@Observed`-annotated method | `ObservedAspect` (requires `spring-boot-starter-aspectj` on your classpath) | Per-operation timing/count, independent of the HTTP layer. |
 
 No idempotency-specific or schema-specific metrics are emitted by this library — instrument
 those yourself if you need them (e.g. count `409`/`422` responses via
@@ -105,7 +105,7 @@ curl http://internal-host:8081/actuator/env
 | Boot fails with `platform.security.edge must be set to one of: [...]` | A deployment's config is missing `platform.security.edge`. Fix the config; do not default it to `local` in a real environment — `EdgeConfigurationGuard` will refuse anyway. |
 | `/actuator/health` returns `401` from your load balancer's readiness probe | Check `platform.security.management.permitted-endpoints` — an accidentally empty list denies everything, including `health`. |
 | A client reports "my retried request got a different result" | Check whether they varied the request body under the same `Idempotency-Key` — that's a `422`, by design (payload-mismatch protection), not a bug. |
-| `idempotency_keys` table growing unbounded | This library only evicts a row lazily, when the *same* scope is retried after expiry. Build your own scheduled bulk delete against `idx_idempotency_expires_at` — see [Idempotency: purge responsibility](guides/idempotency.md#purge-responsibility). |
+| `idempotency_keys` table growing unbounded | Without the scheduled purge a row is evicted only when the *same* scope is retried after expiry. Set `platform.web.idempotency.purge.enabled=true` — see [Idempotency: purging expired keys](guides/idempotency.md#purging-expired-keys). A `WARN` "Purging expired idempotency keys failed" means a run failed and will be retried. |
 | A caller with a valid, verified token still gets `401` | They authenticated at the edge but aren't provisioned — your `PrincipalDirectory` returned `null`. Check your user/service-account store, not the token. |
 | A caller gets `403` on an endpoint they should have access to | `PermissionRegistry` would have refused to boot if the authority were undeclared — so the caller's `AppPrincipal.authorities` (from your `PrincipalDirectory`) doesn't include the required one. Check role assignment, not the library. |
 

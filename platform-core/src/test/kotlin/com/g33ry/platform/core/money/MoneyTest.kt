@@ -53,7 +53,7 @@ class MoneyTest {
 
     @Test
     fun `cross-currency comparison throws`() {
-        assertThatThrownBy { Money(BigDecimal.TEN, usd) < Money(BigDecimal.TEN, eur) }
+        assertThatThrownBy { val _ = Money(BigDecimal.TEN, usd) < Money(BigDecimal.TEN, eur) }
             .isInstanceOf(CurrencyMismatchException::class.java)
     }
 

@@ -5,20 +5,19 @@ import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.http.HttpEntity
-import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.containers.PostgreSQLContainer
+import org.springframework.test.web.servlet.client.EntityExchangeResult
+import org.springframework.test.web.servlet.client.RestTestClient
+import org.springframework.test.web.servlet.client.returnResult
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
 import java.util.UUID
 
 /**
@@ -27,12 +26,12 @@ import java.util.UUID
  * docs/guides/observability.md.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("local")
 @Testcontainers
 class OrdersControllerTest {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var client: RestTestClient
 
     @Autowired
     private lateinit var localTokenMinter: LocalTokenMinter
@@ -40,80 +39,67 @@ class OrdersControllerTest {
     @Autowired
     private lateinit var meterRegistry: MeterRegistry
 
-    private fun jsonHeaders(token: String): HttpHeaders =
-        HttpHeaders().apply {
-            setBearerAuth(token)
-            contentType = MediaType.APPLICATION_JSON
-        }
+    private fun charge(
+        orderId: String,
+        token: String,
+        body: String,
+        idempotencyKey: String?,
+    ): EntityExchangeResult<String> =
+        client
+            .post()
+            .uri("/api/v1/orders/{id}/charge", orderId)
+            .headers { headers ->
+                headers.setBearerAuth(token)
+                idempotencyKey?.let { headers.set("Idempotency-Key", it) }
+            }.contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .exchange()
+            .returnResult<String>()
 
     @Test
     fun `a retry with the same key and body replays the original response`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
-        val body = HttpEntity("""{"amount":1000}""", headers)
+        val key = UUID.randomUUID().toString()
 
-        val first = restTemplate.exchange("/api/v1/orders/1/charge", HttpMethod.POST, body, String::class.java)
-        assertThat(first.statusCode).isEqualTo(HttpStatus.OK)
+        val first = charge("1", token, """{"amount":1000}""", key)
+        assertThat(first.status).isEqualTo(HttpStatus.OK)
 
-        val second = restTemplate.exchange("/api/v1/orders/1/charge", HttpMethod.POST, body, String::class.java)
-        assertThat(second.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(second.headers.getFirst("Idempotent-Replayed")).isEqualTo("true")
-        assertThat(second.body).isEqualTo(first.body)
+        val second = charge("1", token, """{"amount":1000}""", key)
+        assertThat(second.status).isEqualTo(HttpStatus.OK)
+        assertThat(second.responseHeaders.getFirst("Idempotent-Replayed")).isEqualTo("true")
+        assertThat(second.responseBody).isEqualTo(first.responseBody)
     }
 
     @Test
     fun `the same key with a different body is rejected as a payload mismatch`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
+        val key = UUID.randomUUID().toString()
 
-        restTemplate.exchange(
-            "/api/v1/orders/2/charge",
-            HttpMethod.POST,
-            HttpEntity("""{"amount":1000}""", headers),
-            String::class.java,
-        )
-        val second =
-            restTemplate.exchange(
-                "/api/v1/orders/2/charge",
-                HttpMethod.POST,
-                HttpEntity("""{"amount":2000}""", headers),
-                String::class.java,
-            )
+        charge("2", token, """{"amount":1000}""", key)
+        val second = charge("2", token, """{"amount":2000}""", key)
 
-        assertThat(second.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
-        assertThat(second.body).contains("request.idempotency_payload_mismatch")
+        assertThat(second.status).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
+        assertThat(second.responseBody).contains("request.idempotency_payload_mismatch")
     }
 
     @Test
     fun `a missing Idempotency-Key header is rejected`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val response =
-            restTemplate.exchange(
-                "/api/v1/orders/3/charge",
-                HttpMethod.POST,
-                HttpEntity("""{"amount":1000}""", jsonHeaders(token)),
-                String::class.java,
-            )
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
-        assertThat(response.body).contains("request.idempotency_key_required")
+        val response = charge("3", token, """{"amount":1000}""", idempotencyKey = null)
+
+        assertThat(response.status).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.responseBody).contains("request.idempotency_key_required")
     }
 
     @Test
     fun `a caller without the charge authority is forbidden`() {
         val token = localTokenMinter.mintForService("reporting-service")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
 
-        val response =
-            restTemplate.exchange(
-                "/api/v1/orders/4/charge",
-                HttpMethod.POST,
-                HttpEntity("""{"amount":1000}""", headers),
-                String::class.java,
-            )
+        val response = charge("4", token, """{"amount":1000}""", UUID.randomUUID().toString())
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
-        assertThat(response.body).contains("auth.forbidden")
+        assertThat(response.status).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.responseBody).contains("auth.forbidden")
         // @HasAuthority is method security: the denial is an AccessDeniedException thrown
         // inside the controller call, rendered by FrameworkExceptionHandler.onDenied() -
         // not by this app's CustomAccessDeniedConfiguration override, which only applies
@@ -126,45 +112,58 @@ class OrdersControllerTest {
         val token = localTokenMinter.mintForHuman("demo@example.com")
 
         val response =
-            restTemplate.exchange(
-                "/api/v1/orders/does-not-exist",
-                HttpMethod.GET,
-                HttpEntity<Void>(jsonHeaders(token)),
-                String::class.java,
-            )
+            client
+                .get()
+                .uri("/api/v1/orders/does-not-exist")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        assertThat(response.body).contains("orders.not_found").contains("does-not-exist")
+        assertThat(response.status).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(response.responseBody).contains("orders.not_found").contains("does-not-exist")
+    }
+
+    @Test
+    fun `an unknown route and a wrong method keep their status and get a code`() {
+        val token = localTokenMinter.mintForHuman("demo@example.com")
+
+        val unknown =
+            client
+                .get()
+                .uri("/api/v1/no-such-endpoint")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
+        val wrongMethod =
+            client
+                .delete()
+                .uri("/api/v1/orders/1/charge")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
+
+        assertThat(unknown.status).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(unknown.responseBody).contains("request.not_found")
+        assertThat(wrongMethod.status).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED)
+        assertThat(wrongMethod.responseBody).contains("request.method_not_allowed")
+        assertThat(wrongMethod.responseHeaders.getFirst("Allow")).contains("POST")
     }
 
     @Test
     fun `charging a non-positive amount is rejected with the overridden error message`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
 
-        val response =
-            restTemplate.exchange(
-                "/api/v1/orders/5/charge",
-                HttpMethod.POST,
-                HttpEntity("""{"amount":0}""", headers),
-                String::class.java,
-            )
+        val response = charge("5", token, """{"amount":0}""", UUID.randomUUID().toString())
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
-        assertThat(response.body).contains("orders.invalid_amount").contains("Charge amount must be positive")
+        assertThat(response.status).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
+        assertThat(response.responseBody).contains("orders.invalid_amount").contains("Charge amount must be positive")
     }
 
     @Test
     fun `a charge is observed as an orders_charge timer`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
 
-        restTemplate.exchange(
-            "/api/v1/orders/6/charge",
-            HttpMethod.POST,
-            HttpEntity("""{"amount":1000}""", headers),
-            String::class.java,
-        )
+        charge("6", token, """{"amount":1000}""", UUID.randomUUID().toString())
 
         assertThat(meterRegistry.find("orders.charge").timer()).isNotNull()
     }

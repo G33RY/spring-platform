@@ -69,10 +69,10 @@ endpoint):
     fun charge(
 ```
 
-**Requires AspectJ weaving** — add `spring-boot-starter-aop` (or `aspectjweaver`) to
+**Requires AspectJ weaving** — add `spring-boot-starter-aspectj` (or `aspectjweaver`) to
 your application; `platform-observability` itself only depends on it `compileOnly`, so
 it is not pulled in transitively (this is exactly why `examples/single-tenant`'s own
-`build.gradle.kts` adds `libs.spring.boot.starter.aop` explicitly). Without it, this
+`build.gradle.kts` adds `libs.spring.boot.starter.aspectj` explicitly). Without it, this
 bean simply never registers (no error).
 
 ## The request-context MDC filter
@@ -137,7 +137,7 @@ Boot's own tracing-aware logging support sets those) — this filter adds everyt
 | Property | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `platform.environment` | `String` | `local` | The `environment` common metric tag. |
-| `platform.clock` | `String` | `system` | See [Clock discipline](clock.md). |
+| `platform.clock.zone` | `ZoneId` | `UTC` | Zone of the `Clock` bean. See [Clock discipline](clock.md). |
 
 No property governs the SLO buckets, `ObservedAspect`, or the MDC filter — override the
 relevant bean if you need different behavior.

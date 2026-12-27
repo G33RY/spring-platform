@@ -72,10 +72,11 @@ platform:
 ```
 
 Cloudflare Access does **not** use `Authorization: Bearer`. It signs a JWT into the
-`Cf-Access-Jwt-Assertion` header (and, for browser navigation, a `CF_Authorization`
-cookie — deliberately **not** read by this library: a cookie-authenticated request is
-one the browser sends cross-site, and this chain runs with CSRF disabled. A browser
-front end reads the cookie itself and forwards it as the header). The decoder validates
+`Cf-Access-Jwt-Assertion` header. For a browser it also sets a `CF_Authorization`
+cookie, which this library never reads — but the Access edge does: it validates the
+cookie and adds the header to every request that carries it, including one a foreign
+page makes the browser send. That is why the API chain runs a same-origin check by
+default on this edge (see [Authorization](authorization.md#cross-site-requests)). The decoder validates
 the token's issuer (`https://{team-domain}`) against Access's own JWKS
 (`{issuer}/cdn-cgi/access/certs`) and requires `aud-tag` in the token's `aud` claim.
 
@@ -379,18 +380,22 @@ provisioned." `403` covers: valid, provisioned, but missing the required authori
 
 The real test from [`SingleTenantApplicationTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt#L33-L43 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt#L31-L45 -->
 ```kotlin
     @Test
     fun `boots and serves the greeting endpoint for an authorized principal`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = HttpHeaders().apply { setBearerAuth(token) }
 
         val response =
-            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+            client
+                .get()
+                .uri("/api/v1/greeting")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).contains("demo@example.com")
+        assertThat(response.status).isEqualTo(HttpStatus.OK)
+        assertThat(response.responseBody).contains("demo@example.com")
     }
 ```
 

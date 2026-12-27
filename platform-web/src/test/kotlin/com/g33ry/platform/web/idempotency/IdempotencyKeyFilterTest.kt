@@ -1,6 +1,7 @@
 package com.g33ry.platform.web.idempotency
 
 import com.g33ry.platform.observability.test.MutableClock
+import com.g33ry.platform.web.error.ProblemDetailLocalizer
 import com.g33ry.platform.web.error.Problems
 import io.micrometer.tracing.Tracer
 import io.mockk.every
@@ -22,12 +23,13 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.context.support.StaticWebApplicationContext
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
 import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 import java.time.Instant
+import java.util.Locale
 
 @RestController
 @RequestMapping("/orders")
@@ -144,6 +146,34 @@ class IdempotencyKeyFilterTest {
     }
 
     @Test
+    fun `a problem the filter writes is UTF-8 problem JSON`() {
+        val response = MockHttpServletResponse()
+
+        newFilter().doFilter(MockHttpServletRequest("POST", "/orders/1/charge"), response, controllerChain())
+
+        assertThat(response.contentType).isEqualTo("application/problem+json;charset=UTF-8")
+        assertThat(response.characterEncoding).isEqualTo("UTF-8")
+    }
+
+    @Test
+    fun `a problem the filter writes is localized for the request's locale and survives as UTF-8`() {
+        val localizer =
+            ProblemDetailLocalizer { type, _, locale ->
+                val hungarian = locale.language == "hu" && type == IdempotencyError.KEY_REQUIRED
+                if (hungarian) "Az Idempotency-Key kötelező" else null
+            }
+        val request = MockHttpServletRequest("POST", "/orders/1/charge")
+        request.addPreferredLocale(Locale.forLanguageTag("hu"))
+        val response = MockHttpServletResponse()
+
+        newFilter(localizer).doFilter(request, response, controllerChain())
+
+        val body = JsonMapper().readTree(response.contentAsByteArray)
+        assertThat(body["detail"].stringValue()).isEqualTo("Az Idempotency-Key kötelező")
+        assertThat(body["properties"]["code"].stringValue()).isEqualTo("request.idempotency_key_required")
+    }
+
+    @Test
     fun `a missing key on an endpoint that does not require one proceeds normally`() {
         val response = MockHttpServletResponse()
         val request = MockHttpServletRequest("POST", "/orders/1/note")
@@ -257,10 +287,10 @@ class IdempotencyKeyFilterTest {
             response.outputStream.write(body.toByteArray())
         }
 
-    private fun newFilter(): IdempotencyKeyFilter {
+    private fun newFilter(localizer: ProblemDetailLocalizer = ProblemDetailLocalizer.DEFAULT): IdempotencyKeyFilter {
         val tracerProvider = mockk<ObjectProvider<Tracer>>()
         every { tracerProvider.ifAvailable } returns null
-        val problems = Problems(clock, tracerProvider)
+        val problems = Problems(clock, tracerProvider, localizer)
         // A bare JsonMapper() suffices: Jackson 3's databind has java.time support
         // (needed for the Instant "timestamp" property Problems.of sets) built in.
         val objectMapper = JsonMapper()

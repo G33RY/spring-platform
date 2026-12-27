@@ -4,28 +4,26 @@ import com.g33ry.platform.security.edge.LocalTokenMinter
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.http.HttpEntity
-import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.containers.PostgreSQLContainer
+import org.springframework.test.web.servlet.client.RestTestClient
+import org.springframework.test.web.servlet.client.returnResult
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("local")
 @Testcontainers
 class SingleTenantApplicationTest {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var client: RestTestClient
 
     @Autowired
     private lateinit var localTokenMinter: LocalTokenMinter
@@ -33,45 +31,62 @@ class SingleTenantApplicationTest {
     @Test
     fun `boots and serves the greeting endpoint for an authorized principal`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = HttpHeaders().apply { setBearerAuth(token) }
 
         val response =
-            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+            client
+                .get()
+                .uri("/api/v1/greeting")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).contains("demo@example.com")
+        assertThat(response.status).isEqualTo(HttpStatus.OK)
+        assertThat(response.responseBody).contains("demo@example.com")
     }
 
     @Test
     fun `serves the greeting endpoint for an authorized service client`() {
         val token = localTokenMinter.mintForService("reporting-service")
-        val headers = HttpHeaders().apply { setBearerAuth(token) }
 
         val response =
-            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+            client
+                .get()
+                .uri("/api/v1/greeting")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).contains("reporting-service")
+        assertThat(response.status).isEqualTo(HttpStatus.OK)
+        assertThat(response.responseBody).contains("reporting-service")
     }
 
     @Test
     fun `rejects a request with no token`() {
-        val response = restTemplate.getForEntity("/api/v1/greeting", String::class.java)
+        val response =
+            client
+                .get()
+                .uri("/api/v1/greeting")
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+        assertThat(response.status).isEqualTo(HttpStatus.UNAUTHORIZED)
     }
 
     @Test
     fun `rejects a token for a caller not provisioned in this application`() {
         val token = localTokenMinter.mintForHuman("nobody@example.com")
-        val headers = HttpHeaders().apply { setBearerAuth(token) }
 
         val response =
-            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+            client
+                .get()
+                .uri("/api/v1/greeting")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
-        assertThat(response.headers.contentType?.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue()
-        assertThat(response.body).contains("auth.unauthorized")
+        assertThat(response.status).isEqualTo(HttpStatus.UNAUTHORIZED)
+        assertThat(response.responseHeaders.contentType?.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue()
+        assertThat(response.responseBody).contains("auth.unauthorized")
     }
 
     private companion object {

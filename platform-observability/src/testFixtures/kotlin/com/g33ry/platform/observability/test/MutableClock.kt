@@ -4,7 +4,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZoneOffset
 
 /**
  * A [Clock] a test can move. Register it as a `@Bean @Primary` in a test configuration —
@@ -14,6 +13,9 @@ import java.time.ZoneOffset
  *
  * One instance per test/context. If several components share a Spring context, they
  * share this clock — reset it between tests rather than relying on a fresh instance.
+ *
+ * The zone is the delegate's (UTC by default; pass `Clock.system(zone)` to match
+ * `platform.clock.zone`) and stays the same through [fixedAt], [advance] and [reset].
  */
 class MutableClock(
     private var delegate: Clock = Clock.systemUTC(),
@@ -26,7 +28,7 @@ class MutableClock(
 
     fun fixedAt(
         instant: Instant,
-        zone: ZoneId = ZoneOffset.UTC,
+        zone: ZoneId = this.zone,
     ) {
         delegate = fixed(instant, zone)
     }
@@ -35,7 +37,8 @@ class MutableClock(
         delegate = offset(delegate, by)
     }
 
+    /** Back to the running system clock, in the same zone. */
     fun reset() {
-        delegate = systemUTC()
+        delegate = system(delegate.zone)
     }
 }

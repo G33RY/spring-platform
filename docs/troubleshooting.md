@@ -25,6 +25,19 @@ environment. This guard exists specifically so a copy-pasted local config can't 
 production silently — do not work around it by adding `local`/`test` to a real
 deployment's active profiles.
 
+### `platform.clock=... is no longer supported: remove it. The default Clock is the system clock in platform.clock.zone (default UTC); for any other Clock, declare your own Clock bean.`
+
+**Cause**: the scalar `platform.clock` property, removed in 0.10.0, is still set.
+**Fix**: delete it. To set the clock's zone use `platform.clock.zone`; for a different
+clock, declare a `Clock` bean. See [Clock discipline](guides/clock.md#configuration).
+
+### `platform.security.api.path-patterns=[...] leaves every other path outside the API chain, and there is no other SecurityFilterChain bean to cover them. Declare one (for example an SPA chain) or leave path-patterns unset.`
+
+**Cause**: `platform.security.api.path-patterns` narrows the API chain, and the
+application defines no `SecurityFilterChain` of its own for the remaining paths.
+**Fix**: declare one (see [Authorization](guides/authorization.md#api-paths-and-an-spa-chain)),
+or remove `path-patterns` so the API chain covers every request.
+
 ### `platform.security.access.team-domain is required when platform.security.edge=cloudflare`
 
 ### `platform.security.access.aud-tag is required when platform.security.edge=cloudflare`
@@ -131,6 +144,13 @@ doesn't match the resource's current version.
 **Fix**: the client should re-fetch the resource, get its current `ETag`, and retry the
 write with that. See [ETag](guides/etag.md).
 
+### `428 Precondition Required`, `code: web.etag.if_match_required`
+
+**Cause**: `ETagSupport.requireIfMatch(..., required = true)` was called on a request
+with no `If-Match` header.
+**Fix**: read the resource first and send its `ETag` back as `If-Match`; the problem's
+`expectedETag` is the current one. See [ETag](guides/etag.md).
+
 ### `400 Bad Request`, `code: paging.invalid_cursor`
 
 **Cause**: a client-supplied cursor is malformed, tampered, or signed with a key your
@@ -204,7 +224,20 @@ that nested prefix.
 `idempotency_keys`/`roles` tables were created by the **library's** separate embedded
 Flyway instance — from your app's Flyway's own point of view, that's "non-empty, no
 history table."
-**Fix**: set `spring.flyway.baseline-on-migrate=true` on your own Flyway config. See
+**Fix**: set `spring.flyway.baseline-on-migrate=true` on your own Flyway config, with
+`spring.flyway.baseline-version=0` if your migrations start at `V1`. See
+[Schema migrations](guides/schema-migrations.md#your-own-flyway-against-the-same-database).
+
+### Your application's `V1` migration never ran, with no error
+
+**Cause**: `spring.flyway.baseline-on-migrate=true` with the default `baseline-version`
+of `1`. On a fresh database the library's tables already exist, so your Flyway baselines
+at version `1` and treats `V1__...` as applied. `flyway_schema_history` shows a single
+`BASELINE` row where `V1` should be.
+**Fix**: set `spring.flyway.baseline-version=0`. On a database that already baselined
+wrongly, apply the skipped migration's changes yourself (or recreate the database) and
+then delete the `BASELINE` row so Flyway records `V1` properly; check with
+`flyway info` first. See
 [Schema migrations](guides/schema-migrations.md#your-own-flyway-against-the-same-database).
 
 ## Still stuck?

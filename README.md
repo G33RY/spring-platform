@@ -1,7 +1,7 @@
 # spring-platform
 
 [![CI](https://github.com/G33RY/spring-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/G33RY/spring-platform/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.9.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.10.0-blue)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache%202.0-informational)](https://www.apache.org/licenses/LICENSE-2.0)
 
 Four small Kotlin / Spring Boot library artifacts that every backend project in this
@@ -13,14 +13,15 @@ reference guide for generating a new backend project on these libraries.
 
 ## Quick start
 
-Add the modules you need (there is no BOM — pin each version directly):
+Requires Java 25, Spring Boot 4.2.x and Kotlin 2.5 or newer. Add the modules you need
+(there is no BOM — pin each version directly):
 
 ```kotlin
 dependencies {
-    implementation("com.g33ry.platform:platform-core:0.9.0")
-    implementation("com.g33ry.platform:platform-web:0.9.0")
-    implementation("com.g33ry.platform:platform-security:0.9.0")
-    implementation("com.g33ry.platform:platform-observability:0.9.0")
+    implementation("com.g33ry.platform:platform-core:0.10.0")
+    implementation("com.g33ry.platform:platform-web:0.10.0")
+    implementation("com.g33ry.platform:platform-security:0.10.0")
+    implementation("com.g33ry.platform:platform-observability:0.10.0")
 }
 ```
 
@@ -58,11 +59,13 @@ what you should see at each step**: [`docs/getting-started.md`](docs/getting-sta
 
 - **`platform-core`** — no Spring dependency at all. `ErrorType`/`PlatformException`
   (the shared error contract), `Permission`/`PrincipalKind`/`AppPrincipal` (the shared
-  authorization contract), `Money`, a keyset `Cursor` (HMAC-signed, with a key-rotation
+  authorization contract), `Money` with explicit rounding, division and `ExchangeRate`
+  conversion, a keyset `Cursor` (HMAC-signed, with a key-rotation
   seam), `DomainEvent`, `deterministicId`, and the `Identifier` JDBC helper for id value
   classes.
 - **`platform-web`** — `Problems` (RFC 9457 `ProblemDetail`), the three-tier
-  `FrameworkExceptionHandler`, Jackson defaults (non-null, ISO dates, tolerant reader),
+  `FrameworkExceptionHandler`, Jackson defaults (non-null, ISO dates, tolerant reader,
+  `Money` as `{"amount","currency"}`),
   the `AppPrincipal` argument resolver, the `Idempotency-Key` filter (with JSON and
   multipart payload-mismatch detection, a JDBC `IdempotencyStore`, and its own schema
   migration), and an ETag/If-Match helper for optimistic locking.
@@ -71,7 +74,7 @@ what you should see at each step**: [`docs/getting-started.md`](docs/getting-sta
   the Cloudflare Access / OIDC / local-dev / composite (Cloudflare + Google identity
   token) edges, and its own schema migration for
   `roles`/`role_permissions`/`user_roles`.
-- **`platform-observability`** — the `Clock` bean (`platform.clock=system` by default),
+- **`platform-observability`** — the `Clock` bean (the system clock in `platform.clock.zone`, UTC by default),
   common metric tags, HTTP SLO histogram buckets, `ObservedAspect`, and the
   request-context MDC logging filter (pluggable `RequestContextContributor`s; the
   default adds `principal.subject` only).

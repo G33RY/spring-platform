@@ -1,6 +1,7 @@
 package com.g33ry.platform.web.idempotency
 
 import com.g33ry.platform.core.security.AppPrincipal
+import com.g33ry.platform.web.error.ProblemResponses
 import com.g33ry.platform.web.error.Problems
 import jakarta.servlet.FilterChain
 import jakarta.servlet.ServletException
@@ -22,7 +23,6 @@ import java.time.Duration
 import java.util.Base64
 
 private const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
-private const val PROBLEM_JSON = "application/problem+json"
 private const val REPLAYED_HEADER = "Idempotent-Replayed"
 
 private val NON_REPLAYABLE_HEADERS =
@@ -95,12 +95,7 @@ class IdempotencyKeyFilter(
         filterChain: FilterChain,
     ) {
         if (requiresIdempotencyKey(handlerMethod)) {
-            writeProblem(
-                response,
-                HttpStatus.BAD_REQUEST,
-                "request.idempotency_key_required",
-                "The Idempotency-Key header is required for this request",
-            )
+            writeProblem(request, response, IdempotencyError.KEY_REQUIRED)
         } else {
             filterChain.doFilter(request, response)
         }
@@ -124,22 +119,12 @@ class IdempotencyKeyFilter(
 
         when (val begin = store.begin(scope, hashedRequest.hash, now, ttl)) {
             IdempotencyBeginResult.InProgress -> {
-                writeProblem(
-                    response,
-                    HttpStatus.CONFLICT,
-                    "request.idempotency_in_progress",
-                    "A request with this Idempotency-Key is already being processed",
-                )
+                writeProblem(request, response, IdempotencyError.IN_PROGRESS)
             }
 
             is IdempotencyBeginResult.Completed -> {
                 if (begin.requestHash != hashedRequest.hash) {
-                    writeProblem(
-                        response,
-                        HttpStatus.UNPROCESSABLE_ENTITY,
-                        "request.idempotency_payload_mismatch",
-                        "This Idempotency-Key was already used with a different request payload",
-                    )
+                    writeProblem(request, response, IdempotencyError.PAYLOAD_MISMATCH)
                 } else {
                     replay(response, begin.response)
                 }
@@ -226,15 +211,11 @@ class IdempotencyKeyFilter(
             .associateWith { response.getHeaders(it).toList() }
 
     private fun writeProblem(
+        request: HttpServletRequest,
         response: HttpServletResponse,
-        status: HttpStatus,
-        code: String,
-        detail: String,
+        error: IdempotencyError,
     ) {
-        val body = problems.of(status, detail, code)
-        response.status = status.value()
-        response.contentType = PROBLEM_JSON
-        objectMapper.writeValue(response.writer, body)
+        ProblemResponses.write(response, problems.of(error, request.locale), objectMapper)
     }
 
     private fun currentPrincipalSubject(): String =

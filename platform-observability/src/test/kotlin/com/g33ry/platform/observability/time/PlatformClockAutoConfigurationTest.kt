@@ -10,6 +10,9 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 class PlatformClockAutoConfigurationTest {
     private val contextRunner =
@@ -24,17 +27,40 @@ class PlatformClockAutoConfigurationTest {
     }
 
     @Test
-    fun `platform clock=system also wires a system clock`() {
-        contextRunner
-            .withPropertyValues("platform.clock=system")
-            .run { context: AssertableApplicationContext -> assertThat(context).hasSingleBean(Clock::class.java) }
+    fun `the default clock is in UTC`() {
+        contextRunner.run { context: AssertableApplicationContext ->
+            assertThat(context.getBean(Clock::class.java).zone).isEqualTo(ZoneOffset.UTC)
+        }
     }
 
     @Test
-    fun `a different platform-clock value does not wire the default bean`() {
+    fun `platform clock zone sets the clock's zone`() {
         contextRunner
-            .withPropertyValues("platform.clock=mutable")
-            .run { context: AssertableApplicationContext -> assertThat(context).doesNotHaveBean(Clock::class.java) }
+            .withPropertyValues("platform.clock.zone=Europe/Budapest")
+            .run { context: AssertableApplicationContext ->
+                val clock = context.getBean(Clock::class.java)
+                val budapest = ZoneId.of("Europe/Budapest")
+                assertThat(clock.zone).isEqualTo(budapest)
+                assertThat(LocalDate.now(clock)).isEqualTo(clock.instant().atZone(budapest).toLocalDate())
+            }
+    }
+
+    @Test
+    fun `an unknown zone refuses to boot`() {
+        contextRunner
+            .withPropertyValues("platform.clock.zone=Mars/Olympus_Mons")
+            .run { context: AssertableApplicationContext -> assertThat(context).hasFailed() }
+    }
+
+    @Test
+    fun `the removed scalar platform clock property refuses to boot rather than being ignored`() {
+        contextRunner
+            .withPropertyValues("platform.clock=system")
+            .run { context: AssertableApplicationContext ->
+                assertThat(context).hasFailed()
+                val failure = context.startupFailure
+                assertThat(failure).rootCause().hasMessageContaining("platform.clock=system is no longer")
+            }
     }
 
     @Test

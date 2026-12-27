@@ -60,7 +60,8 @@ class SettingsController {
     ): SettingsResponse {
         while (true) {
             val current = settings.get()
-            ETagSupport.requireIfMatch(httpRequest, current.version)
+            // required: a write without If-Match is a 428, never a blind overwrite.
+            ETagSupport.requireIfMatch(httpRequest, current.version, required = true)
             val updated = Settings(version = current.version + 1, message = request.message)
             if (settings.compareAndSet(current, updated)) {
                 return SettingsResponse(updated.message)
@@ -89,7 +90,8 @@ data class UpdateSettingsRequest(
 ```kotlin
 object ETagSupport {
     fun toETag(version: Any): String                                    // "\"$version\""
-    fun requireIfMatch(request: HttpServletRequest, currentVersion: Any) // throws ETagMismatchException on mismatch
+    // throws ETagMismatchException on mismatch; ETagRequiredException if required and absent
+    fun requireIfMatch(request: HttpServletRequest, currentVersion: Any, required: Boolean = false)
 }
 ```
 
@@ -104,7 +106,8 @@ None — `ETagSupport` is a plain Kotlin `object`, called directly. No bean, no 
 
 | `If-Match` header | Behaviour |
 | --- | --- |
-| Absent | **No exception** — treated as unconditional. Enforce presence yourself (e.g. a manual header check before calling `requireIfMatch`) if a write must always be conditional. |
+| Absent, `required = false` (default) | **No exception** — treated as unconditional. |
+| Absent, `required = true` | Throws `ETagRequiredException` → `428 Precondition Required`, `code=web.etag.if_match_required`, with `expectedETag`. Use it for a write that must never overwrite blindly. |
 | `*` | Always passes, regardless of the current version. |
 | Matches `toETag(currentVersion)` | Passes. |
 | Doesn't match | Throws `ETagMismatchException` → renders as `409 Conflict` via [`FrameworkExceptionHandler`](errors-and-problems.md), `code=web.etag.version_mismatch`. |
@@ -147,7 +150,7 @@ the version you read (checking the affected-row count), not a plain
 Unit-level, directly against `ETagSupport` — the real test from
 [`ETagSupportTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/etag/ETagSupportTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/etag/ETagSupportTest.kt#L38-L48 -->
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/etag/ETagSupportTest.kt#L67-L77 -->
 ```kotlin
     @Test
     fun `a mismatched If-Match header throws ETagMismatchException with the version details`() {
@@ -165,49 +168,40 @@ Unit-level, directly against `ETagSupport` — the real test from
 Full-stack, against the real `SettingsController` above — the real test from
 [`SettingsControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L70-L88 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L66-L81 -->
 ```kotlin
     @Test
     fun `a write with a stale If-Match is rejected as a version conflict`() {
-        val headers =
-            authHeaders().apply {
-                contentType = MediaType.APPLICATION_JSON
-                set(HttpHeaders.IF_MATCH, "\"999\"")
-            }
-
         val put =
-            restTemplate.exchange(
-                "/api/v1/settings",
-                HttpMethod.PUT,
-                HttpEntity("""{"message":"Updated"}""", headers),
-                String::class.java,
-            )
+            client
+                .put()
+                .uri("/api/v1/settings")
+                .headers(::authenticate)
+                .header(HttpHeaders.IF_MATCH, "\"999\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""{"message":"Updated"}""")
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(put.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        assertThat(put.body).contains("web.etag.version_mismatch")
+        assertThat(put.status).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(put.responseBody).contains("web.etag.version_mismatch")
     }
 ```
 
 And the concurrency proof — two threads racing the same valid `If-Match`, exactly one wins:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L90-L120 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L99-L132 -->
 ```kotlin
     @Test
     fun `two concurrent writes with the same valid If-Match - only one succeeds`() {
         val get =
-            restTemplate.exchange(
-                "/api/v1/settings",
-                HttpMethod.GET,
-                HttpEntity<Void>(authHeaders()),
-                String::class.java,
-            )
-        val etag = get.headers.getFirst(HttpHeaders.ETAG)
-        val headers =
-            authHeaders().apply {
-                contentType = MediaType.APPLICATION_JSON
-                set(HttpHeaders.IF_MATCH, etag)
-            }
-        val body = HttpEntity("""{"message":"Concurrent"}""", headers)
+            client
+                .get()
+                .uri("/api/v1/settings")
+                .headers(::authenticate)
+                .exchange()
+                .returnResult<String>()
+        val etag = checkNotNull(get.responseHeaders.eTag)
         val barrier = CyclicBarrier(2)
         val executor = Executors.newFixedThreadPool(2)
 
@@ -216,7 +210,16 @@ And the concurrency proof — two threads racing the same valid `If-Match`, exac
                 .map {
                     executor.submit<HttpStatusCode> {
                         barrier.await()
-                        restTemplate.exchange("/api/v1/settings", HttpMethod.PUT, body, String::class.java).statusCode
+                        client
+                            .put()
+                            .uri("/api/v1/settings")
+                            .headers(::authenticate)
+                            .header(HttpHeaders.IF_MATCH, etag)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body("""{"message":"Concurrent"}""")
+                            .exchange()
+                            .returnResult<String>()
+                            .status
                     }
                 }.map { it.get() }
         executor.shutdown()

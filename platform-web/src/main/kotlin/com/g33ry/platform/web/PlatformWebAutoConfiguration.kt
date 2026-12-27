@@ -2,10 +2,13 @@ package com.g33ry.platform.web
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.g33ry.platform.web.error.FrameworkExceptionHandler
+import com.g33ry.platform.web.error.ProblemDetailLocalizer
 import com.g33ry.platform.web.error.Problems
 import com.g33ry.platform.web.idempotency.IdempotencyKeyFilter
+import com.g33ry.platform.web.idempotency.IdempotencyKeyPurger
 import com.g33ry.platform.web.idempotency.IdempotencyStore
 import com.g33ry.platform.web.idempotency.JdbcIdempotencyStore
+import com.g33ry.platform.web.json.MoneyJacksonModule
 import com.g33ry.platform.web.security.AppPrincipalArgumentResolver
 import io.micrometer.tracing.Tracer
 import jakarta.servlet.Filter
@@ -31,10 +34,12 @@ import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 
 /**
- * Auto-configuration for spring-platform's web layer: [Problems], [FrameworkExceptionHandler],
- * Jackson defaults, the [AppPrincipalArgumentResolver], and — when a [JdbcTemplate] bean
+ * Auto-configuration for spring-platform's web layer: [Problems] with its [ProblemDetailLocalizer],
+ * [FrameworkExceptionHandler],
+ * Jackson defaults, [MoneyJacksonModule], the [AppPrincipalArgumentResolver], and — when a [JdbcTemplate] bean
  * is present and `platform.web.idempotency.enabled` is not `false` — the
- * [IdempotencyKeyFilter]. Every bean is `@ConditionalOnMissingBean`, so a consuming
+ * [IdempotencyKeyFilter], plus the opt-in [IdempotencyKeyPurger]
+ * (`platform.web.idempotency.purge.enabled`). Every bean is `@ConditionalOnMissingBean`, so a consuming
  * project can override any piece.
  */
 @AutoConfiguration
@@ -43,10 +48,15 @@ import java.time.Clock
 class PlatformWebAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
+    fun problemDetailLocalizer(): ProblemDetailLocalizer = ProblemDetailLocalizer.DEFAULT
+
+    @Bean
+    @ConditionalOnMissingBean
     fun problems(
         clock: Clock,
         tracerProvider: ObjectProvider<Tracer>,
-    ): Problems = Problems(clock, tracerProvider)
+        localizer: ProblemDetailLocalizer,
+    ): Problems = Problems(clock, tracerProvider, localizer)
 
     @Bean
     @ConditionalOnMissingBean
@@ -63,6 +73,17 @@ class PlatformWebAutoConfiguration {
             builder.disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
             builder.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
         }
+
+    // Name-scoped for the same reason: Boot registers every JacksonModule bean it finds.
+    @Bean
+    @ConditionalOnMissingBean(name = ["platformMoneyJacksonModule"])
+    @ConditionalOnProperty(
+        prefix = "platform.web.json.money",
+        name = ["enabled"],
+        havingValue = "true",
+        matchIfMissing = true,
+    )
+    fun platformMoneyJacksonModule(): MoneyJacksonModule = MoneyJacksonModule()
 
     @Bean
     @ConditionalOnMissingBean
@@ -86,6 +107,19 @@ class PlatformWebAutoConfiguration {
         jdbcTemplate: JdbcTemplate,
         objectMapper: JsonMapper,
     ): IdempotencyStore = JdbcIdempotencyStore(jdbcTemplate, objectMapper)
+
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnBean(JdbcTemplate::class)
+    @ConditionalOnProperty(prefix = "platform.web.idempotency.purge", name = ["enabled"], havingValue = "true")
+    fun idempotencyKeyPurger(
+        jdbcTemplate: JdbcTemplate,
+        clock: Clock,
+        properties: PlatformWebProperties,
+    ): IdempotencyKeyPurger {
+        val purge = properties.idempotency.purge
+        return IdempotencyKeyPurger(jdbcTemplate, clock, purge.retention, purge.interval)
+    }
 
     @Bean
     @ConditionalOnMissingBean(name = ["idempotencyKeyFilter"])

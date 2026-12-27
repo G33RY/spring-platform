@@ -40,9 +40,11 @@ class CloudflareAccessConfiguration(
      * [ACCESS_JWT_HEADER] header.
      *
      * HEADER ONLY. Access also sets a `CF_Authorization` cookie for browser
-     * navigation — deliberately not read here: a request authenticated by a cookie is
-     * one the browser sends cross-site, and this chain runs with CSRF disabled. A
-     * browser front end calling this API reads the cookie itself and sends the header.
+     * navigation, which this application never reads. The Access edge itself, though,
+     * validates that cookie and adds the header to every request that carries it,
+     * cross-site ones included, so on this edge the API chain runs
+     * [com.g33ry.platform.security.chain.SameOriginFilter] by default
+     * (`platform.security.csrf.same-origin`).
      */
     @Bean
     fun bearerTokenResolver(): BearerTokenResolver =

@@ -3,15 +3,19 @@ build:
 
 complexity:
   TooManyFunctions:
-    # Money's default threshold (11) is too tight for a small value type with several
-    # operator overloads (plus/minus/unaryMinus/times/compareTo) plus the mandatory
-    # equals/hashCode/toString triple needed to fix the BigDecimal.equals scale trap.
-    thresholdInClasses: 15
+    # Money's default threshold (11) is too tight for a value type: operator overloads
+    # (plus/minus/unaryMinus/times/compareTo), the equals/hashCode/toString triple
+    # needed to fix the BigDecimal.equals scale trap, and one explicit method per
+    # rounding rule (scaledToCurrency, roundedTo, roundedToStep, div by scale or by
+    # precision, ratioTo, split, convert) plus the exact-unit readers (amountExact,
+    # amountInUnitsOf) that must stay on the type so callers can't round implicitly.
+    # Private helpers are not counted: the limit is about a type's public surface.
+    thresholdInClasses: 32
+    ignorePrivate: true
   LongParameterList:
     # PlatformWebAutoConfiguration#idempotencyKeyFilter is a wiring factory (store,
     # handlerMapping, clock, properties, problems, objectMapper) — one more parameter
-    # each time it grows a pluggable, defaulted collaborator, same shape as
-    # durable-tasks' own DurableTasks.create.
+    # each time it grows a pluggable, defaulted collaborator.
     functionThreshold: 7
     constructorThreshold: 7
 

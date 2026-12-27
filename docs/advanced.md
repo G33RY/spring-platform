@@ -43,7 +43,7 @@ a non-Spring service. Depend on `platform-core` alone:
 
 ```kotlin
 dependencies {
-    implementation("com.g33ry.platform:platform-core:0.9.0")
+    implementation("com.g33ry.platform:platform-core:0.10.0")
 }
 ```
 
@@ -228,10 +228,11 @@ Both apps follow the identical Testcontainers pattern:
 
 ```kotlin
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureRestTestClient
 @ActiveProfiles("local")
 @Testcontainers
 class SingleTenantApplicationTest {
-    @Autowired private lateinit var restTemplate: TestRestTemplate
+    @Autowired private lateinit var client: RestTestClient
     @Autowired private lateinit var localTokenMinter: LocalTokenMinter
     // ... @Container postgres, @DynamicPropertySource wiring ...
 }
@@ -243,30 +244,22 @@ service caller, and that an unprovisioned-but-validly-signed token gets `401` wi
 
 multi-tenant's test is the direct proof of tenant isolation:
 
-<!-- include: examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/MultiTenantApplicationTest.kt#L32-L54 -->
+<!-- include: examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/MultiTenantApplicationTest.kt#L30-L44 -->
 ```kotlin
     @Test
     fun `an acme caller sees only acme's notes`() {
         val token = localTokenMinter.mintForHuman("acme-demo@example.com")
-        val headers = HttpHeaders().apply { setBearerAuth(token) }
 
         val response =
-            restTemplate.exchange("/api/v1/notes", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+            client
+                .get()
+                .uri("/api/v1/notes")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).contains("Acme").doesNotContain("Globex")
-    }
-
-    @Test
-    fun `a globex caller sees a disjoint set of notes from acme`() {
-        val token = localTokenMinter.mintForHuman("globex-demo@example.com")
-        val headers = HttpHeaders().apply { setBearerAuth(token) }
-
-        val response =
-            restTemplate.exchange("/api/v1/notes", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
-
-        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).contains("Globex").doesNotContain("Acme")
+        assertThat(response.status).isEqualTo(HttpStatus.OK)
+        assertThat(response.responseBody).contains("Acme").doesNotContain("Globex")
     }
 ```
 

@@ -134,6 +134,9 @@ class.
 | --- | --- | --- | --- |
 | `platform.web.idempotency.enabled` | `Boolean` | `true` | `false` disables the filter bean entirely. |
 | `platform.web.idempotency.ttl` | `Duration` | `PT24H` | How long a completed record may still be matched. |
+| `platform.web.idempotency.purge.enabled` | `Boolean` | `false` | Turns on the scheduled purge of expired rows (see [Purging expired keys](#purging-expired-keys)). |
+| `platform.web.idempotency.purge.retention` | `Duration` | `0s` | How long a row is kept after it expires. |
+| `platform.web.idempotency.purge.interval` | `Duration` | `1h` | Delay between purge runs. |
 
 Activation requires a `JdbcTemplate` bean on the context (typically via
 `spring-boot-starter-jdbc` plus a configured `DataSource`) — no `JdbcTemplate` means no
@@ -149,6 +152,13 @@ endpoints silently accept requests with no key. Confirm activation by checking f
 | Header missing, endpoint requires one | `400`, `code=request.idempotency_key_required` | |
 | Same key, concurrent in-flight request | `409`, `code=request.idempotency_in_progress` | Insert-first against a DB unique constraint — the race loser reads back `InProgress`. |
 | Same key, **different** request body | `422`, `code=request.idempotency_payload_mismatch` | Non-multipart bodies use a SHA-256 hash of the raw bytes. Multipart bodies hash each parsed part's name, filename, media type, size, and bytes. |
+
+The three problems above are `IdempotencyError` constants, so a `ProblemDetailLocalizer`
+translates their `detail` like any other error's (see
+[Errors and Problems](errors-and-problems.md#localizing-detail)).
+
+| Situation | Response | Notes |
+| --- | --- | --- |
 | Same key, same body, prior attempt completed | Original response replayed | Status, headers (minus hop-by-hop ones), content type, and body byte-for-byte; adds `Idempotent-Replayed: true`. The handler method does **not** run again. |
 | Handler returns `< 500` | Response cached as `COMPLETED` | Including 4xx client errors from your own handler — a `404` gets replayed too. |
 | Handler returns `>= 500`, or throws | Key **released**, not poisoned | A retry with the same key reprocesses from scratch — a transient failure never permanently locks the key. |
@@ -165,12 +175,8 @@ never replayed; `Location`/`ETag` are.
 
 Default TTL is 24 hours. Eviction is **purely lazy and scoped**: every `begin` call
 first deletes expired rows for that exact `(key, subject, endpoint)` triple — never a
-table-wide sweep. There is **no scheduled cleanup job in this library**. A key nobody
-ever retries after it expires is never evicted on its own; build your own periodic bulk
-delete against the `idx_idempotency_expires_at` index (see
-[`docs/reference/schema.md`](../reference/schema.md#idempotency_keys-platform-web)) if
-you need bounded table growth — this is explicitly your responsibility, not the
-library's.
+table-wide sweep. A key nobody retries after it expires stays in the table until the
+opt-in [scheduled purge](#purging-expired-keys) deletes it.
 
 ## Custom `IdempotencyStore` implementations
 
@@ -196,59 +202,85 @@ database.
 table (see [`docs/reference/schema.md`](../reference/schema.md)). Auto-registered
 whenever a `JdbcTemplate` bean exists and no other `IdempotencyStore` bean is present.
 
-## Purge responsibility
+## Purging expired keys
 
-Restated because it's easy to miss: this library evicts expired rows **only** for a
-scope somebody retries. A row that's never retried after `expires_at` sits in the table
-forever unless you clean it up yourself. Use the shipped `idx_idempotency_expires_at`
-index for that job — this is explicitly stated in the DDL's own comment.
+Lazy eviction alone lets the table grow with every key nobody retries. Turn on the
+scheduled purge to bound it:
+
+```yaml
+platform:
+  web:
+    idempotency:
+      purge:
+        enabled: true
+        retention: 7d   # keep expired rows a week, e.g. for support questions; default 0s
+        interval: 1h    # default
+```
+
+`IdempotencyKeyPurger` runs once when the application starts and then every `interval`
+on its own thread, deleting rows whose `expires_at` is at least `retention` in the past
+by the application's `Clock`. It deletes in batches of 1,000 rows (by the
+`idx_idempotency_expires_at` index), at most 100,000 per run, so a large backlog clears
+over several runs instead of holding one long transaction. Batches use
+`FOR UPDATE SKIP LOCKED`, so every replica can run the purge at once without waiting on
+each other; no leader election is needed. Each statement has a 30-second timeout. A
+failed run is logged at `WARN` and the next one runs on schedule.
+
+It purges the `idempotency_keys` table only: with a custom `IdempotencyStore` that keeps
+keys elsewhere, leave it off and expire them in that store. To run a purge from your own
+scheduler instead, keep it off and call `IdempotencyKeyPurger(...).purgeExpired()`.
 
 ## Testing it
 
 Full-stack tests against the real `OrdersController` above, from
 [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L49-L62 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L42-L71 -->
 ```kotlin
+    private fun charge(
+        orderId: String,
+        token: String,
+        body: String,
+        idempotencyKey: String?,
+    ): EntityExchangeResult<String> =
+        client
+            .post()
+            .uri("/api/v1/orders/{id}/charge", orderId)
+            .headers { headers ->
+                headers.setBearerAuth(token)
+                idempotencyKey?.let { headers.set("Idempotency-Key", it) }
+            }.contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .exchange()
+            .returnResult<String>()
+
     @Test
     fun `a retry with the same key and body replays the original response`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
-        val body = HttpEntity("""{"amount":1000}""", headers)
+        val key = UUID.randomUUID().toString()
 
-        val first = restTemplate.exchange("/api/v1/orders/1/charge", HttpMethod.POST, body, String::class.java)
-        assertThat(first.statusCode).isEqualTo(HttpStatus.OK)
+        val first = charge("1", token, """{"amount":1000}""", key)
+        assertThat(first.status).isEqualTo(HttpStatus.OK)
 
-        val second = restTemplate.exchange("/api/v1/orders/1/charge", HttpMethod.POST, body, String::class.java)
-        assertThat(second.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(second.headers.getFirst("Idempotent-Replayed")).isEqualTo("true")
-        assertThat(second.body).isEqualTo(first.body)
+        val second = charge("1", token, """{"amount":1000}""", key)
+        assertThat(second.status).isEqualTo(HttpStatus.OK)
+        assertThat(second.responseHeaders.getFirst("Idempotent-Replayed")).isEqualTo("true")
+        assertThat(second.responseBody).isEqualTo(first.responseBody)
     }
 ```
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L64-L85 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L73-L83 -->
 ```kotlin
     @Test
     fun `the same key with a different body is rejected as a payload mismatch`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
+        val key = UUID.randomUUID().toString()
 
-        restTemplate.exchange(
-            "/api/v1/orders/2/charge",
-            HttpMethod.POST,
-            HttpEntity("""{"amount":1000}""", headers),
-            String::class.java,
-        )
-        val second =
-            restTemplate.exchange(
-                "/api/v1/orders/2/charge",
-                HttpMethod.POST,
-                HttpEntity("""{"amount":2000}""", headers),
-                String::class.java,
-            )
+        charge("2", token, """{"amount":1000}""", key)
+        val second = charge("2", token, """{"amount":2000}""", key)
 
-        assertThat(second.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
-        assertThat(second.body).contains("request.idempotency_payload_mismatch")
+        assertThat(second.status).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
+        assertThat(second.responseBody).contains("request.idempotency_payload_mismatch")
     }
 ```
 

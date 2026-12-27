@@ -14,11 +14,11 @@ tenant-agnostic design rule (the one rule that shapes every artifact): see
 developer documentation (a guide per feature, config/API/schema reference, operations,
 testing, troubleshooting): [`docs/index.md`](docs/index.md).
 
-This repository's build, quality, and publishing conventions deliberately mirror its
-sibling library [`durable-tasks`](https://github.com/G33RY/durable-tasks) — same
-`build-logic/` shape, same detekt/ktlint/locking setup, same CI/publish workflow
-structure, same clock discipline. When in doubt about a build-logic decision not
-explained below, that repository's `AGENTS.md` is the other half of the story.
+This repository's build, quality, and publishing conventions (`build-logic/` shape,
+detekt/ktlint/locking setup, CI/publish workflow structure, clock discipline) were
+originally copied from the sibling durable-tasks repository. That is their origin, not
+a dependency: nothing here uses durable-tasks, and the conventions are maintained and
+explained in this file.
 
 ## Documentation is part of the change
 
@@ -50,9 +50,12 @@ captain's own document and is out of scope for this check and for library PRs ge
 - `platform-core` — pure Kotlin, no Spring dependency at all (jackson-annotations only).
   The shared error contract (`ErrorType`, `PlatformException`), the shared authorization
   contract (`Permission`, `PrincipalKind`, `AppPrincipal`), `Money`/`CurrencyCode`
-  (the Frankfurter v2 currency list), keyset `Cursor`, `DomainEvent`, `deterministicId`,
-  and the `Identifier` JDBC helper.
-- `platform-web` — `Problems`/`FrameworkExceptionHandler` (RFC 9457), Jackson defaults,
+  (the Frankfurter v2 currency list)/`ExchangeRate` with the `Money` JDBC helpers, keyset
+  `Cursor`, `DomainEvent`, `deterministicId`, and the `Identifier` JDBC helper. `Money`
+  never rounds implicitly: every method that rounds to a caller-chosen precision takes a
+  `RoundingMode` with no default.
+- `platform-web` — `Problems`/`FrameworkExceptionHandler` (RFC 9457), Jackson defaults
+  plus `MoneyJacksonModule` (`Money` as `{"amount":"…","currency":"…"}`),
   the `AppPrincipal` argument resolver, the Idempotency-Key filter (`IdempotencyStore`,
   `JdbcIdempotencyStore`), ETag helper. Owns and runs its own `idempotency_keys` schema
   migration (`com.g33ry.platform.web.schema`, DDL at
@@ -79,7 +82,9 @@ captain's own document and is out of scope for this check and for library PRs ge
 - `build-logic/` — included build holding the convention plugins
   (`platform.kotlin-common-conventions`, `.quality-conventions`, `.spring-conventions`,
   `.publishing-conventions`). Change build behavior there, not by repeating config per
-  module.
+  module. `.publishing-conventions` publishes resolved versions (`versionMapping`), so a
+  BOM-managed dependency still gets a `<version>` in the POM; its
+  `verifyPomDependencyVersions` task, part of `check`, fails on any dependency without one.
 - `gradle/libs.versions.toml` — the version catalog; single source of truth for
   dependency versions.
 - `config/detekt/detekt.yml` — the shared detekt config, including the clock-discipline
@@ -98,8 +103,7 @@ captain's own document and is out of scope for this check and for library PRs ge
   1536m heap / 512m metaspace daemon, 512m Kotlin daemon, `workers.max=1`,
   `parallel=false`, in-process Kotlin compilation). Run `./gradlew --stop` between a
   long compile phase and a long test phase, and never run two Gradle invocations at
-  once — this is tighter than durable-tasks' own settings (which were raised after an
-  OOM there), so don't casually copy that repo's numbers back in.
+  once.
 - **Sharp edge — metaspace**: the original 256m `MaxMetaspaceSize` reproducibly threw
   `OutOfMemoryError: Metaspace` during detekt's type-resolution pass (`detektMain`);
   384m was the minimum found for that. After the full Boot 4.1.1 migration added many
@@ -294,51 +298,54 @@ recipe, not something a test in this repo currently exercises.
   after a Boot dependency bump, check this first.
 - Test-only Boot 4 relocations that also silently compile-fail or misbehave:
   `AutoConfigureMockMvc` moved to `org.springframework.boot.webmvc.test.autoconfigure`
-  (artifact `spring-boot-webmvc-test`); `TestRestTemplate` moved to
-  `org.springframework.boot.resttestclient` (artifact `spring-boot-resttestclient`) and
-  — unlike Boot 3 — is **no longer auto-registered for `webEnvironment = RANDOM_PORT`
-  tests**; every such test needs `@AutoConfigureTestRestTemplate` explicitly
-  (`org.springframework.boot.resttestclient.autoconfigure`). That annotation's own
-  auto-configuration does `@ConditionalOnBean(RestTemplateBuilder::class)` type
-  deduction, which needs `org.springframework.boot.restclient.RestTemplateBuilder`
-  loadable even though the bean is never used — add `spring-boot-restclient` too, or
-  the context fails with `NoClassDefFoundError` deep in `OnBeanCondition`, not a
-  message naming the missing dependency.
+  (artifact `spring-boot-webmvc-test`). HTTP tests against a `RANDOM_PORT` server use
+  `RestTestClient` (Spring Framework 7, `org.springframework.test.web.servlet.client`)
+  via `@AutoConfigureRestTestClient` (artifact `spring-boot-resttestclient`) — nothing
+  is auto-registered for `RANDOM_PORT` without that annotation. `TestRestTemplate` and
+  `@AutoConfigureTestRestTemplate` are deprecated since Boot 4.2, so with
+  `allWarningsAsErrors` they no longer compile here. `RestTestClient` does not throw on
+  4xx/5xx; `.exchange().returnResult<String>()` gives `status`/`responseHeaders`/
+  `responseBody` for AssertJ assertions.
 - `org.springframework.boot:spring-boot-starter-aop` was renamed
   `spring-boot-starter-aspectj` in Boot 4.
 - Spring Security 7's `Jwt.getClaimAsString()` return type is nullable now (was a
   Kotlin platform type before); a call guarded by `jwt.hasClaim(...)` still needs
   `requireNotNull(...)` around it to compile.
 - Spring Framework 7's `HttpStatus.valueOf(422)` resolves to the enum constant
-  `UNPROCESSABLE_CONTENT`, not `UNPROCESSABLE_ENTITY` — both constants still exist, but
-  they are `!=` each other, so an assertion built against the old constant no longer
-  equals a real 422 response's status. `IdempotencyKeyFilter`'s own use of
-  `HttpStatus.UNPROCESSABLE_ENTITY` is unaffected (it only ever reads `.value()`, the
-  numeric code, never the enum identity).
-- **Version sweep findings (2026-09), for whoever tries to push the Boot 4.1.1 baseline
-  further):**
-  - Kotlin is capped at **2.3.21**, not later: `spring-boot-dependencies:4.1.1` strictly
-    (`requires` in Gradle module metadata) pins `kotlin-stdlib` there. A higher explicit
-    catalog version loses across every configuration to that strict constraint —
-    diagnose with `./gradlew :<module>:dependencyInsight --dependency
-    org.jetbrains.kotlin:kotlin-stdlib --configuration testCompileClasspath`, which
-    names the exact constraint path.
-  - Jackson is capped at **3.1.5** (Boot 4.1.1's own pin), not the newer 3.2.x line:
-    `tools.jackson:jackson-bom`'s own POM pins `jackson-databind` to match its sibling
-    `jackson-core`/`jackson-annotations` releases; once `spring-boot-dependencies`
-    imports that BOM, `spring-boot-jackson`'s own dependency on it wins the conflict.
-    Forcing a newer Jackson would mean excluding Boot's own `jackson-bom` import and
-    substituting one — a structural change to `platform.spring-conventions`
-    (deliberately mirrored from durable-tasks, see this file's header), not a version
-    catalog edit.
-  - `micrometer`/`postgresql`/`testcontainers` (the core artifact) already resolve to
-    newer versions than the catalog states, via `spring-boot-dependencies`'s own
-    management — the catalog values are cosmetic documentation of the true resolved
-    version, not enforcement. Bumping `testcontainers` past 1.21.4 in the catalog is
-    NOT cosmetic, though: Testcontainers 2.x renamed `org.testcontainers:junit-jupiter`
-    → `testcontainers-junit-jupiter` and `:postgresql` → `testcontainers-postgresql`,
-    and moved `PostgreSQLContainer` to a new package — real source changes across every
-    module's `@Testcontainers` tests.
+  `UNPROCESSABLE_CONTENT`, not `UNPROCESSABLE_ENTITY` — they are `!=` each other, so an
+  assertion against the old constant never equals a real 422 response's status. Since
+  Framework 7.1 `UNPROCESSABLE_ENTITY` is also deprecated; use `UNPROCESSABLE_CONTENT`.
+- Kotlin 2.5 warns ("Unused return value ... coerced to 'Unit'") when a lambda typed as
+  returning `Unit` discards a value, e.g. `assertThatThrownBy { a < b }`, and
+  `allWarningsAsErrors` makes that fatal. Write `assertThatThrownBy { val _ = a < b }`.
+- **Version sweep findings (2026-12, Boot 4.2.1 baseline):**
+  - `spring-boot-dependencies` is a plain Maven BOM (no Gradle module metadata), so its
+    `kotlin.version` (2.4.21 in Boot 4.2.1) is an ordinary, non-strict constraint: the
+    Kotlin Gradle plugin's own `kotlin-stdlib` dependency at the catalog's `kotlin`
+    version wins. It does NOT win for `kotlin-reflect`, which only arrives transitively
+    (jackson-module-kotlin, mockk) and so stays on Boot's version. That is why
+    `platform.kotlin-common-conventions` imports `kotlin-bom` at the catalog version.
+    Check alignment with `./gradlew :<module>:dependencyInsight --dependency
+    org.jetbrains.kotlin:kotlin-reflect --configuration testRuntimeClasspath`.
+  - Jackson stays on what Boot manages (3.1.9 in Boot 4.2.1), not the newer 3.2/3.3
+    lines. `spring-boot-dependencies` imports `tools.jackson:jackson-bom`, whose POM pins
+    every Jackson module to one release, and `spring-boot-jackson` is built against it.
+    Going past Boot's Jackson would mean replacing that BOM import in
+    `platform.spring-conventions`, not editing the catalog.
+    `jacksonAnnotations` follows the 2.x scheme that `jackson-bom` pins (2.21).
+  - `micrometer`/`postgresql`/`hikaricp`/`testcontainers`/`snakeyaml`/`slf4j` are set
+    to the versions Boot manages. Boot's constraint is a floor, not a cap: a higher
+    catalog version would win.
+  - detekt stays on **1.23.8**, the latest stable release. detekt 2.x
+    (`dev.detekt`) has only alpha releases so far. 1.23.8 runs on its own embedded
+    Kotlin 2.0.21 compiler (the `detekt` configuration), separate from the project's
+    Kotlin. Type resolution still works on Kotlin 2.5 code: a deliberate
+    `Instant.now()` in `src/main` fails `detektMain` with `ForbiddenMethodCall`. Re-run
+    that probe after any Kotlin bump. Its Gradle plugin uses
+    `ReportingExtension.file(String)` and `Configuration.setVisible`, which Gradle 9.9
+    reports as deprecated (removal in Gradle 10/11). Gradle 10 therefore needs detekt
+    2.x: plugin id `dev.detekt`, the `dev.detekt.gradle.Detekt` task type, and a config
+    migration.
   - **`./gradlew <module>:dependencies --configuration <name> --write-locks` is
     unreliable for refreshing a subset of configurations** — Gradle treats the task as
     up-to-date/cached across repeated invocations in ways that silently skip

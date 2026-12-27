@@ -113,9 +113,9 @@ production.
 One `SecurityFilterChain`, active in every environment, for every edge:
 
 - **Stateless**: `SessionCreationPolicy.STATELESS` — no session, no cookie-based auth.
-- **CSRF disabled** — safe *only* because authentication is a header the browser never
-  adds by itself (no cookie fallback, no session). Re-enable it yourself if either
-  changes for your deployment.
+- **No CSRF token** — there is no session or form login to protect. Where the edge turns
+  a browser cookie into the authentication header, a same-origin check rejects
+  cross-site writes instead (see [Cross-site requests](#cross-site-requests)).
 - **Security headers**: `Content-Security-Policy: default-src 'none'`, HSTS with
   `includeSubDomains`, `X-Frame-Options: DENY`.
 - **CORS**: built from `platform.security.cors.*` (see below).
@@ -129,6 +129,52 @@ One `SecurityFilterChain`, active in every environment, for every edge:
 
 If no edge is selected, `apiChain`'s required `EdgeJwtCustomizer` constructor parameter
 has no bean to inject — the context fails to start. It never silently opens.
+
+### API paths and an SPA chain
+
+By default the API chain covers every request. An application that also serves a
+browser front end from the same process needs a different chain for it: the API
+chain's `Content-Security-Policy: default-src 'none'` would stop the page from loading
+its own scripts. Narrow the API chain and declare your own chain for the rest:
+
+```yaml
+platform:
+  security:
+    api:
+      path-patterns: ["/api/**"]
+      public-paths: ["/api/health"]   # no authentication, same headers
+```
+
+```kotlin
+@Configuration
+class SpaSecurityConfiguration {
+    @Bean
+    fun spaChain(http: HttpSecurity): SecurityFilterChain =
+        http
+            .authorizeHttpRequests { it.anyRequest().permitAll() }
+            .headers { it.contentSecurityPolicy { csp -> csp.policyDirectives("default-src 'self'") } }
+            .build()
+}
+```
+
+No `@Order` is needed. Spring Security tries chains in order and the first whose
+matcher fits handles the request: the management chain (`HIGHEST_PRECEDENCE`), then the
+API chain (`HIGHEST_PRECEDENCE + 1`), then yours (a `SecurityFilterChain` bean with no
+`@Order` sorts last). Give your chain a `securityMatcher` only if you have more than one.
+
+Two guards keep the split safe:
+
+- If `path-patterns` is narrowed and there is no `SecurityFilterChain` bean besides the
+  platform's two, the application refuses to boot (`apiChainCoverageGuard`); the other
+  paths would otherwise pass through no security filter at all.
+- Left at the default, the API chain matches any request, so Spring Security refuses to
+  boot if you declare a chain it would shadow (`UnreachableFilterChainException`).
+
+`public-paths` are `permitAll` inside the API chain: they keep its headers, CORS and
+same-origin check, and a caller with a valid token is still authenticated there. A
+request with an **invalid** bearer token is still rejected with `401`, because the token
+is checked before authorization. Every other path under `path-patterns` stays
+default-deny.
 
 ### CORS
 
@@ -145,6 +191,54 @@ platform:
 `allowed-origins` defaults to an empty list — meaning no cross-origin browser access is
 configured until you set it.
 
+A cross-origin request from an origin that is not allowed (or with a method or header
+that is not) gets a `403` problem with `code` `request.cors_rejected`
+(`SecurityError.CORS_REJECTED`), written by `ProblemDetailCorsProcessor`. "Cross-origin"
+is judged against the origin the application sees, so behind a proxy configure
+`server.forward-headers-strategy` or the browser's own origin looks foreign too.
+
+### Cross-site requests
+
+Spring's CSRF token protects a session cookie; the API chain has none, so it is off.
+The question that matters instead is whether a page on another site can make the
+browser send an **authenticated** request:
+
+- **`oidc` and `local`**: no. The bearer token is a header only your own front-end code
+  adds; a foreign page cannot make the browser attach it.
+- **`cloudflare` and `composite`**: yes. Cloudflare Access sets a `CF_Authorization`
+  cookie for the browser and, at the edge, turns it into the `Cf-Access-Jwt-Assertion`
+  header on every request that carries it — a cross-site form post included (the
+  cookie's `SameSite` setting is the only other guard, and it is configured in Access,
+  not here).
+
+So on `cloudflare` and `composite` the API chain runs `SameOriginFilter`, right after
+CORS. For an unsafe method (anything but `GET`, `HEAD`, `OPTIONS`, `TRACE`):
+
+1. an `Origin` listed in `platform.security.cors.allowed-origins` passes;
+2. `Sec-Fetch-Site: same-origin` or `none` passes; `same-site` and `cross-site` are
+   rejected (a sibling subdomain is another origin);
+3. without `Sec-Fetch-Site` (an older browser), an `Origin` whose host and port match
+   the request's `Host` passes, any other `Origin` (including `null`) is rejected;
+4. a request with neither header is not from a browser and passes.
+
+A rejection is a `403` problem with `code` `request.cross_site_rejected`
+(`SecurityError.CROSS_SITE_REJECTED`). Safe methods are never checked, so they must not
+change state.
+
+```yaml
+platform:
+  security:
+    csrf:
+      same-origin: true   # unset: on for cloudflare/composite, off for oidc/local
+```
+
+Turn it on for `oidc` if your deployment adds credentials outside your code (a proxy
+that exchanges a session cookie for a bearer token, for example); turn it off only if
+nothing but your own clients can reach the API with credentials. The `Host` comparison
+uses the header the application receives, so behind a proxy that rewrites `Host`,
+keep it (Boot's `server.forward-headers-strategy` does not change the `Host` header)
+or list your public origin in `cors.allowed-origins`.
+
 ## Management port
 
 The management chain (Actuator, on `management.server.port`) is evaluated **first**,
@@ -156,7 +250,7 @@ port it arrived on.
 platform:
   security:
     management:
-      permitted-endpoints: [health, info, prometheus, durabletasks]  # default: [health, info, prometheus]
+      permitted-endpoints: [health, info, prometheus, metrics]  # default: [health, info, prometheus]
 ```
 
 Everything on the allow-list is open with **no authentication**; everything else on this
@@ -226,23 +320,16 @@ not `app:orders:charge` (see [`InMemoryPrincipalDirectory`](authentication.md#pr
 — [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt)
 uses exactly that to prove a valid-but-under-permissioned caller gets `403`:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L102-L122 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L95-L108 -->
 ```kotlin
     @Test
     fun `a caller without the charge authority is forbidden`() {
         val token = localTokenMinter.mintForService("reporting-service")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
 
-        val response =
-            restTemplate.exchange(
-                "/api/v1/orders/4/charge",
-                HttpMethod.POST,
-                HttpEntity("""{"amount":1000}""", headers),
-                String::class.java,
-            )
+        val response = charge("4", token, """{"amount":1000}""", UUID.randomUUID().toString())
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
-        assertThat(response.body).contains("auth.forbidden")
+        assertThat(response.status).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.responseBody).contains("auth.forbidden")
         // @HasAuthority is method security: the denial is an AccessDeniedException thrown
         // inside the controller call, rendered by FrameworkExceptionHandler.onDenied() -
         // not by this app's CustomAccessDeniedConfiguration override, which only applies

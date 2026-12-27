@@ -1,7 +1,7 @@
 # Errors and Problems
 
 Modules: `platform-core` (`ErrorType`, `PlatformException`), `platform-web` (`Problems`,
-`FrameworkExceptionHandler`, Jackson defaults).
+`ProblemDetailLocalizer`, `FrameworkExceptionHandler`, Jackson defaults).
 
 ## Why
 
@@ -64,7 +64,7 @@ itself). A one-off error just throws `PlatformException(SomeError.CODE)` directl
 **`properties` goes to the wire verbatim.** Before adding one, ask: would I be happy to
 see this map in a screenshot on a public forum? Never put internal state or another
 user's data in it. Avoid the framework-owned keys `code`, `traceId`, and `timestamp` —
-`FrameworkExceptionHandler` sets those itself and drops any `properties` entry that
+`Problems` sets those itself and drops any `properties` entry that
 reuses one, so a `properties` map keyed `"code"` (e.g. `mapOf("code" to rawInput)`)
 never overwrites the stable `ErrorType.code`; it is silently omitted instead. Pick a
 more specific key for that kind of value (`CurrencyCode.of`'s `UNKNOWN_CURRENCY`
@@ -101,7 +101,38 @@ is copied onto the body directly (`"orderId"` above). `detail` is `ErrorType.mes
 which defaults to a title-cased rendering of the code's last segment
 (`orders.not_found` → `Not found`).
 
+### Localizing `detail`
+
+`code` is the stable key a client matches on; `detail` is the sentence a person reads.
+To send `detail` in the caller's language, declare a `ProblemDetailLocalizer` bean:
+
+```kotlin
+@Bean
+fun problemDetailLocalizer(messages: MessageSource): ProblemDetailLocalizer =
+    ProblemDetailLocalizer { type, properties, locale ->
+        // null when the bundle has no "problem.<code>" key: the English detail stays
+        messages.getMessage("problem.${type.code}", properties.values.toTypedArray(), null, locale)
+    }
+```
+
+`Problems` asks it for every problem built from an `ErrorType`:
+
+- a thrown `PlatformException` (with its `properties`);
+- every `FrameworkError` in the table below (`request.malformed` passes its `field`);
+- the problems the `Idempotency-Key` filter writes (`IdempotencyError`);
+- platform-security's 401/403 handlers.
+
+It returns `null` to keep the English text; the default bean always does. In
+`FrameworkExceptionHandler` the locale comes from Spring MVC's `LocaleResolver`
+(`Accept-Language` unless you configured another). A filter has no `LocaleResolver`
+yet, so the filter-written problems use the servlet request's own `Accept-Language`
+locale. A `Problems.of(status, detail, code)` call has no `ErrorType` and is never
+localized; build a problem from an `ErrorType` for anything a person reads.
+
 ## Every status `FrameworkExceptionHandler` produces
+
+Every framework code below is a `FrameworkError` constant, and its English `detail` is
+that constant's `message`.
 
 | Exception | Status | `code` | `detail` | Notes |
 | --- | --- | --- | --- | --- |
@@ -112,8 +143,25 @@ which defaults to a title-cased rendering of the code's last segment
 | `MultipartException` — multipart body that cannot be parsed | 400 | `request.malformed_multipart` | `"Multipart request could not be read"` | |
 | `AccessDeniedException` (thrown inside a controller) | 403 | `auth.forbidden` | `"Forbidden"` | Same shape a filter-level 403 produces — a controller-level denial never falls through to the 500 catch-all. |
 | `AuthenticationException` (thrown inside a controller) | 401 | `auth.unauthorized` | `"Unauthorized"` | |
-| `ErrorResponseException` | keeps `ex.statusCode` | `request.rejected` | `ex.body.detail` or `"Request failed"` | Generic pass-through for Spring's own status-carrying exceptions. |
-| Anything else (`Exception`) | 500 | `internal` | `"An unexpected error occurred."` (fixed string) | Full exception logged server-side at `ERROR`; **nothing** from it — not the message, class, or stack — reaches the client. |
+| `NoResourceFoundException`, `NoHandlerFoundException` (unknown route) | 404 | `request.not_found` | `"No endpoint matches this request"` | |
+| `HttpRequestMethodNotSupportedException` | 405 | `request.method_not_allowed` | `"This endpoint does not support the request method"` | `method`; the `Allow` response header lists the supported ones. |
+| `HttpMediaTypeNotAcceptableException` | 406 | `request.not_acceptable` | `"No representation matches the Accept header"` | |
+| `HttpMediaTypeNotSupportedException` | 415 | `request.unsupported_media_type` | `"This endpoint does not accept the request's content type"` | `contentType`; the `Accept` response header lists the supported ones. |
+| `MissingServletRequestParameterException`, `MissingServletRequestPartException` | 400 | `request.missing_parameter` | `"A required request parameter is missing"` | `parameter`. |
+| `MissingRequestHeaderException` | 400 | `request.missing_header` | `"A required request header is missing"` | `header`. |
+| `MethodArgumentTypeMismatchException` (e.g. `abc` for a `UUID` path variable) | 400 | `request.invalid_parameter` | `"A request parameter has an invalid value"` | `parameter`. |
+| Any other `ErrorResponse` (`ErrorResponseException`, `ResponseStatusException`, the rest of Spring MVC's request errors) | keeps `ex.statusCode` | `request.rejected` | `ex.body.detail` for a 4xx; `"Request failed"` for a 5xx | Response headers from the exception are kept. A 5xx is logged at `ERROR` and never shows its detail. |
+| Anything else (`Exception`) that is not an `ErrorResponse` | 500 | `internal` | `"An unexpected error occurred."` (fixed string) | Full exception logged server-side at `ERROR`; **nothing** from it — not the message, class, or stack — reaches the client. |
+
+### Problems written before Spring MVC
+
+A filter or a Spring Security handler has no message converter to write a
+`ProblemDetail` for it. Those writers (the `Idempotency-Key` filter, the 401 entry
+point, the 403 handler) build the body with `Problems` and write it with
+`ProblemResponses.write(response, problem, objectMapper)`. That sets the status, and
+`Content-Type: application/problem+json;charset=UTF-8`, so a non-ASCII `detail` reaches
+the client intact. Use it in your own filters too; without an explicit encoding the
+servlet container writes ISO-8859-1.
 
 ### A library exception renders correctly with zero coupling
 
@@ -133,6 +181,8 @@ importing the other's types.
 - Dates/times serialize as ISO-8601 strings, not epoch-millis arrays.
 - **Tolerant reader**: `FAIL_ON_UNKNOWN_PROPERTIES` is disabled — an unrecognized JSON
   property in a request body does not fail deserialization.
+- `Money` reads and writes as `{"amount":"10.00","currency":"EUR"}` through a separate
+  bean, `platformMoneyJacksonModule` — see [Money](money.md#putting-money-on-the-wire).
 
 Override this bean (name `platformJacksonCustomizer`) if you need different behavior;
 it's name-scoped so other, unrelated `JsonMapperBuilderCustomizer` beans coexist with it
@@ -153,18 +203,18 @@ fine.
 The library's own test of this exact rendering, from
 [`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L153-L162 -->
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L176-L185 -->
 ```kotlin
-    @Test
-    fun `PlatformException renders with its error's status, code and properties`() {
-        mockMvc
-            .perform(get("/test/platform-exception"))
-            .andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value("test.thing.not_found"))
-            .andExpect(jsonPath("$.detail").value("Thing not found"))
-            .andExpect(jsonPath("$.id").value("42"))
-            .andExpect(jsonPath("$.timestamp").value("2026-08-28T12:00:00Z"))
-    }
+                    type == FrameworkError.MALFORMED -> "A kérés törzse nem olvasható (${properties["field"]})"
+                    else -> null
+                }
+            }
+        val problems = Problems(clock, tracerProvider, localizer)
+        // Explicit: Jackson 3's databind has java.time support built in (no module
+        // needed), but the Kotlin module's missing-required-parameter strictness still
+        // matters for these tests, so build the mapper explicitly rather than relying on
+        // Boot's own auto-configured one.
+        //
 ```
 
 Built with `MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(FrameworkExceptionHandler(problems))`

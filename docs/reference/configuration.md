@@ -14,11 +14,10 @@ Source: `PlatformProperties` (`platform-observability`).
 | Property | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `platform.environment` | `String` | `local` | Value of the `environment` common metric tag applied to every meter. See [Observability](../guides/observability.md). |
-| `platform.clock` | `String` | `system` | `system` wires a real `Clock.systemUTC()` bean. Any other value (or your own `Clock` bean of any name) disables that default — you then supply your own `Clock` bean. See [Clock discipline](../guides/clock.md). |
+| `platform.clock.zone` | `ZoneId` | `UTC` | Zone of the default `Clock` bean (`Clock.system(zone)`): what `LocalDate.now(clock)` and `ZonedDateTime.now(clock)` use, e.g. `Europe/Budapest`. `clock.instant()` is the same in every zone. An unknown zone id refuses to boot. Source: `PlatformClockProperties`. Your own `Clock` bean of any name replaces the default. See [Clock discipline](../guides/clock.md). |
 
-`platform.clock` is read directly off the `Environment` by
-`PlatformClockAutoConfiguration`'s `@ConditionalOnProperty` — the `PlatformProperties.clock`
-field itself is documentation/binding-validation only and isn't consulted for wiring.
+The scalar `platform.clock` property (`system`) was removed in 0.10.0. A leftover value
+refuses to boot with `platform.clock=... is no longer supported: remove it.`
 
 ## `platform.web.*` (platform-web)
 
@@ -28,6 +27,10 @@ Source: `PlatformWebProperties`.
 | --- | --- | --- | --- |
 | `platform.web.idempotency.enabled` | `Boolean` | `true` | Registers the `Idempotency-Key` filter. `false` disables the filter bean entirely (no dedupe/replay at all, even on `@RequiresIdempotencyKey` endpoints). |
 | `platform.web.idempotency.ttl` | `Duration` | `PT24H` (24 hours) | How long a completed idempotency record may still be replayed/matched before a retry with the same key starts fresh. Spring's standard `Duration` syntax (`PT24H`, `24h`, `86400s`, ...). |
+| `platform.web.idempotency.purge.enabled` | `Boolean` | `false` | Registers `IdempotencyKeyPurger`, which deletes expired `idempotency_keys` rows on a schedule. Off: an expired row is deleted only when its exact scope is used again. Backed by the `Purge` nested properties class. See [Idempotency](../guides/idempotency.md#purging-expired-keys). |
+| `platform.web.idempotency.purge.retention` | `Duration` | `0s` | How long a row is kept after `expires_at` before the purge deletes it. Must not be negative. |
+| `platform.web.idempotency.purge.interval` | `Duration` | `1h` | Delay between the end of one purge run and the start of the next; the first run starts with the application. Must be positive. |
+| `platform.web.json.money.enabled` | `Boolean` | `true` | Registers `MoneyJacksonModule` as the `platformMoneyJacksonModule` bean, so Boot's `JsonMapper` reads and writes `Money` as `{"amount":"10.00","currency":"EUR"}` (amount as a string). `false`: no module, and Jackson writes `Money` as a plain bean with a numeric amount. Backed by the `Json`/`JsonMoney` nested properties classes. See [Money](../guides/money.md#putting-money-on-the-wire). |
 | `platform.web.schema.management` | `none` \| `validate` \| `migrate` | `validate` | Governs platform-web's own embedded Flyway instance for the `idempotency_keys` table. See [Schema migrations](../guides/schema-migrations.md). |
 
 ## `platform.security.*` (platform-security)
@@ -41,6 +44,9 @@ Source: `PlatformSecurityProperties`.
 | `platform.security.cors.allowed-methods` | `List<String>` | `[GET, POST, PUT, PATCH, DELETE]` | Allowed CORS methods. |
 | `platform.security.cors.allowed-headers` | `List<String>` | `[*]` | Allowed CORS request headers. |
 | `platform.security.cors.allow-credentials` | `Boolean` | `false` | Whether the CORS response allows credentials. |
+| `platform.security.api.path-patterns` | `List<String>` | `[/**]` | Paths the API chain covers, in `PathPattern` syntax. Narrowed, every other path needs a `SecurityFilterChain` of your own (default order), or the application refuses to boot (`apiChainCoverageGuard`). Must not be empty. Backed by the `Api` nested properties class. See [Authorization](../guides/authorization.md#api-paths-and-an-spa-chain). |
+| `platform.security.api.public-paths` | `List<String>` | `[]` | API paths open without authentication (`permitAll`), still served by the API chain with its security headers, CORS and same-origin check. A request with an invalid bearer token is still a `401` on these paths. |
+| `platform.security.csrf.same-origin` | `Boolean?` | *(none: on for `cloudflare` and `composite`, off for `oidc` and `local`)* | Runs `SameOriginFilter` on the API chain: an unsafe-method request a browser sent from another site (by `Sec-Fetch-Site`, else `Origin` against `Host`) gets `403 request.cross_site_rejected`. Origins in `cors.allowed-origins` pass. See [Authorization](../guides/authorization.md#cross-site-requests). Backed by the `Csrf` nested properties class; `PlatformSecurityProperties.sameOriginCheckEnabled()` resolves the default. |
 | `platform.security.access.team-domain` | `String?` | *(none)* | **Required when `edge=cloudflare`; optional when `edge=composite`.** Your Cloudflare Access team domain, e.g. `acme.cloudflareaccess.com`. Used to build the issuer (`https://{team-domain}`) and JWKS URI. Under `edge=cloudflare`, missing this throws `IllegalArgumentException` at bean-creation time. Under `edge=composite`, absent means that deployment authenticates Google tokens only — no Cloudflare issuer is registered, so a `Cf-Access-Jwt-Assertion` header on an incoming request is rejected, never trusted unvalidated. Backed by the `CloudflareAccess` nested properties class. |
 | `platform.security.access.aud-tag` | `String?` | *(none)* | **Required whenever `access.team-domain` is set** (i.e. always under `edge=cloudflare`; under `edge=composite`, required together with `team-domain`). The Access application's Audience (AUD) tag; every accepted token's `aud` claim must contain this value. |
 | `platform.security.local.issuer` | `String` | `local-edge` | JWT issuer used by `LocalTokenMinter` and validated by the local edge's `JwtDecoder`. Used only when `edge=local`. |

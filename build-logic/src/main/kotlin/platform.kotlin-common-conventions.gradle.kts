@@ -10,18 +10,15 @@ repositories {
 }
 
 kotlin {
-    // The build (and its tests) run on JDK 25, but the Kotlin 2.2 compiler's
-    // newest supported bytecode target is 24 — there is no JVM_25 target yet.
-    // Toolchain 25 still governs which JDK does the compiling and test running.
     jvmToolchain(25)
     compilerOptions {
         allWarningsAsErrors.set(true)
-        jvmTarget.set(JvmTarget.JVM_24)
+        jvmTarget.set(JvmTarget.JVM_25)
     }
 }
 
 tasks.withType<JavaCompile>().configureEach {
-    options.release.set(24)
+    options.release.set(25)
 }
 
 tasks.withType<Test>().configureEach {
@@ -32,11 +29,22 @@ tasks.withType<Test>().configureEach {
 }
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
+val kotlinBom = "org.jetbrains.kotlin:kotlin-bom:${libs.findVersion("kotlin").get().requiredVersion}"
 
+// Keeps kotlin-reflect (pulled in by jackson-module-kotlin and mockk) on the same version
+// as kotlin-stdlib: spring-boot-dependencies manages kotlin-reflect at Boot's own Kotlin
+// version, which is older than ours, so without this the two would drift apart.
 dependencies {
+    "implementation"(platform(kotlinBom))
     testImplementation(platform(libs.findLibrary("junit-bom").get()))
     testImplementation(libs.findLibrary("junit-jupiter").get())
     testRuntimeOnly(libs.findLibrary("junit-platform-launcher").get())
     testImplementation(libs.findLibrary("assertj-core").get())
     testImplementation(libs.findLibrary("mockk").get())
+}
+
+plugins.withId("java-test-fixtures") {
+    dependencies {
+        "testFixturesImplementation"(platform(kotlinBom))
+    }
 }

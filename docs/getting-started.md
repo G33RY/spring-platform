@@ -4,6 +4,9 @@ Ten minutes from zero to a running, authenticated endpoint. This walks through w
 [`examples/single-tenant`](../examples/single-tenant) already does — clone it directly
 if you'd rather start from a working app than type along.
 
+**Requirements:** Java 25, Spring Boot 4.2.x and Kotlin 2.5 or newer. The artifacts are
+compiled to Java 25 bytecode against Boot 4.2.1.
+
 ## 1. Credentials for GitHub Packages
 
 Every module publishes to GitHub Packages, which requires authentication even for
@@ -34,10 +37,10 @@ already has `GITHUB_TOKEN`).
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("com.g33ry.platform:platform-core:0.9.0")
-    implementation("com.g33ry.platform:platform-web:0.9.0")
-    implementation("com.g33ry.platform:platform-security:0.9.0")
-    implementation("com.g33ry.platform:platform-observability:0.9.0")
+    implementation("com.g33ry.platform:platform-core:0.10.0")
+    implementation("com.g33ry.platform:platform-web:0.10.0")
+    implementation("com.g33ry.platform:platform-security:0.10.0")
+    implementation("com.g33ry.platform:platform-observability:0.10.0")
 
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")

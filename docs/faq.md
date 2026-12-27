@@ -18,21 +18,22 @@ servlet API transitively, and a fix in one module doesn't force a version bump i
 other three. The cost is that your dependency block can grow stale per-module rather
 than all at once — accepted in exchange for not forcing a lockstep release train.
 
-## Why does `Money` have no `div` operator?
+## Why does `Money` have no `/` operator?
 
-Dividing money safely requires a rounding and remainder-distribution policy (who gets
-the leftover cent when splitting $10 three ways?) that varies by domain. `Money`
-deliberately doesn't impose one — implement division in your own domain code, where you
-can choose the policy that's actually correct for your use case.
+A quotient of money almost never fits in a finite decimal, so it has to be rounded, and
+the scale and rounding mode are domain rules (whole forints, `HALF_UP`, for a Hungarian
+VAT amount). An operator can't take them as arguments. `div(divisor, scale, rounding)`
+and `ratioTo(other, scale, rounding)` can, so they exist and `/` doesn't. Splitting an
+amount into parts that add back up exactly (who gets the leftover cent when splitting
+$10 three ways?) is still left to your domain: see [Money](guides/money.md#division-and-ratios).
 
-## Why is idempotency-key cleanup not automatic?
+## Why is idempotency-key cleanup opt-in?
 
-Because the "right" cleanup cadence and batch size vary by deployment (a low-traffic
-service can vacuum daily; a high-traffic one might want an hourly, smaller sweep), and a
-library-managed background job would need its own scheduling, locking, and failure
-handling to do safely across replicas. The library evicts a row lazily whenever its
-exact scope is retried — see [Idempotency: purge responsibility](guides/idempotency.md#purge-responsibility)
-— and ships the index (`idx_idempotency_expires_at`) your own bulk job needs.
+Because a background job that deletes rows is something a deployment should choose to
+run, with a retention it chose. The library always evicts a row lazily when its exact
+scope is retried; `platform.web.idempotency.purge.enabled=true` adds a scheduled, batched
+purge that is safe to run on every replica at once — see
+[Idempotency: purging expired keys](guides/idempotency.md#purging-expired-keys).
 
 ## Why four security edges instead of one configurable one?
 

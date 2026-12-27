@@ -95,6 +95,7 @@ enum class CurrencyCode(
 enum class MoneyError(override val code: String, override val status: Int) : ErrorType {
     UNKNOWN_CURRENCY, // "money.unknown_currency", 400
     NO_MINOR_UNIT,    // "money.no_minor_unit", 500
+    DIVISION_BY_ZERO, // "money.division_by_zero", 500
 }
 ```
 `of` never throws `IllegalArgumentException` for an unrecognised code — always
@@ -109,7 +110,26 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
     operator fun unaryMinus(): Money
     operator fun times(factor: BigDecimal): Money
     operator fun times(factor: Int): Money
-    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money       // throws PlatformException(MoneyError.NO_MINOR_UNIT) if !currency.hasMinorUnit
+    val isZero: Boolean
+    val isPositive: Boolean
+    val isNegative: Boolean
+    val signum: Int                                       // -1, 0 or 1
+    fun abs(): Money
+    fun requireCurrency(expected: CurrencyCode): Money    // this, or CurrencyMismatchException
+    fun hasMoreDecimalsThanCurrency(): Boolean            // significant digits > ISO minor unit; NO_MINOR_UNIT if none
+    fun amountExact(scale: Int): BigDecimal               // padded to scale, never rounded; IllegalArgumentException if finer
+    fun amountInUnitsOf(step: BigDecimal): BigDecimal     // whole number of steps; IllegalArgumentException if not a multiple
+    fun div(divisor: BigDecimal, scale: Int, rounding: RoundingMode): Money // throws PlatformException(MoneyError.DIVISION_BY_ZERO) for 0
+    fun div(divisor: Int, scale: Int, rounding: RoundingMode): Money
+    fun div(divisor: Long, scale: Int, rounding: RoundingMode): Money
+    fun div(divisor: BigDecimal, mathContext: MathContext): Money          // significant digits; DIVISION_BY_ZERO for 0
+    fun ratioTo(other: Money, scale: Int, rounding: RoundingMode): BigDecimal // same currency; DIVISION_BY_ZERO if other is 0
+    fun ratioTo(other: Money, mathContext: MathContext): BigDecimal
+    fun split(parts: Int, scale: Int, remainder: SplitRemainder): List<Money> // shares sum exactly; parts >= 1
+    fun roundedTo(scale: Int, rounding: RoundingMode): Money                 // scale >= 0; 0 = whole units
+    fun roundedToStep(step: BigDecimal, rounding: RoundingMode): Money       // step > 0; multiple of step, in the same units
+    fun convert(rate: ExchangeRate): Money  // amount * rate.rate / rate.unit in rate.to, unrounded; CurrencyMismatchException if rate.from != currency
+    fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money       // ISO minor unit; throws PlatformException(MoneyError.NO_MINOR_UNIT) if !currency.hasMinorUnit
     fun scaledToCurrencyOrSelf(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money // returns this unchanged if !currency.hasMinorUnit
     override fun compareTo(other: Money): Int // throws CurrencyMismatchException cross-currency
     override fun equals(other: Any?): Boolean // numeric value (BigDecimal.compareTo) + currency, not BigDecimal.equals
@@ -117,15 +137,46 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
         fun of(amount: BigDecimal, currency: CurrencyCode): Money    // alias for the primary constructor
         fun of(amount: String, currency: CurrencyCode): Money        // boundary use: amount as text
         fun of(amount: String, currencyCode: String): Money          // boundary use: amount and currency as text, resolves via CurrencyCode.of
+        fun ofUnits(units: BigDecimal, step: BigDecimal, currency: CurrencyCode): Money // units * step; inverse of amountInUnitsOf
         fun zero(currency: CurrencyCode): Money
     }
 }
 
-class CurrencyMismatchException(left: CurrencyCode, right: CurrencyCode) : IllegalArgumentException
+fun Iterable<Money>.sum(currency: CurrencyCode): Money  // empty -> zero(currency); CurrencyMismatchException on any other currency
+
+enum class SplitRemainder { FIRST, LAST, SPREAD } // where Money.split puts the rest
+
+class CurrencyMismatchException(
+    val left: CurrencyCode,
+    val right: CurrencyCode,
+    message: String = "Cannot combine ${left.code} and ${right.code}",
+) : IllegalArgumentException
 ```
-No `div`. No rounding or scale normalization on any arithmetic operator — raw
-`BigDecimal` arithmetic; `scaledToCurrency` is the one explicit opt-in to rounding.
-Immutable, thread-safe. See [Money](../guides/money.md).
+No `/` operator and no rounding on any arithmetic operator — raw `BigDecimal`
+arithmetic. Rounding happens only in `scaledToCurrency`, `roundedTo`, `roundedToStep`,
+`div`, `ratioTo` and `split`; all but `scaledToCurrency` require an explicit
+`RoundingMode` (`split` truncates and places the rest as told).
+`min`/`max`/`minOf`/`maxOf` work through `compareTo`. Immutable, thread-safe. See
+[Money](../guides/money.md).
+
+**`ExchangeRate`** — plain class; `unit` `from` = `rate` `to`.
+```kotlin
+class ExchangeRate(val from: CurrencyCode, val to: CurrencyCode, val rate: BigDecimal, val unit: Int = 1) {
+    val perUnit: BigDecimal // rate / unit: exact for a power-of-ten unit, else MathContext.DECIMAL128
+}
+// rate > 0; unit >= 1; from == to only with rate == unit (IllegalArgumentException otherwise)
+// equals compares the value per unit exactly; toString() is "1 EUR = 391.25 HUF", "100 JPY = 251.48 HUF"
+```
+No date or source: provenance is the consumer's to record.
+
+**JDBC helpers** — top-level extension functions, no Spring dependency:
+```kotlin
+fun PreparedStatement.setMoney(amountIndex: Int, currencyIndex: Int, money: Money)
+fun ResultSet.getMoney(amountColumn: String, currencyColumn: String): Money        // IllegalStateException on NULL or unknown stored code
+fun ResultSet.getMoneyOrNull(amountColumn: String, currencyColumn: String): Money? // null when both columns are NULL
+fun ResultSet.getMoney(amountColumn: String, currency: CurrencyCode): Money        // fixed currency; IllegalStateException on NULL
+fun ResultSet.getMoneyOrNull(amountColumn: String, currency: CurrencyCode): Money? // fixed currency; null on NULL
+```
 
 ### `com.g33ry.platform.core.paging`
 
@@ -199,7 +250,18 @@ needs no extra code as long as the wrapped `value` is non-null (`UUID`, never `U
 
 **`Problems`** — the one `ProblemDetail` builder:
 ```kotlin
-class Problems(private val clock: Clock, private val tracerProvider: ObjectProvider<Tracer>) {
+class Problems(
+    private val clock: Clock,
+    private val tracerProvider: ObjectProvider<Tracer>,
+    private val localizer: ProblemDetailLocalizer = ProblemDetailLocalizer.DEFAULT,
+) {
+    fun of(
+        type: ErrorType,
+        locale: Locale,
+        detail: String = type.message,
+        properties: Map<String, Any?> = emptyMap(),
+        status: HttpStatusCode = HttpStatusCode.valueOf(type.status),
+    ): ProblemDetail
     fun of(status: HttpStatus, detail: String, code: String, extra: ProblemDetail.() -> Unit = {}): ProblemDetail
 
     companion object {
@@ -208,26 +270,74 @@ class Problems(private val clock: Clock, private val tracerProvider: ObjectProvi
 }
 ```
 Always sets `code`, `traceId` (`null` if no `Tracer` bean or no current span — never
-throws), `timestamp` (`Instant.now(clock)`). `extra` runs last, letting you add fields.
-`RESERVED_PROPERTY_KEYS` names those three framework-owned keys; `FrameworkExceptionHandler`
-drops any `PlatformException.properties` entry that reuses one instead of letting it
-overwrite the framework-set value.
+throws), `timestamp` (`Instant.now(clock)`). The `ErrorType` overload takes `detail`
+from the localizer when it returns one, and copies `properties` onto the body, dropping
+any entry that reuses one of the `RESERVED_PROPERTY_KEYS` instead of letting it
+overwrite the framework-set value. The `status`/`code` overload is not localized;
+`extra` runs last, letting you add fields.
+
+**`ProblemDetailLocalizer`** — `fun interface`, the `problemDetailLocalizer` bean:
+```kotlin
+fun interface ProblemDetailLocalizer {
+    fun localize(type: ErrorType, properties: Map<String, Any?>, locale: Locale): String? // null keeps the English detail
+    companion object { val DEFAULT: ProblemDetailLocalizer } // always null
+}
+```
+
+**`FrameworkError`** — `enum class : ErrorType`, the codes the framework renders:
+`INVALID` (`request.invalid`, 400), `MALFORMED` (`request.malformed`, 400),
+`MALFORMED_MULTIPART` (`request.malformed_multipart`, 400), `PAYLOAD_TOO_LARGE`
+(`request.payload_too_large`, 413), `NOT_FOUND` (`request.not_found`, 404),
+`METHOD_NOT_ALLOWED` (`request.method_not_allowed`, 405), `NOT_ACCEPTABLE`
+(`request.not_acceptable`, 406), `UNSUPPORTED_MEDIA_TYPE`
+(`request.unsupported_media_type`, 415), `MISSING_PARAMETER` (`request.missing_parameter`,
+400), `MISSING_HEADER` (`request.missing_header`, 400), `INVALID_PARAMETER`
+(`request.invalid_parameter`, 400), `REJECTED` (`request.rejected`, the exception's
+status), `UNAUTHORIZED` (`auth.unauthorized`, 401), `FORBIDDEN` (`auth.forbidden`, 403),
+`INTERNAL` (`internal`, 500). `message` is the English `detail`.
+
+**`ProblemResponses`** — writes a `ProblemDetail` to an `HttpServletResponse` outside
+Spring MVC (filters, Spring Security handlers):
+```kotlin
+object ProblemResponses {
+    const val PROBLEM_JSON = "application/problem+json"
+    fun write(response: HttpServletResponse, problem: ProblemDetail, objectMapper: JsonMapper)
+}
+```
+Sets the status from `problem.status`, `Content-Type: application/problem+json;charset=UTF-8`,
+and writes the body with `objectMapper`. Every problem the library writes from a filter
+goes through it.
 
 **`FrameworkExceptionHandler`** — `@RestControllerAdvice`. See
 [Errors and Problems](../guides/errors-and-problems.md) for the full status table; every
 handler here returns a `ProblemDetail`, never throws further.
+
+### `com.g33ry.platform.web.json`
+
+**`MoneyJacksonModule`** — Jackson 3 `SimpleModule` for `Money`, registered by
+`PlatformWebAutoConfiguration` as the `platformMoneyJacksonModule` bean (override by
+name). Writes `{"amount":"<plain BigDecimal text>","currency":"<code>"}`; reads only that
+shape and reports anything else (numeric amount, missing field, unknown code) as a
+`MismatchedInputException`, which `FrameworkExceptionHandler` renders as
+`400 request.malformed`. See [Money](../guides/money.md#putting-money-on-the-wire).
 
 ### `com.g33ry.platform.web.etag`
 
 ```kotlin
 object ETagSupport {
     fun toETag(version: Any): String                                   // "\"$version\""
-    fun requireIfMatch(request: HttpServletRequest, currentVersion: Any) // throws ETagMismatchException on mismatch
+    fun requireIfMatch(request: HttpServletRequest, currentVersion: Any, required: Boolean = false)
+}
+enum class ETagError : ErrorType {
+    VERSION_MISMATCH,      // "web.etag.version_mismatch", 409
+    PRECONDITION_REQUIRED, // "web.etag.if_match_required", 428
 }
 class ETagMismatchException(expectedETag: String, providedIfMatch: String?) : PlatformException(ETagError.VERSION_MISMATCH, ...)
+class ETagRequiredException(expectedETag: String) : PlatformException(ETagError.PRECONDITION_REQUIRED, ...)
 ```
-Missing `If-Match` header: treated as unconditional, no exception — enforce presence
-separately if a write must always be conditional. `If-Match: *` always passes.
+A stale `If-Match` throws `ETagMismatchException`. A missing one throws
+`ETagRequiredException` when `required = true`, and is otherwise treated as
+unconditional. `If-Match: *` always passes.
 
 ### `com.g33ry.platform.web.idempotency`
 
@@ -246,11 +356,16 @@ sealed interface IdempotencyBeginResult {
     data object InProgress : IdempotencyBeginResult
     data class Completed(val requestHash: String, val response: StoredResponse) : IdempotencyBeginResult
 }
+enum class IdempotencyError : ErrorType { KEY_REQUIRED, IN_PROGRESS, PAYLOAD_MISMATCH } // the filter's 400/409/422 problems
+class IdempotencyKeyPurger(jdbcTemplate: JdbcTemplate, clock: Clock, retention: Duration, interval: Duration) : SmartLifecycle {
+    fun purgeExpired(): Int // one run now: deletes rows expired for `retention`, returns the count
+}
 ```
 `begin` **must** be atomic against concurrent callers for the same scope (a DB unique
 constraint, a `SETNX`, ...) — a custom `IdempotencyStore` implementation owns that
 guarantee; the interface only specifies the outcome. `JdbcIdempotencyStore` is the
-shipped implementation. See [Idempotency](../guides/idempotency.md) for the complete
+shipped implementation. `IdempotencyKeyPurger` is registered only with
+`platform.web.idempotency.purge.enabled=true`. See [Idempotency](../guides/idempotency.md) for the complete
 request-flow, status-code, and TTL contract.
 
 ### `com.g33ry.platform.web.security`
@@ -293,6 +408,17 @@ undeclared `@HasAuthority` value on a mapped endpoint. It does **not** warn abou
 declared permission no role currently grants. See
 [Authorization](../guides/authorization.md).
 
+### `com.g33ry.platform.security.chain`
+
+```kotlin
+class SameOriginFilter(trustedOrigins: List<String>, problems: Problems, objectMapper: JsonMapper) :
+    OncePerRequestFilter
+```
+The API chain's cross-site check, added after the CORS filter when
+`PlatformSecurityProperties.sameOriginCheckEnabled()` is true
+(`platform.security.csrf.same-origin`, on by default for `cloudflare` and `composite`).
+See [Authorization](../guides/authorization.md#cross-site-requests).
+
 ### `com.g33ry.platform.security.edge`
 
 ```kotlin
@@ -323,6 +449,20 @@ library — it's called once per authenticated request (the chain is stateless);
 inside your own implementation if the lookup is expensive. `ClaimsPrincipalConverter.convert`
 is `final`; only `extractPrincipal` is overridable per edge. See
 [Authentication](../guides/authentication.md).
+
+### `com.g33ry.platform.security.error`
+
+```kotlin
+enum class SecurityError : ErrorType {
+    CORS_REJECTED,       // "request.cors_rejected", 403
+    CROSS_SITE_REJECTED, // "request.cross_site_rejected", 403
+}
+class ProblemDetailCorsProcessor(problems: Problems, objectMapper: JsonMapper) : DefaultCorsProcessor
+```
+`ProblemDetailCorsProcessor` is the API chain's CORS processor: Spring's checks, with a
+rejection written as a `SecurityError.CORS_REJECTED` problem through `ProblemResponses`.
+`ProblemDetailAuthEntryPoint` and `ProblemDetailAccessDeniedHandler` write the
+`auth.unauthorized`/`auth.forbidden` problems the same way.
 
 ### `com.g33ry.platform.security.schema`
 
@@ -359,9 +499,9 @@ uses to add a `tenant` key. See [Observability](../guides/observability.md) and
 
 ```kotlin
 class MutableClock(private var delegate: Clock = Clock.systemUTC()) : Clock() {
-    fun fixedAt(instant: Instant, zone: ZoneId = ZoneOffset.UTC)
+    fun fixedAt(instant: Instant, zone: ZoneId = this.zone)
     fun advance(by: Duration)
-    fun reset()
+    fun reset() // the running system clock, in the same zone
 }
 ```
 One instance per test/context — if several components share a Spring context, they
@@ -377,12 +517,12 @@ replace what it wires with your own beans.
 
 | Class | Module | Wires |
 | --- | --- | --- |
-| `PlatformWebAutoConfiguration` | platform-web | `Problems`, `FrameworkExceptionHandler`, Jackson defaults, the `AppPrincipal` argument resolver, the Idempotency-Key filter. |
+| `PlatformWebAutoConfiguration` | platform-web | `Problems`, `ProblemDetailLocalizer`, `FrameworkExceptionHandler`, Jackson defaults, `MoneyJacksonModule`, the `AppPrincipal` argument resolver, the Idempotency-Key filter. |
 | `PlatformWebSchemaAutoConfiguration` | platform-web | The optional embedded Flyway instance for `idempotency_keys` — see [Schema migrations](../guides/schema-migrations.md). |
 | `PlatformSecurityAutoConfiguration` | platform-security | The API and management filter chains, `PermissionRegistry`, `@HasAuthority` method security. |
 | `PlatformSecuritySchemaAutoConfiguration` | platform-security | The optional embedded Flyway instance for `roles`/`role_permissions`/`user_roles` — see [Schema migrations](../guides/schema-migrations.md). |
 | `ObservabilityAutoConfiguration` | platform-observability | Common metric tags, HTTP SLO buckets, `ObservedAspect`, the request-context MDC filter. |
-| `PlatformClockAutoConfiguration` | platform-observability | The `Clock` bean — see [Clock discipline](../guides/clock.md). |
+| `PlatformClockAutoConfiguration` | platform-observability | The `Clock` bean, `Clock.system(platform.clock.zone)` (`PlatformClockProperties`) — see [Clock discipline](../guides/clock.md). |
 
 ## Full-text KDoc
 
