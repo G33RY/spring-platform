@@ -137,7 +137,7 @@ Boot's own tracing-aware logging support sets those) — this filter adds everyt
 | Property | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `platform.environment` | `String` | `local` | The `environment` common metric tag. |
-| `platform.clock` | `String` | `system` | See [Clock discipline](clock.md). |
+| `platform.clock.zone` | `ZoneId` | `UTC` | Zone of the `Clock` bean. See [Clock discipline](clock.md). |
 
 No property governs the SLO buckets, `ObservedAspect`, or the MDC filter — override the
 relevant bean if you need different behavior.

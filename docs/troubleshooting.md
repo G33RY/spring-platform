@@ -25,6 +25,12 @@ environment. This guard exists specifically so a copy-pasted local config can't 
 production silently — do not work around it by adding `local`/`test` to a real
 deployment's active profiles.
 
+### `platform.clock=... is no longer supported: remove it. The default Clock is the system clock in platform.clock.zone (default UTC); for any other Clock, declare your own Clock bean.`
+
+**Cause**: the scalar `platform.clock` property, removed in 0.10.0, is still set.
+**Fix**: delete it. To set the clock's zone use `platform.clock.zone`; for a different
+clock, declare a `Clock` bean. See [Clock discipline](guides/clock.md#configuration).
+
 ### `platform.security.api.path-patterns=[...] leaves every other path outside the API chain, and there is no other SecurityFilterChain bean to cover them. Declare one (for example an SPA chain) or leave path-patterns unset.`
 
 **Cause**: `platform.security.api.path-patterns` narrows the API chain, and the

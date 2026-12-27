@@ -29,6 +29,15 @@ once the first tagged release ships.
   A DTO carrying `amount: String` and `currency: CurrencyCode` has the same wire shape
   and can be replaced by `Money`.
 - `CurrencyMismatchException` exposes `left` and `right` and takes an optional message.
+- **Breaking**: the scalar `platform.clock` property is replaced by
+  `platform.clock.zone` (a `ZoneId`, default `UTC`; `PlatformClockProperties`). The
+  default `Clock` bean is `Clock.system(zone)`, so `LocalDate.now(clock)` gives the
+  local business date of, say, `Europe/Budapest`. `platform.clock=system` and the
+  "any other value drops the default bean" switch are gone, and a leftover value now
+  refuses to boot instead of being ignored. Declare your own `Clock` bean for a
+  different clock.
+- `MutableClock` keeps its zone: `reset()` returns to the system clock in the same
+  zone, and `fixedAt(instant)` defaults to the current zone rather than UTC.
 
 ### Added
 

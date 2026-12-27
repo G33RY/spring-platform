@@ -14,11 +14,10 @@ Source: `PlatformProperties` (`platform-observability`).
 | Property | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `platform.environment` | `String` | `local` | Value of the `environment` common metric tag applied to every meter. See [Observability](../guides/observability.md). |
-| `platform.clock` | `String` | `system` | `system` wires a real `Clock.systemUTC()` bean. Any other value (or your own `Clock` bean of any name) disables that default — you then supply your own `Clock` bean. See [Clock discipline](../guides/clock.md). |
+| `platform.clock.zone` | `ZoneId` | `UTC` | Zone of the default `Clock` bean (`Clock.system(zone)`): what `LocalDate.now(clock)` and `ZonedDateTime.now(clock)` use, e.g. `Europe/Budapest`. `clock.instant()` is the same in every zone. An unknown zone id refuses to boot. Source: `PlatformClockProperties`. Your own `Clock` bean of any name replaces the default. See [Clock discipline](../guides/clock.md). |
 
-`platform.clock` is read directly off the `Environment` by
-`PlatformClockAutoConfiguration`'s `@ConditionalOnProperty` — the `PlatformProperties.clock`
-field itself is documentation/binding-validation only and isn't consulted for wiring.
+The scalar `platform.clock` property (`system`) was removed in 0.10.0. A leftover value
+refuses to boot with `platform.clock=... is no longer supported: remove it.`
 
 ## `platform.web.*` (platform-web)
 

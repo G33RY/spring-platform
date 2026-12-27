@@ -482,9 +482,9 @@ uses to add a `tenant` key. See [Observability](../guides/observability.md) and
 
 ```kotlin
 class MutableClock(private var delegate: Clock = Clock.systemUTC()) : Clock() {
-    fun fixedAt(instant: Instant, zone: ZoneId = ZoneOffset.UTC)
+    fun fixedAt(instant: Instant, zone: ZoneId = this.zone)
     fun advance(by: Duration)
-    fun reset()
+    fun reset() // the running system clock, in the same zone
 }
 ```
 One instance per test/context — if several components share a Spring context, they
@@ -505,7 +505,7 @@ replace what it wires with your own beans.
 | `PlatformSecurityAutoConfiguration` | platform-security | The API and management filter chains, `PermissionRegistry`, `@HasAuthority` method security. |
 | `PlatformSecuritySchemaAutoConfiguration` | platform-security | The optional embedded Flyway instance for `roles`/`role_permissions`/`user_roles` — see [Schema migrations](../guides/schema-migrations.md). |
 | `ObservabilityAutoConfiguration` | platform-observability | Common metric tags, HTTP SLO buckets, `ObservedAspect`, the request-context MDC filter. |
-| `PlatformClockAutoConfiguration` | platform-observability | The `Clock` bean — see [Clock discipline](../guides/clock.md). |
+| `PlatformClockAutoConfiguration` | platform-observability | The `Clock` bean, `Clock.system(platform.clock.zone)` (`PlatformClockProperties`) — see [Clock discipline](../guides/clock.md). |
 
 ## Full-text KDoc
 

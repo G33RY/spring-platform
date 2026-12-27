@@ -3,9 +3,10 @@ package com.g33ry.platform.observability.time
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.AutoConfigureOrder
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.core.Ordered
+import org.springframework.core.env.Environment
 import java.time.Clock
 
 /**
@@ -14,7 +15,7 @@ import java.time.Clock
  * and every module's `ClockDisciplineTest` enforce that everywhere else, `Clock` is an
  * injected dependency, never constructed.
  *
- * `platform.clock=system` (the default) wires the real clock. A project's test
+ * It wires the system clock in `platform.clock.zone` (default UTC). A project's test
  * configuration overrides this bean (e.g. with [com.g33ry.platform.observability.test.MutableClock],
  * shipped in this artifact's testFixtures) — `@ConditionalOnMissingBean` means any
  * `Clock` bean a project defines itself always wins.
@@ -26,9 +27,21 @@ import java.time.Clock
  */
 @AutoConfiguration
 @AutoConfigureOrder(Ordered.HIGHEST_PRECEDENCE)
-class PlatformClockAutoConfiguration {
+@EnableConfigurationProperties(PlatformClockProperties::class)
+class PlatformClockAutoConfiguration(
+    environment: Environment,
+) {
+    init {
+        // Until 0.10.0 `platform.clock` was a scalar (`system`, or anything else to drop
+        // this bean). Binding ignores it now, so a leftover would silently change nothing.
+        val legacy = environment.getProperty("platform.clock")
+        check(legacy == null) {
+            "platform.clock=$legacy is no longer supported: remove it. The default Clock is the system " +
+                "clock in platform.clock.zone (default UTC); for any other Clock, declare your own Clock bean."
+        }
+    }
+
     @Bean
     @ConditionalOnMissingBean(Clock::class)
-    @ConditionalOnProperty(name = ["platform.clock"], havingValue = "system", matchIfMissing = true)
-    fun clock(): Clock = Clock.systemUTC()
+    fun clock(properties: PlatformClockProperties): Clock = Clock.system(properties.zone)
 }

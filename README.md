@@ -74,7 +74,7 @@ what you should see at each step**: [`docs/getting-started.md`](docs/getting-sta
   the Cloudflare Access / OIDC / local-dev / composite (Cloudflare + Google identity
   token) edges, and its own schema migration for
   `roles`/`role_permissions`/`user_roles`.
-- **`platform-observability`** — the `Clock` bean (`platform.clock=system` by default),
+- **`platform-observability`** — the `Clock` bean (the system clock in `platform.clock.zone`, UTC by default),
   common metric tags, HTTP SLO histogram buckets, `ObservedAspect`, and the
   request-context MDC logging filter (pluggable `RequestContextContributor`s; the
   default adds `principal.subject` only).

@@ -46,11 +46,11 @@ class AccountService(private val clock: Clock) {
 ```kotlin
 @AutoConfiguration
 @AutoConfigureOrder(Ordered.HIGHEST_PRECEDENCE)
-class PlatformClockAutoConfiguration {
+@EnableConfigurationProperties(PlatformClockProperties::class)
+class PlatformClockAutoConfiguration(environment: Environment) {
     @Bean
     @ConditionalOnMissingBean(Clock::class)
-    @ConditionalOnProperty(name = ["platform.clock"], havingValue = "system", matchIfMissing = true)
-    fun clock(): Clock = Clock.systemUTC()
+    fun clock(properties: PlatformClockProperties): Clock = Clock.system(properties.zone)
 }
 ```
 
@@ -58,10 +58,27 @@ class PlatformClockAutoConfiguration {
 
 | Property | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `platform.clock` | `String` | `system` | `system` (or unset) wires `Clock.systemUTC()`. Any other value disables this default entirely — supply your own `Clock` bean (typically `MutableClock` in a test configuration). |
+| `platform.clock.zone` | `ZoneId` | `UTC` | Zone of the default `Clock` bean. |
+
+The zone decides what *today* is: `LocalDate.now(clock)`, `ZonedDateTime.now(clock)` and
+`LocalDateTime.now(clock)` read it, while `clock.instant()` is the same in every zone. An
+application whose business day is local (an invoice date, a daily cut-off) sets it once:
+
+```yaml
+platform:
+  clock:
+    zone: Europe/Budapest
+```
+
+Store and compare instants as before; convert to a local date only where the domain asks
+for one. An unknown zone id refuses to boot.
 
 Any `Clock` bean you define yourself — of any name — always wins over the default
-(`@ConditionalOnMissingBean(Clock::class)`), regardless of `platform.clock`.
+(`@ConditionalOnMissingBean(Clock::class)`).
+
+Before 0.10.0 the scalar `platform.clock` (`system`, or another value to drop the
+default bean) chose the clock. It is gone: a leftover value refuses to boot, naming the
+property. Declare your own `Clock` bean instead of the old "any other value" switch.
 
 **`@AutoConfigureOrder(HIGHEST_PRECEDENCE)`**: this is its own top-level
 `@AutoConfiguration`, ordered ahead of every other auto-configuration in this library or
@@ -75,9 +92,9 @@ Shipped in `platform-observability`'s `testFixtures`:
 
 ```kotlin
 class MutableClock(private var delegate: Clock = Clock.systemUTC()) : Clock() {
-    fun fixedAt(instant: Instant, zone: ZoneId = ZoneOffset.UTC)
+    fun fixedAt(instant: Instant, zone: ZoneId = this.zone)
     fun advance(by: Duration)
-    fun reset()
+    fun reset() // the running system clock, in the same zone
 }
 ```
 
@@ -136,6 +153,9 @@ after `fixedAt`/`advance` rather than asserting against real wall-clock time.
 - **One instance per test/context.** If several components share a Spring context, they
   share the same `MutableClock` — reset it between tests (`clock.reset()`, or construct
   a fresh context) rather than assuming isolation.
+- **Match the application's zone.** `MutableClock()` is UTC. With
+  `platform.clock.zone` set, build it as `MutableClock(Clock.system(ZoneId.of("Europe/Budapest")))`
+  so date logic sees the same day in tests; `fixedAt`, `advance` and `reset` keep that zone.
 - `withZone(zone)` returns a **new** `MutableClock` wrapping the delegate's zone change —
   it does not mutate the receiver.
 - The exemptions from the clock-discipline gates are by **package**, not by directory:
