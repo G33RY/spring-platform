@@ -54,8 +54,10 @@ once the first tagged release ships.
 - `Money.div(divisor, scale, rounding)` (with `BigDecimal` and `Int` divisors) and
   `Money.ratioTo(other, scale, rounding)`. A zero divisor throws
   `PlatformException(MoneyError.DIVISION_BY_ZERO)` (`money.division_by_zero`, 500).
-- `ExchangeRate(from, to, rate)` and `Money.convert(rate)`, the explicit, unrounded
-  currency conversion. A rate from another currency throws `CurrencyMismatchException`.
+- `ExchangeRate(from, to, rate, unit = 1)` and `Money.convert(rate)`, the explicit,
+  unrounded currency conversion (`amount * rate / unit`). A rate quoted per 100 units
+  goes in as published with `unit = 100`; equality compares the value per unit. A rate
+  from another currency throws `CurrencyMismatchException`.
 - `Iterable<Money>.sum(currency)`, `Money.isZero`/`isPositive`/`isNegative` and
   `Money.abs()`.
 - `PreparedStatement.setMoney` and `ResultSet.getMoney`/`getMoneyOrNull`, for an amount

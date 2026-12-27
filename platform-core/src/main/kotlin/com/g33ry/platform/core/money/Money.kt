@@ -124,9 +124,10 @@ class Money(
     }
 
     /**
-     * Converts this amount into [rate]'s target currency: `amount * rate.rate`, in
-     * `rate.to`. Nothing is rounded — round the result explicitly with [roundedTo] or
-     * [scaledToCurrency] where your rule says to.
+     * Converts this amount into [rate]'s target currency: `amount * rate.rate / rate.unit`,
+     * in `rate.to`. Nothing is rounded — round the result explicitly with [roundedTo] or
+     * [scaledToCurrency] where your rule says to. The result is exact unless `rate.unit` is
+     * not a power of ten (see [ExchangeRate.perUnit]).
      *
      * @throws CurrencyMismatchException if `rate.from` is not this amount's [currency].
      */
@@ -138,7 +139,7 @@ class Money(
                 "Cannot convert ${currency.code} with a ${rate.from.code} to ${rate.to.code} rate",
             )
         }
-        return Money(amount * rate.rate, rate.to)
+        return Money(rate.convertAmount(amount), rate.to)
     }
 
     /**

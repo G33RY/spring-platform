@@ -119,7 +119,7 @@ class Money(val amount: BigDecimal, val currency: CurrencyCode) : Comparable<Mon
     fun ratioTo(other: Money, scale: Int, rounding: RoundingMode): BigDecimal // same currency; DIVISION_BY_ZERO if other is 0
     fun roundedTo(scale: Int, rounding: RoundingMode): Money                 // scale >= 0; 0 = whole units
     fun roundedToStep(step: BigDecimal, rounding: RoundingMode): Money       // step > 0; multiple of step, in the same units
-    fun convert(rate: ExchangeRate): Money  // amount * rate.rate in rate.to, unrounded; CurrencyMismatchException if rate.from != currency
+    fun convert(rate: ExchangeRate): Money  // amount * rate.rate / rate.unit in rate.to, unrounded; CurrencyMismatchException if rate.from != currency
     fun scaledToCurrency(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money       // throws PlatformException(MoneyError.NO_MINOR_UNIT) if !currency.hasMinorUnit
     fun scaledToCurrencyOrSelf(rounding: RoundingMode = RoundingMode.HALF_EVEN): Money // returns this unchanged if !currency.hasMinorUnit
     override fun compareTo(other: Money): Int // throws CurrencyMismatchException cross-currency
@@ -146,11 +146,13 @@ arithmetic. Rounding happens only in `scaledToCurrency`, `roundedTo`, `roundedTo
 `min`/`max`/`minOf`/`maxOf` work through `compareTo`. Immutable, thread-safe. See
 [Money](../guides/money.md).
 
-**`ExchangeRate`** — plain class; 1 `from` = `rate` `to`.
+**`ExchangeRate`** — plain class; `unit` `from` = `rate` `to`.
 ```kotlin
-class ExchangeRate(val from: CurrencyCode, val to: CurrencyCode, val rate: BigDecimal)
-// rate > 0; from == to only with rate 1 (IllegalArgumentException otherwise)
-// equals compares rate by numeric value; toString() is "1 EUR = 391.25 HUF"
+class ExchangeRate(val from: CurrencyCode, val to: CurrencyCode, val rate: BigDecimal, val unit: Int = 1) {
+    val perUnit: BigDecimal // rate / unit: exact for a power-of-ten unit, else MathContext.DECIMAL128
+}
+// rate > 0; unit >= 1; from == to only with rate == unit (IllegalArgumentException otherwise)
+// equals compares the value per unit exactly; toString() is "1 EUR = 391.25 HUF", "100 JPY = 251.48 HUF"
 ```
 No date or source: provenance is the consumer's to record.
 
