@@ -109,12 +109,25 @@ than having none of its own, like the examples), set:
 spring:
   flyway:
     baseline-on-migrate: true
+    baseline-version: 0   # required if your migrations start at V1, see below
 ```
 
 From your application's own Flyway instance's point of view (its own, separate history
 table), the schema is "non-empty with no history table" the first time it runs, because
 the library tables were created by a **different** Flyway instance with a different
 history table.
+
+**Set `baseline-version` below your first migration.** A baseline marks every version
+up to `baseline-version` as already applied, and the default is `1`. On a fresh database
+the library's tables exist before your Flyway runs, so it baselines at `1` and **silently
+skips your `V1__...`**: no error, a `BASELINE` row in `flyway_schema_history`, and your
+first tables missing. `baseline-version: 0` keeps `V1` and everything after it. With
+timestamp versions (`V20260101120000__...`) the default is already below them, but `0`
+is still safe.
+
+A test that boots against an empty database and asserts that every one of your
+migrations is in `flyway_schema_history` with `type = 'SQL'` catches this, and any
+later change that brings it back. `PlatformWebSchemaBaselineTest` shows both outcomes.
 
 If your application has no migrations of its own at all (both its tables come from
 these two libraries), disable Boot's own Flyway integration entirely instead:

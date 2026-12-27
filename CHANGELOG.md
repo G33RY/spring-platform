@@ -111,6 +111,11 @@ once the first tagged release ships.
 - A cross-origin request the API chain's CORS configuration rejects is now a
   `403` problem with `code` `request.cors_rejected`, not Spring's plain-text
   `Invalid CORS request`.
+- The schema-migrations guide and troubleshooting now say that an application whose
+  own Flyway migrations start at `V1` needs `spring.flyway.baseline-version: 0` next to
+  `baseline-on-migrate: true`. With the default baseline version `1`, the library's
+  tables make the application's Flyway baseline on a fresh database and silently skip
+  its `V1`.
 
 ## [0.9.0] - 2026-10-03
 

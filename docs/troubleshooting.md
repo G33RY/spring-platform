@@ -224,7 +224,20 @@ that nested prefix.
 `idempotency_keys`/`roles` tables were created by the **library's** separate embedded
 Flyway instance — from your app's Flyway's own point of view, that's "non-empty, no
 history table."
-**Fix**: set `spring.flyway.baseline-on-migrate=true` on your own Flyway config. See
+**Fix**: set `spring.flyway.baseline-on-migrate=true` on your own Flyway config, with
+`spring.flyway.baseline-version=0` if your migrations start at `V1`. See
+[Schema migrations](guides/schema-migrations.md#your-own-flyway-against-the-same-database).
+
+### Your application's `V1` migration never ran, with no error
+
+**Cause**: `spring.flyway.baseline-on-migrate=true` with the default `baseline-version`
+of `1`. On a fresh database the library's tables already exist, so your Flyway baselines
+at version `1` and treats `V1__...` as applied. `flyway_schema_history` shows a single
+`BASELINE` row where `V1` should be.
+**Fix**: set `spring.flyway.baseline-version=0`. On a database that already baselined
+wrongly, apply the skipped migration's changes yourself (or recreate the database) and
+then delete the `BASELINE` row so Flyway records `V1` properly; check with
+`flyway info` first. See
 [Schema migrations](guides/schema-migrations.md#your-own-flyway-against-the-same-database).
 
 ## Still stuck?
