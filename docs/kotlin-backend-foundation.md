@@ -68,6 +68,7 @@ Generate exactly this tree. *Italic* entries repeat per domain module.
         │   │   ├── security/LocalUsersRunner.kt
         │   │   ├── web/PagingConfiguration.kt
         │   │   ├── jobs/                 ScheduledJob, JobRunner, JobRunRepository, JobScheduler, RetryPolicy, RetryAlerts (§8)
+        │   │   ├── mail/                 Mailer port, LoggingMailer for local/test (§8)
         │   │   └── events/               publication resubmission and cold storage jobs (§7)
         │   └── <module>/                 one per {{modules}} (§6)
         │       ├── ModuleMetadata.kt     the module's declaration (Kotlin has no package-info.java)
@@ -1955,6 +1956,29 @@ interface Mailer {
 class MailDeliveryException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
 ```
 
+**`platform/mail/LoggingMailer.kt — local and test profiles only; a deployed environment declares the provider's adapter`**
+
+```kotlin
+package {{pkg}}.platform.mail
+
+import org.slf4j.LoggerFactory
+import org.springframework.context.annotation.Profile
+import org.springframework.stereotype.Component
+
+/** Stand-in for the provider adapter where no provider is configured: logs instead of sending. */
+@Component
+@Profile("local", "test")
+class LoggingMailer : Mailer {
+    private val log = LoggerFactory.getLogger(LoggingMailer::class.java)
+
+    override fun send(to: String, template: String, idempotencyKey: String) {
+        log.info("not sending {} mail {}: no mail provider in this profile", template, idempotencyKey)
+    }
+}
+```
+
+Without a `Mailer` bean the context does not start, so every deployed profile needs the provider's adapter (with a timeout on its HTTP client) as a `@Component` of its own.
+
 **`billing/internal/NightlyInvoiceJob.kt — a calendar job, same class-plus-config rule`**
 
 ```kotlin
@@ -2468,11 +2492,14 @@ services:
     environment: { POSTGRES_DB: {{name}}, POSTGRES_USER: app_owner, POSTGRES_PASSWORD: app_owner }
     ports: ["5432:5432"]
     volumes: [dbdata:/var/lib/postgresql]   # 18+ keeps its data under /var/lib/postgresql/18/docker: mount the parent
+    # over TCP: the image's first-start init server listens on the socket only, so this stays unhealthy until the real server is up
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "localhost", "-U", "app_owner"], interval: 2s, retries: 30 }
   codegen:
     image: postgres:18-alpine
     environment: { POSTGRES_DB: codegen, POSTGRES_USER: codegen, POSTGRES_PASSWORD: codegen }
     ports: ["5433:5432"]
     tmpfs: [/var/lib/postgresql]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "localhost", "-U", "codegen"], interval: 2s, retries: 30 }
 volumes: { dbdata: {} }
 ```
 
@@ -2539,7 +2566,7 @@ Facts verified against spring-platform `v0.10.0`, which publishes sources jars. 
 
 Run in order after generation; every step must pass before the project is considered created.
 
-1. `docker compose up -d --wait` — both databases healthy. Then `./gradlew spotlessApply` once: the code above is written compactly and ktlint lays it out.
+1. `docker compose up -d --wait` — returns once both databases' health checks pass. Then `./gradlew spotlessApply` once: the code above is written compactly and ktlint lays it out.
 2. `./gradlew :app:jooqCodegen` — migrations apply to the codegen DB via `psql` and `build/generated-src/jooq` contains every table from §4, §6 and §8 (including `job_run`, `event_publication`, `event_publication_archive`, `welcome_emails`).
 3. `./gradlew spotlessCheck detektMain detektTest` — zero issues.
 4. `./gradlew check koverVerify` — Architecture, Modularity, GateAlignment, SecurityCoverage and every module test green; coverage ≥ the configured minimum.
