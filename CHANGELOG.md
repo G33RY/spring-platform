@@ -116,6 +116,12 @@ once the first tagged release ships.
   `baseline-on-migrate: true`. With the default baseline version `1`, the library's
   tables make the application's Flyway baseline on a fresh database and silently skip
   its `V1`.
+- The published POMs of all four modules now give every dependency an explicit version.
+  Dependencies whose version came from the Spring Boot BOM (`nimbus-jose-jwt`,
+  `jackson-databind`, the Boot modules, ...) were published without one and resolved
+  only for a consumer that applied the same BOM import. The resolved versions are now
+  written into the POM and the Gradle module metadata, and the build's
+  `verifyPomDependencyVersions` check (part of `check`) fails if one goes missing.
 
 ## [0.9.0] - 2026-10-03
 

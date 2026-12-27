@@ -82,7 +82,9 @@ captain's own document and is out of scope for this check and for library PRs ge
 - `build-logic/` — included build holding the convention plugins
   (`platform.kotlin-common-conventions`, `.quality-conventions`, `.spring-conventions`,
   `.publishing-conventions`). Change build behavior there, not by repeating config per
-  module.
+  module. `.publishing-conventions` publishes resolved versions (`versionMapping`), so a
+  BOM-managed dependency still gets a `<version>` in the POM; its
+  `verifyPomDependencyVersions` task, part of `check`, fails on any dependency without one.
 - `gradle/libs.versions.toml` — the version catalog; single source of truth for
   dependency versions.
 - `config/detekt/detekt.yml` — the shared detekt config, including the clock-discipline
