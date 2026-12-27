@@ -136,7 +136,7 @@ class IdempotencyKeyFilter(
                 if (begin.requestHash != hashedRequest.hash) {
                     writeProblem(
                         response,
-                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        HttpStatus.UNPROCESSABLE_CONTENT,
                         "request.idempotency_payload_mismatch",
                         "This Idempotency-Key was already used with a different request payload",
                     )

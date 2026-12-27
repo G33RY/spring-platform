@@ -294,51 +294,54 @@ recipe, not something a test in this repo currently exercises.
   after a Boot dependency bump, check this first.
 - Test-only Boot 4 relocations that also silently compile-fail or misbehave:
   `AutoConfigureMockMvc` moved to `org.springframework.boot.webmvc.test.autoconfigure`
-  (artifact `spring-boot-webmvc-test`); `TestRestTemplate` moved to
-  `org.springframework.boot.resttestclient` (artifact `spring-boot-resttestclient`) and
-  — unlike Boot 3 — is **no longer auto-registered for `webEnvironment = RANDOM_PORT`
-  tests**; every such test needs `@AutoConfigureTestRestTemplate` explicitly
-  (`org.springframework.boot.resttestclient.autoconfigure`). That annotation's own
-  auto-configuration does `@ConditionalOnBean(RestTemplateBuilder::class)` type
-  deduction, which needs `org.springframework.boot.restclient.RestTemplateBuilder`
-  loadable even though the bean is never used — add `spring-boot-restclient` too, or
-  the context fails with `NoClassDefFoundError` deep in `OnBeanCondition`, not a
-  message naming the missing dependency.
+  (artifact `spring-boot-webmvc-test`). HTTP tests against a `RANDOM_PORT` server use
+  `RestTestClient` (Spring Framework 7, `org.springframework.test.web.servlet.client`)
+  via `@AutoConfigureRestTestClient` (artifact `spring-boot-resttestclient`) — nothing
+  is auto-registered for `RANDOM_PORT` without that annotation. `TestRestTemplate` and
+  `@AutoConfigureTestRestTemplate` are deprecated since Boot 4.2, so with
+  `allWarningsAsErrors` they no longer compile here. `RestTestClient` does not throw on
+  4xx/5xx; `.exchange().returnResult<String>()` gives `status`/`responseHeaders`/
+  `responseBody` for AssertJ assertions.
 - `org.springframework.boot:spring-boot-starter-aop` was renamed
   `spring-boot-starter-aspectj` in Boot 4.
 - Spring Security 7's `Jwt.getClaimAsString()` return type is nullable now (was a
   Kotlin platform type before); a call guarded by `jwt.hasClaim(...)` still needs
   `requireNotNull(...)` around it to compile.
 - Spring Framework 7's `HttpStatus.valueOf(422)` resolves to the enum constant
-  `UNPROCESSABLE_CONTENT`, not `UNPROCESSABLE_ENTITY` — both constants still exist, but
-  they are `!=` each other, so an assertion built against the old constant no longer
-  equals a real 422 response's status. `IdempotencyKeyFilter`'s own use of
-  `HttpStatus.UNPROCESSABLE_ENTITY` is unaffected (it only ever reads `.value()`, the
-  numeric code, never the enum identity).
-- **Version sweep findings (2026-09), for whoever tries to push the Boot 4.1.1 baseline
-  further):**
-  - Kotlin is capped at **2.3.21**, not later: `spring-boot-dependencies:4.1.1` strictly
-    (`requires` in Gradle module metadata) pins `kotlin-stdlib` there. A higher explicit
-    catalog version loses across every configuration to that strict constraint —
-    diagnose with `./gradlew :<module>:dependencyInsight --dependency
-    org.jetbrains.kotlin:kotlin-stdlib --configuration testCompileClasspath`, which
-    names the exact constraint path.
-  - Jackson is capped at **3.1.5** (Boot 4.1.1's own pin), not the newer 3.2.x line:
-    `tools.jackson:jackson-bom`'s own POM pins `jackson-databind` to match its sibling
-    `jackson-core`/`jackson-annotations` releases; once `spring-boot-dependencies`
-    imports that BOM, `spring-boot-jackson`'s own dependency on it wins the conflict.
-    Forcing a newer Jackson would mean excluding Boot's own `jackson-bom` import and
-    substituting one — a structural change to `platform.spring-conventions`
-    (deliberately mirrored from durable-tasks, see this file's header), not a version
-    catalog edit.
-  - `micrometer`/`postgresql`/`testcontainers` (the core artifact) already resolve to
-    newer versions than the catalog states, via `spring-boot-dependencies`'s own
-    management — the catalog values are cosmetic documentation of the true resolved
-    version, not enforcement. Bumping `testcontainers` past 1.21.4 in the catalog is
-    NOT cosmetic, though: Testcontainers 2.x renamed `org.testcontainers:junit-jupiter`
-    → `testcontainers-junit-jupiter` and `:postgresql` → `testcontainers-postgresql`,
-    and moved `PostgreSQLContainer` to a new package — real source changes across every
-    module's `@Testcontainers` tests.
+  `UNPROCESSABLE_CONTENT`, not `UNPROCESSABLE_ENTITY` — they are `!=` each other, so an
+  assertion against the old constant never equals a real 422 response's status. Since
+  Framework 7.1 `UNPROCESSABLE_ENTITY` is also deprecated; use `UNPROCESSABLE_CONTENT`.
+- Kotlin 2.5 warns ("Unused return value ... coerced to 'Unit'") when a lambda typed as
+  returning `Unit` discards a value, e.g. `assertThatThrownBy { a < b }`, and
+  `allWarningsAsErrors` makes that fatal. Write `assertThatThrownBy { val _ = a < b }`.
+- **Version sweep findings (2026-12, Boot 4.2.1 baseline):**
+  - `spring-boot-dependencies` is a plain Maven BOM (no Gradle module metadata), so its
+    `kotlin.version` (2.4.21 in Boot 4.2.1) is an ordinary, non-strict constraint: the
+    Kotlin Gradle plugin's own `kotlin-stdlib` dependency at the catalog's `kotlin`
+    version wins. It does NOT win for `kotlin-reflect`, which only arrives transitively
+    (jackson-module-kotlin, mockk) and so stays on Boot's version. That is why
+    `platform.kotlin-common-conventions` imports `kotlin-bom` at the catalog version.
+    Check alignment with `./gradlew :<module>:dependencyInsight --dependency
+    org.jetbrains.kotlin:kotlin-reflect --configuration testRuntimeClasspath`.
+  - Jackson stays on what Boot manages (3.1.9 in Boot 4.2.1), not the newer 3.2/3.3
+    lines. `spring-boot-dependencies` imports `tools.jackson:jackson-bom`, whose POM pins
+    every Jackson module to one release, and `spring-boot-jackson` is built against it.
+    Going past Boot's Jackson would mean replacing that BOM import in
+    `platform.spring-conventions` (mirrored from durable-tasks), not editing the catalog.
+    `jacksonAnnotations` follows the 2.x scheme that `jackson-bom` pins (2.21).
+  - `micrometer`/`postgresql`/`hikaricp`/`testcontainers`/`snakeyaml`/`slf4j` are set
+    to the versions Boot manages. Boot's constraint is a floor, not a cap: a higher
+    catalog version would win.
+  - detekt stays on **1.23.8**, the latest stable release. detekt 2.x
+    (`dev.detekt`) has only alpha releases so far. 1.23.8 runs on its own embedded
+    Kotlin 2.0.21 compiler (the `detekt` configuration), separate from the project's
+    Kotlin. Type resolution still works on Kotlin 2.5 code: a deliberate
+    `Instant.now()` in `src/main` fails `detektMain` with `ForbiddenMethodCall`. Re-run
+    that probe after any Kotlin bump. Its Gradle plugin uses
+    `ReportingExtension.file(String)` and `Configuration.setVisible`, which Gradle 9.9
+    reports as deprecated (removal in Gradle 10/11). Gradle 10 therefore needs detekt
+    2.x: plugin id `dev.detekt`, the `dev.detekt.gradle.Detekt` task type, and a config
+    migration.
   - **`./gradlew <module>:dependencies --configuration <name> --write-locks` is
     unreliable for refreshing a subset of configurations** — Gradle treats the task as
     up-to-date/cached across repeated invocations in ways that silently skip

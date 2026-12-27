@@ -226,23 +226,16 @@ not `app:orders:charge` (see [`InMemoryPrincipalDirectory`](authentication.md#pr
 — [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt)
 uses exactly that to prove a valid-but-under-permissioned caller gets `403`:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L102-L122 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L95-L108 -->
 ```kotlin
     @Test
     fun `a caller without the charge authority is forbidden`() {
         val token = localTokenMinter.mintForService("reporting-service")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
 
-        val response =
-            restTemplate.exchange(
-                "/api/v1/orders/4/charge",
-                HttpMethod.POST,
-                HttpEntity("""{"amount":1000}""", headers),
-                String::class.java,
-            )
+        val response = charge("4", token, """{"amount":1000}""", UUID.randomUUID().toString())
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
-        assertThat(response.body).contains("auth.forbidden")
+        assertThat(response.status).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.responseBody).contains("auth.forbidden")
         // @HasAuthority is method security: the denial is an AccessDeniedException thrown
         // inside the controller call, rendered by FrameworkExceptionHandler.onDenied() -
         // not by this app's CustomAccessDeniedConfiguration override, which only applies

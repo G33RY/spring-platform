@@ -8,6 +8,32 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-27
+
+### Changed
+
+- **Breaking**: the library now targets Spring Boot 4.2.1 (up from 4.1.1) and Kotlin
+  2.5.0 (up from 2.3.21), and is compiled to Java 25 bytecode (up from 24), so it needs
+  a Java 25 runtime. Through Boot 4.2.1 that means Spring Framework 7.1, Spring Security
+  7.2, Jackson 3.1.9, Micrometer 1.18, HikariCP 7.1, Flyway 12.11 and PostgreSQL driver
+  42.7.15. Applications still on Boot 4.1 should stay on 0.9.0.
+- The published modules carry `org.jetbrains.kotlin:kotlin-bom:2.5.0` as a platform
+  dependency, so `kotlin-reflect` resolves to the same version as `kotlin-stdlib` instead
+  of Boot's older managed version.
+- An idempotency payload mismatch is still `422`; the filter now names it with
+  `HttpStatus.UNPROCESSABLE_CONTENT` (Spring Framework 7.1 deprecates
+  `UNPROCESSABLE_ENTITY`). The response does not change.
+
+### Fixed
+
+- `docs/operations.md` and the observability guide named `spring-boot-starter-aop` as the
+  dependency `@Observed` needs; since Boot 4 it is `spring-boot-starter-aspectj`.
+- The testing guide's integration-test pattern now uses Testcontainers 2.x module names
+  (`testcontainers-postgresql`, `testcontainers-junit-jupiter`), the
+  `org.testcontainers.postgresql.PostgreSQLContainer` package, and `RestTestClient` with
+  `@AutoConfigureRestTestClient` in place of `TestRestTemplate`, which Boot 4.2
+  deprecates.
+
 ## [0.9.0] - 2026-10-03
 
 ### Changed

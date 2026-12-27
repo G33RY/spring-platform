@@ -25,7 +25,6 @@ dependencies {
     testImplementation(libs.jackson.module.kotlin)
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.resttestclient)
-    testImplementation(libs.spring.boot.restclient)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(platform(libs.testcontainers.bom))
     testImplementation(libs.testcontainers.postgresql)

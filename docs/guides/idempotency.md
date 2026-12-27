@@ -208,47 +208,52 @@ index for that job — this is explicitly stated in the DDL's own comment.
 Full-stack tests against the real `OrdersController` above, from
 [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L49-L62 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L42-L71 -->
 ```kotlin
+    private fun charge(
+        orderId: String,
+        token: String,
+        body: String,
+        idempotencyKey: String?,
+    ): EntityExchangeResult<String> =
+        client
+            .post()
+            .uri("/api/v1/orders/{id}/charge", orderId)
+            .headers { headers ->
+                headers.setBearerAuth(token)
+                idempotencyKey?.let { headers.set("Idempotency-Key", it) }
+            }.contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .exchange()
+            .returnResult<String>()
+
     @Test
     fun `a retry with the same key and body replays the original response`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
-        val body = HttpEntity("""{"amount":1000}""", headers)
+        val key = UUID.randomUUID().toString()
 
-        val first = restTemplate.exchange("/api/v1/orders/1/charge", HttpMethod.POST, body, String::class.java)
-        assertThat(first.statusCode).isEqualTo(HttpStatus.OK)
+        val first = charge("1", token, """{"amount":1000}""", key)
+        assertThat(first.status).isEqualTo(HttpStatus.OK)
 
-        val second = restTemplate.exchange("/api/v1/orders/1/charge", HttpMethod.POST, body, String::class.java)
-        assertThat(second.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(second.headers.getFirst("Idempotent-Replayed")).isEqualTo("true")
-        assertThat(second.body).isEqualTo(first.body)
+        val second = charge("1", token, """{"amount":1000}""", key)
+        assertThat(second.status).isEqualTo(HttpStatus.OK)
+        assertThat(second.responseHeaders.getFirst("Idempotent-Replayed")).isEqualTo("true")
+        assertThat(second.responseBody).isEqualTo(first.responseBody)
     }
 ```
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L64-L85 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L73-L83 -->
 ```kotlin
     @Test
     fun `the same key with a different body is rejected as a payload mismatch`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = jsonHeaders(token).apply { set("Idempotency-Key", UUID.randomUUID().toString()) }
+        val key = UUID.randomUUID().toString()
 
-        restTemplate.exchange(
-            "/api/v1/orders/2/charge",
-            HttpMethod.POST,
-            HttpEntity("""{"amount":1000}""", headers),
-            String::class.java,
-        )
-        val second =
-            restTemplate.exchange(
-                "/api/v1/orders/2/charge",
-                HttpMethod.POST,
-                HttpEntity("""{"amount":2000}""", headers),
-                String::class.java,
-            )
+        charge("2", token, """{"amount":1000}""", key)
+        val second = charge("2", token, """{"amount":2000}""", key)
 
-        assertThat(second.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
-        assertThat(second.body).contains("request.idempotency_payload_mismatch")
+        assertThat(second.status).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
+        assertThat(second.responseBody).contains("request.idempotency_payload_mismatch")
     }
 ```
 

@@ -165,49 +165,40 @@ Unit-level, directly against `ETagSupport` — the real test from
 Full-stack, against the real `SettingsController` above — the real test from
 [`SettingsControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L70-L88 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L66-L81 -->
 ```kotlin
     @Test
     fun `a write with a stale If-Match is rejected as a version conflict`() {
-        val headers =
-            authHeaders().apply {
-                contentType = MediaType.APPLICATION_JSON
-                set(HttpHeaders.IF_MATCH, "\"999\"")
-            }
-
         val put =
-            restTemplate.exchange(
-                "/api/v1/settings",
-                HttpMethod.PUT,
-                HttpEntity("""{"message":"Updated"}""", headers),
-                String::class.java,
-            )
+            client
+                .put()
+                .uri("/api/v1/settings")
+                .headers(::authenticate)
+                .header(HttpHeaders.IF_MATCH, "\"999\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""{"message":"Updated"}""")
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(put.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        assertThat(put.body).contains("web.etag.version_mismatch")
+        assertThat(put.status).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(put.responseBody).contains("web.etag.version_mismatch")
     }
 ```
 
 And the concurrency proof — two threads racing the same valid `If-Match`, exactly one wins:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L90-L120 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L83-L116 -->
 ```kotlin
     @Test
     fun `two concurrent writes with the same valid If-Match - only one succeeds`() {
         val get =
-            restTemplate.exchange(
-                "/api/v1/settings",
-                HttpMethod.GET,
-                HttpEntity<Void>(authHeaders()),
-                String::class.java,
-            )
-        val etag = get.headers.getFirst(HttpHeaders.ETAG)
-        val headers =
-            authHeaders().apply {
-                contentType = MediaType.APPLICATION_JSON
-                set(HttpHeaders.IF_MATCH, etag)
-            }
-        val body = HttpEntity("""{"message":"Concurrent"}""", headers)
+            client
+                .get()
+                .uri("/api/v1/settings")
+                .headers(::authenticate)
+                .exchange()
+                .returnResult<String>()
+        val etag = checkNotNull(get.responseHeaders.eTag)
         val barrier = CyclicBarrier(2)
         val executor = Executors.newFixedThreadPool(2)
 
@@ -216,7 +207,16 @@ And the concurrency proof — two threads racing the same valid `If-Match`, exac
                 .map {
                     executor.submit<HttpStatusCode> {
                         barrier.await()
-                        restTemplate.exchange("/api/v1/settings", HttpMethod.PUT, body, String::class.java).statusCode
+                        client
+                            .put()
+                            .uri("/api/v1/settings")
+                            .headers(::authenticate)
+                            .header(HttpHeaders.IF_MATCH, etag)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body("""{"message":"Concurrent"}""")
+                            .exchange()
+                            .returnResult<String>()
+                            .status
                     }
                 }.map { it.get() }
         executor.shutdown()

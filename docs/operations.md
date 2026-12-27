@@ -54,7 +54,7 @@ network restriction genuinely holds.
 | --- | --- | --- |
 | Every meter, tagged `environment=<platform.environment>` | `platformCommonTags` | Filter/group dashboards by deployment environment. |
 | `http.server.requests` | `httpServerRequestsSloCustomizer` + Boot's own web metrics | Histogram buckets at 100ms/500ms/2s in addition to whatever `management.metrics.distribution.*` you've configured — build an SLO burn-rate alert directly off these buckets. |
-| Any `@Observed`-annotated method | `ObservedAspect` (requires `spring-boot-starter-aop` on your classpath) | Per-operation timing/count, independent of the HTTP layer. |
+| Any `@Observed`-annotated method | `ObservedAspect` (requires `spring-boot-starter-aspectj` on your classpath) | Per-operation timing/count, independent of the HTTP layer. |
 
 No idempotency-specific or schema-specific metrics are emitted by this library — instrument
 those yourself if you need them (e.g. count `409`/`422` responses via

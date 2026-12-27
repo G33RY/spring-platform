@@ -379,18 +379,22 @@ provisioned." `403` covers: valid, provisioned, but missing the required authori
 
 The real test from [`SingleTenantApplicationTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt#L33-L43 -->
+<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt#L31-L45 -->
 ```kotlin
     @Test
     fun `boots and serves the greeting endpoint for an authorized principal`() {
         val token = localTokenMinter.mintForHuman("demo@example.com")
-        val headers = HttpHeaders().apply { setBearerAuth(token) }
 
         val response =
-            restTemplate.exchange("/api/v1/greeting", HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+            client
+                .get()
+                .uri("/api/v1/greeting")
+                .headers { it.setBearerAuth(token) }
+                .exchange()
+                .returnResult<String>()
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).contains("demo@example.com")
+        assertThat(response.status).isEqualTo(HttpStatus.OK)
+        assertThat(response.responseBody).contains("demo@example.com")
     }
 ```
 

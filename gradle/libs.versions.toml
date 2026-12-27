@@ -1,32 +1,30 @@
 [versions]
-# 2.3.21, not 2.4.10: spring-boot-dependencies 4.1.1 strictly pins kotlin-stdlib to
-# 2.3.21 - see AGENTS.md's "Version sweep findings" note before bumping further.
-kotlin = "2.3.21"
+# spring-boot-dependencies 4.2.1 manages kotlin.version 2.4.21 (a plain, non-strict BOM
+# constraint), so the explicit 2.5.0 here wins - see AGENTS.md's "Version sweep findings".
+kotlin = "2.5.0"
 javaToolchain = "25"
-springBoot = "4.1.1"
+springBoot = "4.2.1"
 # jackson-annotations follows a shorter major.minor version scheme than the rest of
-# Jackson (no patch component) — 2.21, matching what jackson-bom 3.1.5 (imported
-# transitively via spring-boot-dependencies 4.1.1) itself pins.
+# Jackson (no patch component) — 2.21, matching what jackson-bom 3.1.9 (imported
+# transitively via spring-boot-dependencies 4.2.1) itself pins.
 jacksonAnnotations = "2.21"
-micrometer = "1.17.1"
-postgresql = "42.7.13"
-hikaricp = "6.3.3"
-# NOT 2.0.5: that major bump renames org.testcontainers:junit-jupiter and :postgresql to
-# testcontainers-junit-jupiter/testcontainers-postgresql, and moves PostgreSQLContainer to
-# a new package - real test-source changes, not just a version bump. See AGENTS.md's
-# "Version sweep findings" note.
-testcontainers = "1.21.4"
+# micrometer/postgresql/hikaricp/testcontainers/snakeyaml/slf4j: the versions
+# spring-boot-dependencies 4.2.1 manages, stated explicitly.
+micrometer = "1.18.1"
+postgresql = "42.7.15"
+hikaricp = "7.1.0"
+testcontainers = "2.0.5"
 junit = "6.1.3"
 assertj = "3.27.7"
-mockk = "1.14.11"
-archunit = "1.5.0"
-kotlinLogging = "8.0.4"
-slf4j = "2.0.18"
+mockk = "1.14.13"
+archunit = "1.5.1"
+kotlinLogging = "8.0.7"
+slf4j = "2.0.20"
 detekt = "1.23.8"
-spotless = "8.10.1"
+spotless = "8.12.0"
 ktlint = "1.8.0"
 foojayResolver = "1.0.0"
-snakeyaml = "2.6"
+snakeyaml = "2.7"
 
 [libraries]
 # Jackson annotations only — platform-core has no Spring dependency at all.
@@ -64,15 +62,12 @@ spring-boot-flyway-autoconfigure = { module = "org.springframework.boot:spring-b
 spring-boot-security-autoconfigure = { module = "org.springframework.boot:spring-boot-security" }
 # AutoConfigureMockMvc moved here from spring-boot-test-autoconfigure.
 spring-boot-webmvc-test = { module = "org.springframework.boot:spring-boot-webmvc-test" }
-# TestRestTemplate moved here from spring-boot-test.
+# @AutoConfigureRestTestClient (RestTestClient for RANDOM_PORT tests); TestRestTemplate,
+# which also lives here, is deprecated since Boot 4.2.
 spring-boot-resttestclient = { module = "org.springframework.boot:spring-boot-resttestclient" }
 # HealthEndpointAutoConfiguration and friends moved here from
 # spring-boot-actuator-autoconfigure - without it, the health endpoint is never web-mapped.
 spring-boot-health = { module = "org.springframework.boot:spring-boot-health" }
-# RestTemplateBuilder moved here from spring-boot-autoconfigure. spring-boot-resttestclient's
-# own auto-configuration does @ConditionalOnBean(RestTemplateBuilder) type deduction, which
-# needs the class loadable even though the bean itself is never actually used.
-spring-boot-restclient = { module = "org.springframework.boot:spring-boot-restclient" }
 
 # Spring Security — versions managed by the platform BOM.
 spring-security-core = { module = "org.springframework.security:spring-security-core" }
@@ -115,8 +110,8 @@ assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers" }
-testcontainers-postgresql = { module = "org.testcontainers:postgresql" }
-testcontainers-junit-jupiter = { module = "org.testcontainers:junit-jupiter" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 
 # Plugin implementation artifacts — used only from build-logic to build convention plugins
