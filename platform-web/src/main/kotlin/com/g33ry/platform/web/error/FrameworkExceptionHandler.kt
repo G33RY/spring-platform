@@ -3,7 +3,6 @@ package com.g33ry.platform.web.error
 import com.g33ry.platform.core.error.PlatformException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.access.AccessDeniedException
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.multipart.MultipartException
 import tools.jackson.databind.exc.MismatchedInputException
+import java.util.Locale
 
 /**
  * Genuinely cross-cutting only. Three tiers, none of which name a domain error:
@@ -34,26 +34,30 @@ class FrameworkExceptionHandler(
 ) {
     /** Tier 2: renders ANY module's error. Never mentions one. */
     @ExceptionHandler(PlatformException::class)
-    fun onPlatform(ex: PlatformException): ProblemDetail {
-        val body =
-            problems.of(HttpStatus.valueOf(ex.errorType.status), ex.message, ex.errorType.code) {
-                ex.properties.forEach { (key, value) ->
-                    if (key !in Problems.RESERVED_PROPERTY_KEYS) setProperty(key, value)
-                }
-            }
+    fun onPlatform(
+        ex: PlatformException,
+        locale: Locale,
+    ): ProblemDetail {
+        val body = problems.of(ex.errorType, locale, ex.message, ex.properties)
         log.info("Handled {}", ex.errorType.code)
         return body
     }
 
     /** Tier 1: HTTP-level, not domain-level. */
     @ExceptionHandler(MethodArgumentNotValidException::class)
-    fun onValidation(ex: MethodArgumentNotValidException): ProblemDetail =
-        problems.of(HttpStatus.BAD_REQUEST, "Request validation failed", "request.invalid") {
-            setProperty(
-                "violations",
-                ex.bindingResult.fieldErrors.map { mapOf("field" to it.field, "message" to it.defaultMessage) },
-            )
-        }
+    fun onValidation(
+        ex: MethodArgumentNotValidException,
+        locale: Locale,
+    ): ProblemDetail =
+        problems.of(
+            FrameworkError.INVALID,
+            locale,
+            properties =
+                mapOf(
+                    "violations" to
+                        ex.bindingResult.fieldErrors.map { mapOf("field" to it.field, "message" to it.defaultMessage) },
+                ),
+        )
 
     /**
      * A body that is not JSON at all, or is JSON but has the wrong shape for a field
@@ -64,12 +68,16 @@ class FrameworkExceptionHandler(
      * here — Jakarta validation reports it above, with the field named.
      */
     @ExceptionHandler(HttpMessageNotReadableException::class)
-    fun onMalformed(ex: HttpMessageNotReadableException): ProblemDetail =
-        problems.of(HttpStatus.BAD_REQUEST, "Request body could not be read", "request.malformed") {
+    fun onMalformed(
+        ex: HttpMessageNotReadableException,
+        locale: Locale,
+    ): ProblemDetail {
+        val field =
             (ex.cause as? MismatchedInputException)?.let {
-                setProperty("field", it.path.joinToString(".") { ref -> ref.propertyName ?: "[${ref.index}]" })
+                it.path.joinToString(".") { ref -> ref.propertyName ?: "[${ref.index}]" }
             }
-        }
+        return problems.of(FrameworkError.MALFORMED, locale, properties = field?.let { mapOf("field" to it) }.orEmpty())
+    }
 
     /**
      * Security denials raised INSIDE the controller call — an annotation denial from
@@ -79,36 +87,41 @@ class FrameworkExceptionHandler(
      * also works, but Spring logs a WARN for every single 401/403 that way.
      */
     @ExceptionHandler(AccessDeniedException::class)
-    fun onDenied(): ProblemDetail = problems.of(HttpStatus.FORBIDDEN, "Forbidden", "auth.forbidden")
+    fun onDenied(locale: Locale): ProblemDetail = problems.of(FrameworkError.FORBIDDEN, locale)
 
     @ExceptionHandler(AuthenticationException::class)
-    fun onUnauthenticated(): ProblemDetail = problems.of(HttpStatus.UNAUTHORIZED, "Unauthorized", "auth.unauthorized")
+    fun onUnauthenticated(locale: Locale): ProblemDetail = problems.of(FrameworkError.UNAUTHORIZED, locale)
 
     @ExceptionHandler(MaxUploadSizeExceededException::class)
-    fun onUploadTooLarge(): ProblemDetail =
-        problems.of(
-            HttpStatus.CONTENT_TOO_LARGE,
-            "Upload exceeds the maximum allowed size",
-            "request.payload_too_large",
-        )
+    fun onUploadTooLarge(locale: Locale): ProblemDetail = problems.of(FrameworkError.PAYLOAD_TOO_LARGE, locale)
 
     @ExceptionHandler(MultipartException::class)
-    fun onMalformedMultipart(): ProblemDetail =
-        problems.of(HttpStatus.BAD_REQUEST, "Multipart request could not be read", "request.malformed_multipart")
+    fun onMalformedMultipart(locale: Locale): ProblemDetail = problems.of(FrameworkError.MALFORMED_MULTIPART, locale)
 
     /** Spring's own status-carrying exceptions keep their status. */
     @ExceptionHandler(ErrorResponseException::class)
-    fun onErrorResponse(ex: ErrorResponseException): ProblemDetail =
-        problems.of(HttpStatus.valueOf(ex.statusCode.value()), ex.body.detail ?: "Request failed", "request.rejected")
+    fun onErrorResponse(
+        ex: ErrorResponseException,
+        locale: Locale,
+    ): ProblemDetail =
+        problems.of(
+            FrameworkError.REJECTED,
+            locale,
+            detail = ex.body.detail ?: FrameworkError.REJECTED.message,
+            status = ex.statusCode,
+        )
 
     /**
      * Tier 3: catch-all. The client gets a trace id and nothing else — never the
      * message, class name, or stack frame.
      */
     @ExceptionHandler(Exception::class)
-    fun onUnexpected(ex: Exception): ProblemDetail {
+    fun onUnexpected(
+        ex: Exception,
+        locale: Locale,
+    ): ProblemDetail {
         log.error("Unhandled exception", ex)
-        return problems.of(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.", "internal")
+        return problems.of(FrameworkError.INTERNAL, locale)
     }
 
     private companion object {

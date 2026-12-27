@@ -1,10 +1,10 @@
 package com.g33ry.platform.security.error
 
+import com.g33ry.platform.web.error.FrameworkError
 import com.g33ry.platform.web.error.ProblemResponses
 import com.g33ry.platform.web.error.Problems
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.web.access.AccessDeniedHandler
 import tools.jackson.databind.json.JsonMapper
@@ -23,7 +23,7 @@ class ProblemDetailAccessDeniedHandler(
         response: HttpServletResponse,
         accessDeniedException: AccessDeniedException,
     ) {
-        val body = problems.of(HttpStatus.FORBIDDEN, "Forbidden", "auth.forbidden")
+        val body = problems.of(FrameworkError.FORBIDDEN, request.locale)
         ProblemResponses.write(response, body, objectMapper)
     }
 }

@@ -32,6 +32,13 @@ once the first tagged release ships.
 
 ### Added
 
+- `ProblemDetailLocalizer` (`problemDetailLocalizer` bean): translates a problem's `detail`
+  into the request's locale for every problem built from an `ErrorType`, including
+  `PlatformException`s, the framework's own errors, the `Idempotency-Key` filter's
+  problems and the 401/403 handlers. The default keeps the English text.
+- `Problems.of(type: ErrorType, locale, detail, properties, status)`, and the
+  `FrameworkError` and `IdempotencyError` enums naming the codes the framework renders.
+  `FrameworkExceptionHandler`'s handler methods now take the request `Locale`.
 - `Money.roundedTo(scale, rounding)` and `Money.roundedToStep(step, rounding)` round to
   a rule's unit rather than the ISO minor unit (whole forints, thousands of forints).
   Neither has a default rounding mode.

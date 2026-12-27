@@ -1,10 +1,10 @@
 package com.g33ry.platform.security.error
 
+import com.g33ry.platform.web.error.FrameworkError
 import com.g33ry.platform.web.error.ProblemResponses
 import com.g33ry.platform.web.error.Problems
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import org.springframework.http.HttpStatus
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.web.AuthenticationEntryPoint
 import tools.jackson.databind.json.JsonMapper
@@ -23,7 +23,7 @@ class ProblemDetailAuthEntryPoint(
         response: HttpServletResponse,
         authException: AuthenticationException,
     ) {
-        val body = problems.of(HttpStatus.UNAUTHORIZED, "Unauthorized", "auth.unauthorized")
+        val body = problems.of(FrameworkError.UNAUTHORIZED, request.locale)
         ProblemResponses.write(response, body, objectMapper)
     }
 }

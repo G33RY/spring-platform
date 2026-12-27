@@ -1,7 +1,7 @@
 # Errors and Problems
 
 Modules: `platform-core` (`ErrorType`, `PlatformException`), `platform-web` (`Problems`,
-`FrameworkExceptionHandler`, Jackson defaults).
+`ProblemDetailLocalizer`, `FrameworkExceptionHandler`, Jackson defaults).
 
 ## Why
 
@@ -64,7 +64,7 @@ itself). A one-off error just throws `PlatformException(SomeError.CODE)` directl
 **`properties` goes to the wire verbatim.** Before adding one, ask: would I be happy to
 see this map in a screenshot on a public forum? Never put internal state or another
 user's data in it. Avoid the framework-owned keys `code`, `traceId`, and `timestamp` —
-`FrameworkExceptionHandler` sets those itself and drops any `properties` entry that
+`Problems` sets those itself and drops any `properties` entry that
 reuses one, so a `properties` map keyed `"code"` (e.g. `mapOf("code" to rawInput)`)
 never overwrites the stable `ErrorType.code`; it is silently omitted instead. Pick a
 more specific key for that kind of value (`CurrencyCode.of`'s `UNKNOWN_CURRENCY`
@@ -101,7 +101,38 @@ is copied onto the body directly (`"orderId"` above). `detail` is `ErrorType.mes
 which defaults to a title-cased rendering of the code's last segment
 (`orders.not_found` → `Not found`).
 
+### Localizing `detail`
+
+`code` is the stable key a client matches on; `detail` is the sentence a person reads.
+To send `detail` in the caller's language, declare a `ProblemDetailLocalizer` bean:
+
+```kotlin
+@Bean
+fun problemDetailLocalizer(messages: MessageSource): ProblemDetailLocalizer =
+    ProblemDetailLocalizer { type, properties, locale ->
+        // null when the bundle has no "problem.<code>" key: the English detail stays
+        messages.getMessage("problem.${type.code}", properties.values.toTypedArray(), null, locale)
+    }
+```
+
+`Problems` asks it for every problem built from an `ErrorType`:
+
+- a thrown `PlatformException` (with its `properties`);
+- every `FrameworkError` in the table below (`request.malformed` passes its `field`);
+- the problems the `Idempotency-Key` filter writes (`IdempotencyError`);
+- platform-security's 401/403 handlers.
+
+It returns `null` to keep the English text; the default bean always does. In
+`FrameworkExceptionHandler` the locale comes from Spring MVC's `LocaleResolver`
+(`Accept-Language` unless you configured another). A filter has no `LocaleResolver`
+yet, so the filter-written problems use the servlet request's own `Accept-Language`
+locale. A `Problems.of(status, detail, code)` call has no `ErrorType` and is never
+localized; build a problem from an `ErrorType` for anything a person reads.
+
 ## Every status `FrameworkExceptionHandler` produces
+
+Every framework code below is a `FrameworkError` constant, and its English `detail` is
+that constant's `message`.
 
 | Exception | Status | `code` | `detail` | Notes |
 | --- | --- | --- | --- | --- |
@@ -165,7 +196,7 @@ fine.
 The library's own test of this exact rendering, from
 [`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L165-L174 -->
+<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L176-L185 -->
 ```kotlin
     @Test
     fun `PlatformException renders with its error's status, code and properties`() {

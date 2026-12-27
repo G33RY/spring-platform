@@ -1,6 +1,9 @@
 package com.g33ry.platform.web
 
 import com.g33ry.platform.observability.ObservabilityAutoConfiguration
+import com.g33ry.platform.web.error.FrameworkError
+import com.g33ry.platform.web.error.ProblemDetailLocalizer
+import com.g33ry.platform.web.error.Problems
 import com.g33ry.platform.web.idempotency.IdempotencyKeyFilter
 import jakarta.servlet.Filter
 import org.assertj.core.api.Assertions.assertThat
@@ -14,6 +17,7 @@ import org.springframework.jdbc.datasource.SimpleDriverDataSource
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
+import java.util.Locale
 
 class PlatformWebAutoConfigurationTest {
     @Configuration(proxyBeanMethods = false)
@@ -43,6 +47,23 @@ class PlatformWebAutoConfigurationTest {
                 assertThat(ctx).hasBean("idempotencyKeyFilter")
                 assertThat(ctx).hasBean("requestContextMdcFilter")
                 assertThat(ctx.getBeansOfType(Filter::class.java)).hasSizeGreaterThanOrEqualTo(3)
+            }
+    }
+
+    @Test
+    fun `a project's ProblemDetailLocalizer bean is the one Problems consults`() {
+        WebApplicationContextRunner()
+            .withConfiguration(
+                AutoConfigurations.of(
+                    ObservabilityAutoConfiguration::class.java,
+                    PlatformWebAutoConfiguration::class.java,
+                ),
+            ).withUserConfiguration(Deps::class.java)
+            .withBean(ProblemDetailLocalizer::class.java, { ProblemDetailLocalizer { _, _, _ -> "Hiba" } })
+            .run { ctx ->
+                val problem = ctx.getBean(Problems::class.java).of(FrameworkError.INTERNAL, Locale.ENGLISH)
+
+                assertThat(problem.detail).isEqualTo("Hiba")
             }
     }
 }

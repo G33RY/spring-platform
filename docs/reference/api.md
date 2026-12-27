@@ -233,7 +233,18 @@ needs no extra code as long as the wrapped `value` is non-null (`UUID`, never `U
 
 **`Problems`** — the one `ProblemDetail` builder:
 ```kotlin
-class Problems(private val clock: Clock, private val tracerProvider: ObjectProvider<Tracer>) {
+class Problems(
+    private val clock: Clock,
+    private val tracerProvider: ObjectProvider<Tracer>,
+    private val localizer: ProblemDetailLocalizer = ProblemDetailLocalizer.DEFAULT,
+) {
+    fun of(
+        type: ErrorType,
+        locale: Locale,
+        detail: String = type.message,
+        properties: Map<String, Any?> = emptyMap(),
+        status: HttpStatusCode = HttpStatusCode.valueOf(type.status),
+    ): ProblemDetail
     fun of(status: HttpStatus, detail: String, code: String, extra: ProblemDetail.() -> Unit = {}): ProblemDetail
 
     companion object {
@@ -242,10 +253,26 @@ class Problems(private val clock: Clock, private val tracerProvider: ObjectProvi
 }
 ```
 Always sets `code`, `traceId` (`null` if no `Tracer` bean or no current span — never
-throws), `timestamp` (`Instant.now(clock)`). `extra` runs last, letting you add fields.
-`RESERVED_PROPERTY_KEYS` names those three framework-owned keys; `FrameworkExceptionHandler`
-drops any `PlatformException.properties` entry that reuses one instead of letting it
-overwrite the framework-set value.
+throws), `timestamp` (`Instant.now(clock)`). The `ErrorType` overload takes `detail`
+from the localizer when it returns one, and copies `properties` onto the body, dropping
+any entry that reuses one of the `RESERVED_PROPERTY_KEYS` instead of letting it
+overwrite the framework-set value. The `status`/`code` overload is not localized;
+`extra` runs last, letting you add fields.
+
+**`ProblemDetailLocalizer`** — `fun interface`, the `problemDetailLocalizer` bean:
+```kotlin
+fun interface ProblemDetailLocalizer {
+    fun localize(type: ErrorType, properties: Map<String, Any?>, locale: Locale): String? // null keeps the English detail
+    companion object { val DEFAULT: ProblemDetailLocalizer } // always null
+}
+```
+
+**`FrameworkError`** — `enum class : ErrorType`, the codes the framework renders:
+`INVALID` (`request.invalid`, 400), `MALFORMED` (`request.malformed`, 400),
+`MALFORMED_MULTIPART` (`request.malformed_multipart`, 400), `PAYLOAD_TOO_LARGE`
+(`request.payload_too_large`, 413), `REJECTED` (`request.rejected`, the exception's
+status), `UNAUTHORIZED` (`auth.unauthorized`, 401), `FORBIDDEN` (`auth.forbidden`, 403),
+`INTERNAL` (`internal`, 500). `message` is the English `detail`.
 
 **`ProblemResponses`** — writes a `ProblemDetail` to an `HttpServletResponse` outside
 Spring MVC (filters, Spring Security handlers):
@@ -301,6 +328,7 @@ sealed interface IdempotencyBeginResult {
     data object InProgress : IdempotencyBeginResult
     data class Completed(val requestHash: String, val response: StoredResponse) : IdempotencyBeginResult
 }
+enum class IdempotencyError : ErrorType { KEY_REQUIRED, IN_PROGRESS, PAYLOAD_MISMATCH } // the filter's 400/409/422 problems
 ```
 `begin` **must** be atomic against concurrent callers for the same scope (a DB unique
 constraint, a `SETNX`, ...) — a custom `IdempotencyStore` implementation owns that
@@ -432,7 +460,7 @@ replace what it wires with your own beans.
 
 | Class | Module | Wires |
 | --- | --- | --- |
-| `PlatformWebAutoConfiguration` | platform-web | `Problems`, `FrameworkExceptionHandler`, Jackson defaults, `MoneyJacksonModule`, the `AppPrincipal` argument resolver, the Idempotency-Key filter. |
+| `PlatformWebAutoConfiguration` | platform-web | `Problems`, `ProblemDetailLocalizer`, `FrameworkExceptionHandler`, Jackson defaults, `MoneyJacksonModule`, the `AppPrincipal` argument resolver, the Idempotency-Key filter. |
 | `PlatformWebSchemaAutoConfiguration` | platform-web | The optional embedded Flyway instance for `idempotency_keys` — see [Schema migrations](../guides/schema-migrations.md). |
 | `PlatformSecurityAutoConfiguration` | platform-security | The API and management filter chains, `PermissionRegistry`, `@HasAuthority` method security. |
 | `PlatformSecuritySchemaAutoConfiguration` | platform-security | The optional embedded Flyway instance for `roles`/`role_permissions`/`user_roles` — see [Schema migrations](../guides/schema-migrations.md). |

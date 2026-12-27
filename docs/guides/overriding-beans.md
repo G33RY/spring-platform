@@ -29,6 +29,7 @@ overridable this way.
 | Bean | Module | Scope | Replace to... |
 | --- | --- | --- | --- |
 | `problems` (`Problems`) | web | type | Change every rendered error's shape globally. |
+| `problemDetailLocalizer` (`ProblemDetailLocalizer`) | web | type | Translate `detail` into the caller's language (the default keeps English). |
 | `frameworkExceptionHandler` | web | type | Replace all exception-handling tiers. |
 | `platformJacksonCustomizer` | web | **name** | Change Jackson defaults (null-inclusion, date format, tolerant reader). |
 | `platformMoneyJacksonModule` | web | **name** | Change how `Money` reads and writes as JSON. |
@@ -161,11 +162,11 @@ instead, which this override does not touch:
 ```kotlin
 package com.g33ry.platform.examples.singletenant
 
+import com.g33ry.platform.web.error.FrameworkError
 import com.g33ry.platform.web.error.ProblemResponses
 import com.g33ry.platform.web.error.Problems
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.http.HttpStatus
 import org.springframework.security.web.access.AccessDeniedHandler
 import tools.jackson.databind.json.JsonMapper
 
@@ -189,11 +190,13 @@ class CustomAccessDeniedConfiguration {
         problems: Problems,
         objectMapper: JsonMapper,
     ): AccessDeniedHandler =
-        AccessDeniedHandler { _, response, _ ->
+        AccessDeniedHandler { request, response, _ ->
             val body =
-                problems.of(HttpStatus.FORBIDDEN, "Forbidden", "auth.forbidden") {
-                    setProperty("supportUrl", "https://support.example.com")
-                }
+                problems.of(
+                    FrameworkError.FORBIDDEN,
+                    request.locale,
+                    properties = mapOf("supportUrl" to "https://support.example.com"),
+                )
             ProblemResponses.write(response, body, objectMapper)
         }
 }

@@ -149,6 +149,13 @@ endpoints silently accept requests with no key. Confirm activation by checking f
 | Header missing, endpoint requires one | `400`, `code=request.idempotency_key_required` | |
 | Same key, concurrent in-flight request | `409`, `code=request.idempotency_in_progress` | Insert-first against a DB unique constraint — the race loser reads back `InProgress`. |
 | Same key, **different** request body | `422`, `code=request.idempotency_payload_mismatch` | Non-multipart bodies use a SHA-256 hash of the raw bytes. Multipart bodies hash each parsed part's name, filename, media type, size, and bytes. |
+
+The three problems above are `IdempotencyError` constants, so a `ProblemDetailLocalizer`
+translates their `detail` like any other error's (see
+[Errors and Problems](errors-and-problems.md#localizing-detail)).
+
+| Situation | Response | Notes |
+| --- | --- | --- |
 | Same key, same body, prior attempt completed | Original response replayed | Status, headers (minus hop-by-hop ones), content type, and body byte-for-byte; adds `Idempotent-Replayed: true`. The handler method does **not** run again. |
 | Handler returns `< 500` | Response cached as `COMPLETED` | Including 4xx client errors from your own handler — a `404` gets replayed too. |
 | Handler returns `>= 500`, or throws | Key **released**, not poisoned | A retry with the same key reprocesses from scratch — a transient failure never permanently locks the key. |

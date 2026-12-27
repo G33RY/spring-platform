@@ -132,7 +132,18 @@ class FrameworkExceptionHandlerTest {
         val clock = Clock.fixed(Instant.parse("2026-08-28T12:00:00Z"), ZoneOffset.UTC)
         val tracerProvider = mockk<ObjectProvider<Tracer>>()
         every { tracerProvider.ifAvailable } returns null
-        val problems = Problems(clock, tracerProvider)
+        // Translates two codes for Hungarian callers only, so every other test still sees
+        // the English details.
+        val localizer =
+            ProblemDetailLocalizer { type, properties, locale ->
+                when {
+                    locale.language != "hu" -> null
+                    type.code == "test.thing.not_found" -> "Nincs ilyen elem: ${properties["id"]}"
+                    type == FrameworkError.MALFORMED -> "A kérés törzse nem olvasható (${properties["field"]})"
+                    else -> null
+                }
+            }
+        val problems = Problems(clock, tracerProvider, localizer)
         // Explicit: Jackson 3's databind has java.time support built in (no module
         // needed), but the Kotlin module's missing-required-parameter strictness still
         // matters for these tests, so build the mapper explicitly rather than relying on
@@ -235,6 +246,28 @@ class FrameworkExceptionHandlerTest {
                     .content("""{"price": {"amount": 10.5, "currency": "EUR"}}"""),
             ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value("request.malformed"))
+    }
+
+    @Test
+    fun `a PlatformException's detail is localized for the request's Accept-Language`() {
+        mockMvc
+            .perform(get("/test/platform-exception").header("Accept-Language", "hu-HU,hu;q=0.9"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("test.thing.not_found"))
+            .andExpect(jsonPath("$.detail").value("Nincs ilyen elem: 42"))
+    }
+
+    @Test
+    fun `a framework error's detail is localized with its properties`() {
+        mockMvc
+            .perform(
+                post("/test/priced")
+                    .header("Accept-Language", "hu")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"price": {"amount": 10.5, "currency": "EUR"}}"""),
+            ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("request.malformed"))
+            .andExpect(jsonPath("$.detail").value("A kérés törzse nem olvasható (price)"))
     }
 
     @Test

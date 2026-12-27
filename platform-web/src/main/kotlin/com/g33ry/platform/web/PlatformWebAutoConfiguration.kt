@@ -2,6 +2,7 @@ package com.g33ry.platform.web
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.g33ry.platform.web.error.FrameworkExceptionHandler
+import com.g33ry.platform.web.error.ProblemDetailLocalizer
 import com.g33ry.platform.web.error.Problems
 import com.g33ry.platform.web.idempotency.IdempotencyKeyFilter
 import com.g33ry.platform.web.idempotency.IdempotencyStore
@@ -32,7 +33,8 @@ import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 
 /**
- * Auto-configuration for spring-platform's web layer: [Problems], [FrameworkExceptionHandler],
+ * Auto-configuration for spring-platform's web layer: [Problems] with its [ProblemDetailLocalizer],
+ * [FrameworkExceptionHandler],
  * Jackson defaults, [MoneyJacksonModule], the [AppPrincipalArgumentResolver], and — when a [JdbcTemplate] bean
  * is present and `platform.web.idempotency.enabled` is not `false` — the
  * [IdempotencyKeyFilter]. Every bean is `@ConditionalOnMissingBean`, so a consuming
@@ -44,10 +46,15 @@ import java.time.Clock
 class PlatformWebAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
+    fun problemDetailLocalizer(): ProblemDetailLocalizer = ProblemDetailLocalizer.DEFAULT
+
+    @Bean
+    @ConditionalOnMissingBean
     fun problems(
         clock: Clock,
         tracerProvider: ObjectProvider<Tracer>,
-    ): Problems = Problems(clock, tracerProvider)
+        localizer: ProblemDetailLocalizer,
+    ): Problems = Problems(clock, tracerProvider, localizer)
 
     @Bean
     @ConditionalOnMissingBean
