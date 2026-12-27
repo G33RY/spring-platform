@@ -533,6 +533,7 @@ app:
 management:
   tracing.export.enabled: false    # no collector locally
   opentelemetry.tracing.export.otlp.endpoint: http://localhost:4318/v1/traces   # unused: export is off
+  otlp.metrics.export.enabled: false   # else the OTLP registry logs a failed push to localhost:4318 every minute
   endpoints.web.exposure.include: "*"
 logging:
   structured.format.console: ""    # human-readable locally
@@ -561,6 +562,7 @@ app:
 management:
   tracing.export.enabled: false
   opentelemetry.tracing.export.otlp.endpoint: http://localhost:4318/v1/traces   # unused: export is off
+  otlp.metrics.export.enabled: false   # no collector in tests
 ```
 
 Every `${VAR}` in the base file needs a value here, or the test context fails on an unresolved placeholder: auto-configuration conditions resolve them strictly.
@@ -2567,7 +2569,7 @@ Facts verified against spring-platform `v0.10.0`, which publishes sources jars. 
 Run in order after generation; every step must pass before the project is considered created.
 
 1. `docker compose up -d --wait` — returns once both databases' health checks pass. Then `./gradlew spotlessApply` once: the code above is written compactly and ktlint lays it out.
-2. `./gradlew :app:jooqCodegen` — migrations apply to the codegen DB via `psql` and `build/generated-src/jooq` contains every table from §4, §6 and §8 (including `job_run`, `event_publication`, `event_publication_archive`, `welcome_emails`).
+2. `./gradlew :app:jooqCodegen` — `psql` resets the codegen DB, Flyway's command line applies the library and app migrations to it, and `build/generated-src/jooq` contains every table from §4, §6 and §8 (including `job_run`, `event_publication`, `event_publication_archive`, `welcome_emails`).
 3. `./gradlew spotlessCheck detektMain detektTest` — zero issues.
 4. `./gradlew check koverVerify` — Architecture, Modularity, GateAlignment, SecurityCoverage and every module test green; coverage ≥ the configured minimum.
 5. `./gradlew :app:bootRun --args='--spring.profiles.active=local'` — boots (an authority missing from every `PermissionSet` would stop it here, named by `PermissionRegistry`); within a minute `task jobs` lists a `SUCCEEDED` run of `account.send-welcome-emails`, and five minutes after boot one of `platform.resubmit-failed-publications`.

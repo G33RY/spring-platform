@@ -138,6 +138,20 @@ once the first tagged release ships.
   written into the POM and the Gradle module metadata, and the build's
   `verifyPomDependencyVersions` check (part of `check`) fails if one goes missing.
 
+### Documentation
+
+- [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md) is rewritten
+  for this baseline: Spring Boot 4.2.1, Kotlin 2.5.0, Java 25, Jackson 3, Spring Modulith
+  2.2, jOOQ 3.21, Flyway 12, PostgreSQL 18 and spring-platform 0.10.0. It no longer uses
+  durable-tasks. Recurring work is a `ScheduledJob` run by a project-owned `JobRunner`
+  (a Postgres advisory lock so one instance runs it at a time, a `job_run` row per run,
+  a timeout, metrics and alert rules). Work that must be retried is a database row with
+  an attempt count and `next_attempt_at`. Cross-module events use Modulith's JDBC
+  registry with staleness limits, a resubmission job and abandonment alerts. The local
+  and test profiles switch off OTLP metrics export, so a project without a collector
+  does not log a failed push every minute. The other pages, ADR 0001 and AGENTS.md no
+  longer refer to durable-tasks.
+
 ## [0.9.0] - 2026-10-03
 
 ### Changed
