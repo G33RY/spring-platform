@@ -60,6 +60,12 @@ once the first tagged release ships.
   `CF_Authorization` cookie into the authentication header, so a cross-site request
   could arrive authenticated. The code comments that called those edges CSRF-safe
   because "the browser never adds the header" are corrected.
+- `platform.security.api.path-patterns` (default `/**`) narrows the API chain to the
+  given paths, so an application can serve the rest, such as an SPA that needs its own
+  `Content-Security-Policy`, from a `SecurityFilterChain` of its own at the default
+  order. If no such chain exists, the application refuses to boot.
+  `platform.security.api.public-paths` opens paths inside the API chain without
+  authentication, keeping its security headers.
 
 ### Fixed
 

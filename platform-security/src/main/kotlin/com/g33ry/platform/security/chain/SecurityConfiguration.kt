@@ -4,6 +4,8 @@ import com.g33ry.platform.security.PlatformSecurityProperties
 import com.g33ry.platform.security.edge.EdgeJwtCustomizer
 import com.g33ry.platform.security.error.ProblemDetailCorsProcessor
 import com.g33ry.platform.web.error.Problems
+import org.springframework.beans.factory.ListableBeanFactory
+import org.springframework.beans.factory.SmartInitializingSingleton
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -79,12 +81,22 @@ class SecurityConfiguration {
         return if (permitted.isEmpty()) RequestMatcher { false } else EndpointRequest.to(*permitted.toTypedArray())
     }
 
-    /** Chain 2: the API. Header-authenticated, stateless, default-deny. */
+    /**
+     * Chain 2: the API. Header-authenticated, stateless, default-deny.
+     *
+     * By default it covers every request. With `platform.security.api.path-patterns` it
+     * covers only those paths, and an application chain (any `SecurityFilterChain` bean
+     * with a lower precedence, i.e. the default order) serves the rest, e.g. an SPA with
+     * its own Content-Security-Policy. [apiChainCoverageGuard] refuses to boot if there
+     * is none. Left at the default the chain matches any request, so Spring Security
+     * itself rejects an application chain this one would shadow.
+     */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE + 1)
     // A @Bean method's parameters are the chain's injected collaborators; grouping them
-    // into a holder type would only hide what the chain depends on.
-    @Suppress("LongParameterList")
+    // into a holder type would only hide what the chain depends on. The spreads pass
+    // short configured path lists to String-vararg matchers, once at boot.
+    @Suppress("LongParameterList", "SpreadOperator")
     fun apiChain(
         http: HttpSecurity,
         // required: no bean (no edge selected), no boot.
@@ -96,6 +108,10 @@ class SecurityConfiguration {
         objectMapper: JsonMapper,
     ): SecurityFilterChain =
         http
+            .apply {
+                val api = properties.api
+                if (!api.coversAllPaths()) securityMatcher(*api.pathPatterns.toTypedArray())
+            }
             // No CSRF token: there is no session or form login to protect. Where the edge
             // turns a browser cookie into the authentication header (Cloudflare Access),
             // SameOriginFilter below rejects cross-site writes instead.
@@ -112,6 +128,8 @@ class SecurityConfiguration {
                     addFilterAfter(sameOrigin, CorsFilter::class.java)
                 }
             }.authorizeHttpRequests {
+                val publicPaths = properties.api.publicPaths
+                if (publicPaths.isNotEmpty()) it.requestMatchers(*publicPaths.toTypedArray()).permitAll()
                 // Default-deny: a new endpoint is closed until someone opens it. The
                 // failure mode of forgetting is a support ticket, not a breach.
                 it.anyRequest().authenticated()
@@ -126,6 +144,28 @@ class SecurityConfiguration {
                 it.authenticationEntryPoint(authEntryPoint)
                 it.accessDeniedHandler(accessDeniedHandler)
             }.build()
+
+    /**
+     * Refuses to boot when `platform.security.api.path-patterns` leaves paths outside
+     * the API chain and no application `SecurityFilterChain` exists to take them: those
+     * requests would pass through no security filter at all, with no authentication and
+     * no security headers.
+     */
+    @Bean
+    fun apiChainCoverageGuard(
+        properties: PlatformSecurityProperties,
+        beanFactory: ListableBeanFactory,
+    ): SmartInitializingSingleton =
+        SmartInitializingSingleton {
+            val api = properties.api
+            val applicationChains =
+                beanFactory.getBeanNamesForType(SecurityFilterChain::class.java).toSet() - PLATFORM_CHAINS
+            check(api.coversAllPaths() || applicationChains.isNotEmpty()) {
+                "platform.security.api.path-patterns=${api.pathPatterns} leaves every other path outside the " +
+                    "API chain, and there is no other SecurityFilterChain bean to cover them. Declare one " +
+                    "(for example an SPA chain) or leave path-patterns unset."
+            }
+        }
 
     // A CorsFilter of our own rather than http.cors { }: CorsConfigurer offers no way to
     // set the CorsProcessor, and the default one answers a rejection in plain text.
@@ -143,5 +183,9 @@ class SecurityConfiguration {
                 allowCredentials = cors.allowCredentials
             }
         return UrlBasedCorsConfigurationSource().apply { registerCorsConfiguration("/**", configuration) }
+    }
+
+    private companion object {
+        val PLATFORM_CHAINS = setOf("managementChain", "apiChain")
     }
 }

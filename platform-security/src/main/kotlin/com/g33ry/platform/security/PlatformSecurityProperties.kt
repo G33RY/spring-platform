@@ -18,6 +18,7 @@ data class PlatformSecurityProperties(
     val management: Management = Management(),
     val schema: Schema = Schema(),
     val csrf: Csrf = Csrf(),
+    val api: Api = Api(),
 ) {
     /**
      * The API chain's CORS allow-list. Empty [allowedOrigins] means CORS is not
@@ -84,6 +85,27 @@ data class PlatformSecurityProperties(
      */
     fun sameOriginCheckEnabled(): Boolean = csrf.sameOrigin ?: (edge in AMBIENT_CREDENTIAL_EDGES)
 
+    /**
+     * Which requests the API chain covers. [pathPatterns] narrows the chain (default:
+     * every request); the paths it leaves out need a `SecurityFilterChain` of the
+     * application's own, or the application refuses to boot. [publicPaths] are inside
+     * the chain, with its headers, CORS and same-origin check, but need no
+     * authentication. Both take Spring `PathPattern` syntax.
+     */
+    data class Api(
+        val pathPatterns: List<String> = listOf(ALL_PATHS),
+        val publicPaths: List<String> = emptyList(),
+    ) {
+        init {
+            require(pathPatterns.isNotEmpty()) {
+                "platform.security.api.path-patterns must not be empty - leave it unset to cover every request"
+            }
+        }
+
+        /** Whether the chain covers every request, the default. */
+        fun coversAllPaths(): Boolean = pathPatterns == listOf(ALL_PATHS)
+    }
+
     /** See [com.g33ry.platform.security.schema.PlatformSecuritySchemaInitializer]. */
     data class Schema(
         val management: SchemaManagement = SchemaManagement.VALIDATE,
@@ -95,6 +117,7 @@ data class PlatformSecurityProperties(
         const val EDGE_LOCAL = "local"
         const val EDGE_COMPOSITE = "composite"
 
+        private const val ALL_PATHS = "/**"
         private val AMBIENT_CREDENTIAL_EDGES = setOf(EDGE_CLOUDFLARE, EDGE_COMPOSITE)
     }
 }

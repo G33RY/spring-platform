@@ -25,6 +25,13 @@ environment. This guard exists specifically so a copy-pasted local config can't 
 production silently — do not work around it by adding `local`/`test` to a real
 deployment's active profiles.
 
+### `platform.security.api.path-patterns=[...] leaves every other path outside the API chain, and there is no other SecurityFilterChain bean to cover them. Declare one (for example an SPA chain) or leave path-patterns unset.`
+
+**Cause**: `platform.security.api.path-patterns` narrows the API chain, and the
+application defines no `SecurityFilterChain` of its own for the remaining paths.
+**Fix**: declare one (see [Authorization](guides/authorization.md#api-paths-and-an-spa-chain)),
+or remove `path-patterns` so the API chain covers every request.
+
 ### `platform.security.access.team-domain is required when platform.security.edge=cloudflare`
 
 ### `platform.security.access.aud-tag is required when platform.security.edge=cloudflare`

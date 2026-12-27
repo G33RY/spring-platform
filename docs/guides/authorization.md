@@ -130,6 +130,52 @@ One `SecurityFilterChain`, active in every environment, for every edge:
 If no edge is selected, `apiChain`'s required `EdgeJwtCustomizer` constructor parameter
 has no bean to inject — the context fails to start. It never silently opens.
 
+### API paths and an SPA chain
+
+By default the API chain covers every request. An application that also serves a
+browser front end from the same process needs a different chain for it: the API
+chain's `Content-Security-Policy: default-src 'none'` would stop the page from loading
+its own scripts. Narrow the API chain and declare your own chain for the rest:
+
+```yaml
+platform:
+  security:
+    api:
+      path-patterns: ["/api/**"]
+      public-paths: ["/api/health"]   # no authentication, same headers
+```
+
+```kotlin
+@Configuration
+class SpaSecurityConfiguration {
+    @Bean
+    fun spaChain(http: HttpSecurity): SecurityFilterChain =
+        http
+            .authorizeHttpRequests { it.anyRequest().permitAll() }
+            .headers { it.contentSecurityPolicy { csp -> csp.policyDirectives("default-src 'self'") } }
+            .build()
+}
+```
+
+No `@Order` is needed. Spring Security tries chains in order and the first whose
+matcher fits handles the request: the management chain (`HIGHEST_PRECEDENCE`), then the
+API chain (`HIGHEST_PRECEDENCE + 1`), then yours (a `SecurityFilterChain` bean with no
+`@Order` sorts last). Give your chain a `securityMatcher` only if you have more than one.
+
+Two guards keep the split safe:
+
+- If `path-patterns` is narrowed and there is no `SecurityFilterChain` bean besides the
+  platform's two, the application refuses to boot (`apiChainCoverageGuard`); the other
+  paths would otherwise pass through no security filter at all.
+- Left at the default, the API chain matches any request, so Spring Security refuses to
+  boot if you declare a chain it would shadow (`UnreachableFilterChainException`).
+
+`public-paths` are `permitAll` inside the API chain: they keep its headers, CORS and
+same-origin check, and a caller with a valid token is still authenticated there. A
+request with an **invalid** bearer token is still rejected with `401`, because the token
+is checked before authorization. Every other path under `path-patterns` stays
+default-deny.
+
 ### CORS
 
 ```yaml
