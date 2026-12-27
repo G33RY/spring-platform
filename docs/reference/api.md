@@ -340,11 +340,15 @@ sealed interface IdempotencyBeginResult {
     data class Completed(val requestHash: String, val response: StoredResponse) : IdempotencyBeginResult
 }
 enum class IdempotencyError : ErrorType { KEY_REQUIRED, IN_PROGRESS, PAYLOAD_MISMATCH } // the filter's 400/409/422 problems
+class IdempotencyKeyPurger(jdbcTemplate: JdbcTemplate, clock: Clock, retention: Duration, interval: Duration) : SmartLifecycle {
+    fun purgeExpired(): Int // one run now: deletes rows expired for `retention`, returns the count
+}
 ```
 `begin` **must** be atomic against concurrent callers for the same scope (a DB unique
 constraint, a `SETNX`, ...) — a custom `IdempotencyStore` implementation owns that
 guarantee; the interface only specifies the outcome. `JdbcIdempotencyStore` is the
-shipped implementation. See [Idempotency](../guides/idempotency.md) for the complete
+shipped implementation. `IdempotencyKeyPurger` is registered only with
+`platform.web.idempotency.purge.enabled=true`. See [Idempotency](../guides/idempotency.md) for the complete
 request-flow, status-code, and TTL contract.
 
 ### `com.g33ry.platform.web.security`

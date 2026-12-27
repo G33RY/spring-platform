@@ -5,6 +5,7 @@ import com.g33ry.platform.web.error.FrameworkExceptionHandler
 import com.g33ry.platform.web.error.ProblemDetailLocalizer
 import com.g33ry.platform.web.error.Problems
 import com.g33ry.platform.web.idempotency.IdempotencyKeyFilter
+import com.g33ry.platform.web.idempotency.IdempotencyKeyPurger
 import com.g33ry.platform.web.idempotency.IdempotencyStore
 import com.g33ry.platform.web.idempotency.JdbcIdempotencyStore
 import com.g33ry.platform.web.json.MoneyJacksonModule
@@ -37,7 +38,8 @@ import java.time.Clock
  * [FrameworkExceptionHandler],
  * Jackson defaults, [MoneyJacksonModule], the [AppPrincipalArgumentResolver], and — when a [JdbcTemplate] bean
  * is present and `platform.web.idempotency.enabled` is not `false` — the
- * [IdempotencyKeyFilter]. Every bean is `@ConditionalOnMissingBean`, so a consuming
+ * [IdempotencyKeyFilter], plus the opt-in [IdempotencyKeyPurger]
+ * (`platform.web.idempotency.purge.enabled`). Every bean is `@ConditionalOnMissingBean`, so a consuming
  * project can override any piece.
  */
 @AutoConfiguration
@@ -99,6 +101,19 @@ class PlatformWebAutoConfiguration {
         jdbcTemplate: JdbcTemplate,
         objectMapper: JsonMapper,
     ): IdempotencyStore = JdbcIdempotencyStore(jdbcTemplate, objectMapper)
+
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnBean(JdbcTemplate::class)
+    @ConditionalOnProperty(prefix = "platform.web.idempotency.purge", name = ["enabled"], havingValue = "true")
+    fun idempotencyKeyPurger(
+        jdbcTemplate: JdbcTemplate,
+        clock: Clock,
+        properties: PlatformWebProperties,
+    ): IdempotencyKeyPurger {
+        val purge = properties.idempotency.purge
+        return IdempotencyKeyPurger(jdbcTemplate, clock, purge.retention, purge.interval)
+    }
 
     @Bean
     @ConditionalOnMissingBean(name = ["idempotencyKeyFilter"])

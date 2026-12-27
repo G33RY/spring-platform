@@ -134,6 +134,9 @@ class.
 | --- | --- | --- | --- |
 | `platform.web.idempotency.enabled` | `Boolean` | `true` | `false` disables the filter bean entirely. |
 | `platform.web.idempotency.ttl` | `Duration` | `PT24H` | How long a completed record may still be matched. |
+| `platform.web.idempotency.purge.enabled` | `Boolean` | `false` | Turns on the scheduled purge of expired rows (see [Purging expired keys](#purging-expired-keys)). |
+| `platform.web.idempotency.purge.retention` | `Duration` | `0s` | How long a row is kept after it expires. |
+| `platform.web.idempotency.purge.interval` | `Duration` | `1h` | Delay between purge runs. |
 
 Activation requires a `JdbcTemplate` bean on the context (typically via
 `spring-boot-starter-jdbc` plus a configured `DataSource`) — no `JdbcTemplate` means no
@@ -172,12 +175,8 @@ never replayed; `Location`/`ETag` are.
 
 Default TTL is 24 hours. Eviction is **purely lazy and scoped**: every `begin` call
 first deletes expired rows for that exact `(key, subject, endpoint)` triple — never a
-table-wide sweep. There is **no scheduled cleanup job in this library**. A key nobody
-ever retries after it expires is never evicted on its own; build your own periodic bulk
-delete against the `idx_idempotency_expires_at` index (see
-[`docs/reference/schema.md`](../reference/schema.md#idempotency_keys-platform-web)) if
-you need bounded table growth — this is explicitly your responsibility, not the
-library's.
+table-wide sweep. A key nobody retries after it expires stays in the table until the
+opt-in [scheduled purge](#purging-expired-keys) deletes it.
 
 ## Custom `IdempotencyStore` implementations
 
@@ -203,12 +202,33 @@ database.
 table (see [`docs/reference/schema.md`](../reference/schema.md)). Auto-registered
 whenever a `JdbcTemplate` bean exists and no other `IdempotencyStore` bean is present.
 
-## Purge responsibility
+## Purging expired keys
 
-Restated because it's easy to miss: this library evicts expired rows **only** for a
-scope somebody retries. A row that's never retried after `expires_at` sits in the table
-forever unless you clean it up yourself. Use the shipped `idx_idempotency_expires_at`
-index for that job — this is explicitly stated in the DDL's own comment.
+Lazy eviction alone lets the table grow with every key nobody retries. Turn on the
+scheduled purge to bound it:
+
+```yaml
+platform:
+  web:
+    idempotency:
+      purge:
+        enabled: true
+        retention: 7d   # keep expired rows a week, e.g. for support questions; default 0s
+        interval: 1h    # default
+```
+
+`IdempotencyKeyPurger` runs once when the application starts and then every `interval`
+on its own thread, deleting rows whose `expires_at` is at least `retention` in the past
+by the application's `Clock`. It deletes in batches of 1,000 rows (by the
+`idx_idempotency_expires_at` index), at most 100,000 per run, so a large backlog clears
+over several runs instead of holding one long transaction. Batches use
+`FOR UPDATE SKIP LOCKED`, so every replica can run the purge at once without waiting on
+each other; no leader election is needed. Each statement has a 30-second timeout. A
+failed run is logged at `WARN` and the next one runs on schedule.
+
+It purges the `idempotency_keys` table only: with a custom `IdempotencyStore` that keeps
+keys elsewhere, leave it off and expire them in that store. To run a purge from your own
+scheduler instead, keep it off and call `IdempotencyKeyPurger(...).purgeExpired()`.
 
 ## Testing it
 

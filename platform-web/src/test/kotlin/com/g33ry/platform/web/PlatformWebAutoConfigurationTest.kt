@@ -5,6 +5,7 @@ import com.g33ry.platform.web.error.FrameworkError
 import com.g33ry.platform.web.error.ProblemDetailLocalizer
 import com.g33ry.platform.web.error.Problems
 import com.g33ry.platform.web.idempotency.IdempotencyKeyFilter
+import com.g33ry.platform.web.idempotency.IdempotencyKeyPurger
 import jakarta.servlet.Filter
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -18,6 +19,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 import java.util.Locale
+
+private const val PURGE_ENABLED = "platform.web.idempotency.purge.enabled=true"
 
 class PlatformWebAutoConfigurationTest {
     @Configuration(proxyBeanMethods = false)
@@ -48,6 +51,30 @@ class PlatformWebAutoConfigurationTest {
                 assertThat(ctx).hasBean("requestContextMdcFilter")
                 assertThat(ctx.getBeansOfType(Filter::class.java)).hasSizeGreaterThanOrEqualTo(3)
             }
+    }
+
+    private val purgeRunner =
+        WebApplicationContextRunner()
+            .withConfiguration(
+                AutoConfigurations.of(
+                    ObservabilityAutoConfiguration::class.java,
+                    PlatformWebAutoConfiguration::class.java,
+                ),
+            ).withUserConfiguration(Deps::class.java)
+
+    @Test
+    fun `the idempotency key purger is off unless enabled`() {
+        purgeRunner.run { ctx -> assertThat(ctx).doesNotHaveBean(IdempotencyKeyPurger::class.java) }
+        purgeRunner
+            .withPropertyValues(PURGE_ENABLED, "platform.web.idempotency.purge.interval=1d")
+            .run { ctx -> assertThat(ctx).hasSingleBean(IdempotencyKeyPurger::class.java) }
+    }
+
+    @Test
+    fun `a purge interval of zero refuses to bind`() {
+        purgeRunner
+            .withPropertyValues(PURGE_ENABLED, "platform.web.idempotency.purge.interval=0s")
+            .run { ctx -> assertThat(ctx).hasFailed() }
     }
 
     @Test

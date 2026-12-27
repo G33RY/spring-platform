@@ -15,9 +15,27 @@ data class PlatformWebProperties(
         val enabled: Boolean = true,
         /** How long a completed idempotency record is kept before it may be reused for a new request. */
         val ttl: Duration = Duration.ofHours(DEFAULT_TTL_HOURS),
+        val purge: Purge = Purge(),
     ) {
         private companion object {
             const val DEFAULT_TTL_HOURS = 24L
+        }
+    }
+
+    /**
+     * The scheduled [com.g33ry.platform.web.idempotency.IdempotencyKeyPurger]. Off by
+     * default: without it an expired row is deleted only when the same key is used again.
+     */
+    data class Purge(
+        val enabled: Boolean = false,
+        /** How long a row is kept after it expires before the purge deletes it. */
+        val retention: Duration = Duration.ZERO,
+        /** The delay between the end of one purge run and the start of the next. */
+        val interval: Duration = Duration.ofHours(1),
+    ) {
+        init {
+            require(!retention.isNegative) { "platform.web.idempotency.purge.retention must not be negative" }
+            require(interval.isPositive) { "platform.web.idempotency.purge.interval must be positive" }
         }
     }
 

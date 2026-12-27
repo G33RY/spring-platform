@@ -70,6 +70,12 @@ once the first tagged release ships.
   without `If-Match` with `428 Precondition Required` (`ETagRequiredException`,
   `code` `web.etag.if_match_required`, with `expectedETag`). The default stays
   `required = false`, which treats a missing header as unconditional.
+- `platform.web.idempotency.purge.enabled` (default `false`) registers
+  `IdempotencyKeyPurger`, which deletes expired `idempotency_keys` rows once at startup
+  and then every `purge.interval` (default `1h`), after `purge.retention` (default `0s`).
+  It uses the application's `Clock`, deletes in batches of 1,000 with
+  `FOR UPDATE SKIP LOCKED` (at most 100,000 per run), and logs a failed run without
+  ending the schedule.
 
 ### Fixed
 

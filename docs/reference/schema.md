@@ -51,9 +51,10 @@ is the concurrency primitive: `JdbcIdempotencyStore.begin` does an insert-first 
 and the race loser reads the existing row back instead — this is what makes a concurrent
 duplicate request return `409` rather than double-processing.
 
-**Index** `idx_idempotency_expires_at` exists for a bulk cleanup job you write yourself —
-see [Purge responsibility](../guides/idempotency.md#purge-responsibility). Eviction inside
-the library is lazy and scoped: every `begin` call first deletes expired rows for that
+**Index** `idx_idempotency_expires_at` serves the opt-in scheduled purge
+(`platform.web.idempotency.purge.enabled`, see
+[Purging expired keys](../guides/idempotency.md#purging-expired-keys)). Without it, eviction
+is lazy and scoped: every `begin` call first deletes expired rows for that
 exact `(idempotency_key, principal_subject, endpoint)` triple only, never a table-wide
 sweep.
 
