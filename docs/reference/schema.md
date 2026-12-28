@@ -133,13 +133,6 @@ mechanism):
 
 ## Upgrade path from hand-copied schemas
 
-If your project copied `V1__idempotency.sql` / `V1__roles.sql` into your own Flyway
-migrations directory before 0.3.0 (the old instruction), you do **not** need to drop
-those tables or migrations. Set `platform.web.schema.management=migrate` /
-`platform.security.schema.management=migrate`: on first run, each module's initializer
-finds the table (`idempotency_keys` / `roles`) with no matching history table, baselines
-its own history table at version `1` (recorded with `type = BASELINE`, not `SQL`), and
-never re-runs the `CREATE TABLE`. Your own copied migration file can then be deleted at
-your convenience — it's inert going forward either way, since your application's own
-Flyway instance and each library's embedded instance track completely separate history
-tables.
+A project that copied the DDL into its own migrations before 0.3.0 keeps its tables:
+see [Upgrade from 0.x](../upgrading.md#schema-from-a-hand-copied-schema-pre-030) for
+the steps.

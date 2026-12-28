@@ -319,7 +319,7 @@ handler here returns a `ProblemDetail`, never throws further.
 name). Writes `{"amount":"<plain BigDecimal text>","currency":"<code>"}`; reads only that
 shape and reports anything else (numeric amount, missing field, unknown code) as a
 `MismatchedInputException`, which `FrameworkExceptionHandler` renders as
-`400 request.malformed`. See [Money](../guides/money.md#putting-money-on-the-wire).
+`400 request.malformed`. See [Send and store Money](../guides/money-wire-and-storage.md#putting-money-on-the-wire).
 
 ### `hu.gergoimre.platform.web.etag`
 

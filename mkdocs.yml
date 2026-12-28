@@ -81,10 +81,14 @@ nav:
       - Start a project:
           - Generate a new backend: kotlin-backend-foundation.md
           - Build a multi-tenant app: tenancy.md
+          - Upgrade from 0.x: upgrading.md
       - Errors:
           - Return errors as problem details: guides/errors-and-problems.md
       - Money:
           - Create and compare amounts: guides/money.md
+          - Round, divide and split: guides/money-rounding.md
+          - Convert between currencies: guides/money-conversion.md
+          - Send and store Money: guides/money-wire-and-storage.md
       - Sign-in:
           - Choose an authentication edge: guides/authentication.md
       - Permissions:

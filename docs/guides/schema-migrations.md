@@ -92,13 +92,9 @@ the application, or set platform.security.schema.management=none to skip this ch
 
 ## Upgrading from a hand-copied schema (pre-0.3.0)
 
-If your project already copied `V1__idempotency.sql` / `V1__roles.sql` into your own
-Flyway migrations directory (the old instruction), switching to `migrate` is safe and
-automatic: each initializer detects the table exists with **no** matching history table
-(`platform_web_schema_history` / `platform_security_schema_history`), and baselines its
-own history table at that version instead of re-running (and failing on) a `CREATE TABLE`
-that already succeeded. See [`docs/reference/schema.md`](../reference/schema.md#upgrade-path-from-hand-copied-schemas)
-for the full detail and log message.
+If your project copied `V1__idempotency.sql` / `V1__roles.sql` into its own Flyway
+migrations directory before 0.3.0, switching to `migrate` is safe and automatic: see
+[Upgrade from 0.x](../upgrading.md#schema-from-a-hand-copied-schema-pre-030).
 
 ## Your own Flyway against the same database
 

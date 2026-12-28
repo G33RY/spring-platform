@@ -18,6 +18,24 @@ only constrains versions; it adds no dependency, so a project that only needs
 `platform-core` and `platform-observability` still never pulls in Spring Security or a
 servlet API.
 
+## Why is the currency an enum, not a `String` or `java.util.Currency`?
+
+A `String` currency lets a typo (`"USD "`, `"usd"`, `"UDS"`) sit silently in a database
+column until it blows up an equality check or a payment call. An enum makes that a
+compile error everywhere except the one place a currency genuinely starts life as text:
+a request body or a config value.
+
+`java.util.Currency` itself isn't used directly because it's a JDK type with
+JDK-version-dependent contents: the set of known currencies, and which ones are
+considered current, changes between JDK releases. `CurrencyCode` pins a specific,
+tested, versioned set that ships and evolves with this library instead.
+
+The same principle applies to the amount: a raw `String` amount can carry a typo or a
+locale-formatting mistake (`"19,99"`) just as easily as a raw `String` currency can.
+`BigDecimal` makes an amount a checked, arithmetic-capable value everywhere except the
+one place it genuinely starts life as text — a request body, a config value, a CSV
+import. See [Create and compare amounts](guides/money.md).
+
 ## Why does `Money` have no `/` operator?
 
 A quotient of money almost never fits in a finite decimal, so it has to be rounded, and
@@ -25,7 +43,7 @@ the scale and rounding mode are domain rules (whole forints, `HALF_UP`, for a Hu
 VAT amount). An operator can't take them as arguments. `div(divisor, scale, rounding)`
 and `ratioTo(other, scale, rounding)` can, so they exist and `/` doesn't. Splitting an
 amount into parts that add back up exactly (who gets the leftover cent when splitting
-$10 three ways?) is still left to your domain: see [Money](guides/money.md#division-and-ratios).
+$10 three ways?) is still left to your domain: see [Round, divide and split](guides/money-rounding.md#division-and-ratios).
 
 ## Why is idempotency-key cleanup opt-in?
 
