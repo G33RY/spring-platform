@@ -11,8 +11,5 @@ out/
 __pycache__/
 *.pyc
 
-# Local evidence from the no-mistakes gate; not part of the library.
-.no-mistakes/evidence/
-
 # MkDocs build output.
 site/
