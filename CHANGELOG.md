@@ -10,6 +10,11 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security, breaking**: `platform.security.edge=oidc` now refuses to start unless
+  `spring.security.oauth2.resourceserver.jwt.audiences` holds at least one non-blank
+  value. Without it, Spring Boot's decoder never checked a token's `aud`, so a token the
+  same identity provider issued to any other application was accepted. Set it to the
+  audience your provider puts in tokens for this API.
 - **Security**: the `composite` edge now rejects a Google identity token unless its
   `email_verified` claim is `true` (or the string `"true"`). Before, a token for an
   address the caller had not verified was accepted, and since `email` is the identity

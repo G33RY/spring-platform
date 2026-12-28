@@ -59,11 +59,12 @@ Source: `PlatformSecurityProperties`.
 
 When `platform.security.edge=oidc`, platform-security does **not** define its own
 `JwtDecoder` — it relies entirely on Spring Boot's own resource-server auto-configuration.
-Set the standard property:
+Set the standard properties:
 
 | Property | Type | Effect |
 | --- | --- | --- |
 | `spring.security.oauth2.resourceserver.jwt.issuer-uri` | `String` | Your OIDC provider's issuer; Boot discovers the JWKS endpoint from `{issuer-uri}/.well-known/openid-configuration`. |
+| `spring.security.oauth2.resourceserver.jwt.audiences` | `List<String>` | **Required with this edge.** The `aud` values accepted; a token must carry at least one. Without a non-blank value the application refuses to start, because Boot would otherwise accept a token the same provider issued to any other application. |
 
 platform-security only adds the `Jwt → AppPrincipal` mapping (`ClaimsPrincipalConverter`)
 on top of whatever `JwtDecoder` Boot builds from this property.

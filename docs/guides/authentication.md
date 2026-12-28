@@ -112,6 +112,8 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: https://your-idp.example.com/
+          audiences:
+            - orders-api
 ```
 
 platform-security does **not** build a `JwtDecoder` for this edge — Spring Boot's own
@@ -121,6 +123,22 @@ piece Boot can't know: how a verified `Jwt` maps to an `AppPrincipal`. The base
 `ClaimsPrincipalConverter` reads the standard OIDC `sub` claim as a human email and
 calls `findHumanByEmail` — there is no service-client branch for this edge. Standard
 `Authorization: Bearer` header, standard `DefaultBearerTokenResolver`.
+
+**`audiences` is required.** One identity provider (an Auth0 tenant, a Keycloak realm, an
+Entra tenant) issues tokens for many applications, all with the same issuer. Boot checks
+a token's `aud` claim only when `spring.security.oauth2.resourceserver.jwt.audiences` is
+set; without it, a token your provider issued to any other application would be
+accepted here. With `edge: oidc` and no non-blank audience, the application refuses to
+start, naming that property. Set it to the audience your provider puts in tokens for
+this API (Auth0's API identifier, the Keycloak client id, the Entra application ID URI).
+
+**`sub` is usually not an email.** Most providers put an opaque, stable user id in
+`sub` (Auth0 `auth0|64f…`, Keycloak and Entra a UUID). `findHumanByEmail` then receives
+that id, so either key your `PrincipalDirectory` on it, or override
+`ClaimsPrincipalConverter.extractPrincipal` to read the claim your provider uses and
+supply it in place of the edge's `principalConverter` bean (see
+[Overriding beans](overriding-beans.md)). Read an `email` claim only if your provider
+verifies it.
 
 ## Browser via Cloudflare Access, mobile via Google identity token
 

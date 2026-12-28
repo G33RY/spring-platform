@@ -1,16 +1,14 @@
 package hu.gergoimre.platform.security
 
-import io.mockk.every
-import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
-import org.springframework.core.env.Environment
+import org.springframework.mock.env.MockEnvironment
 
 class EdgeConfigurationGuardTest {
     @Test
     fun `boots fine with a recognized non-local edge regardless of active profiles`() {
-        val environment = environmentWithProfiles("production")
+        val environment = profiles("production")
 
         assertThatCode { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "cloudflare")) }
             .doesNotThrowAnyException()
@@ -18,7 +16,7 @@ class EdgeConfigurationGuardTest {
 
     @Test
     fun `boots fine with the composite edge regardless of active profiles`() {
-        val environment = environmentWithProfiles("production")
+        val environment = profiles("production")
 
         assertThatCode { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "composite")) }
             .doesNotThrowAnyException()
@@ -26,7 +24,7 @@ class EdgeConfigurationGuardTest {
 
     @Test
     fun `refuses to boot when edge is unset`() {
-        val environment = environmentWithProfiles()
+        val environment = profiles()
 
         assertThatThrownBy { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = null)) }
             .isInstanceOf(IllegalStateException::class.java)
@@ -34,7 +32,7 @@ class EdgeConfigurationGuardTest {
 
     @Test
     fun `refuses to boot when edge is unrecognized`() {
-        val environment = environmentWithProfiles()
+        val environment = profiles()
 
         assertThatThrownBy { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "bogus")) }
             .isInstanceOf(IllegalStateException::class.java)
@@ -43,7 +41,7 @@ class EdgeConfigurationGuardTest {
 
     @Test
     fun `local edge boots fine with the local profile active`() {
-        val environment = environmentWithProfiles("local")
+        val environment = profiles("local")
 
         assertThatCode { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "local")) }
             .doesNotThrowAnyException()
@@ -51,7 +49,7 @@ class EdgeConfigurationGuardTest {
 
     @Test
     fun `local edge boots fine with the test profile active`() {
-        val environment = environmentWithProfiles("test")
+        val environment = profiles("test")
 
         assertThatCode { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "local")) }
             .doesNotThrowAnyException()
@@ -59,13 +57,50 @@ class EdgeConfigurationGuardTest {
 
     @Test
     fun `refuses to boot when the local edge is selected outside local-test profiles`() {
-        val environment = environmentWithProfiles("production")
+        val environment = profiles("production")
 
         assertThatThrownBy { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "local")) }
             .isInstanceOf(IllegalStateException::class.java)
             .hasMessageContaining("local")
     }
 
-    private fun environmentWithProfiles(vararg profiles: String): Environment =
-        mockk<Environment> { every { activeProfiles } returns arrayOf(*profiles) }
+    @Test
+    fun `refuses to boot the oidc edge when no token audience is configured`() {
+        val environment = profiles("production")
+
+        assertThatThrownBy { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "oidc")) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("spring.security.oauth2.resourceserver.jwt.audiences")
+    }
+
+    @Test
+    fun `refuses to boot the oidc edge when the configured audience is blank`() {
+        val environment = profiles("production").withProperty(AUDIENCES, "")
+
+        assertThatThrownBy { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "oidc")) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("spring.security.oauth2.resourceserver.jwt.audiences")
+    }
+
+    @Test
+    fun `oidc edge boots fine with audiences configured as a list`() {
+        val environment = profiles("production").withProperty("$AUDIENCES[0]", "orders-api")
+
+        assertThatCode { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "oidc")) }
+            .doesNotThrowAnyException()
+    }
+
+    @Test
+    fun `oidc edge boots fine with audiences configured as a comma-separated value`() {
+        val environment = profiles("production").withProperty(AUDIENCES, "orders-api,orders-web")
+
+        assertThatCode { EdgeConfigurationGuard(environment, PlatformSecurityProperties(edge = "oidc")) }
+            .doesNotThrowAnyException()
+    }
+
+    private fun profiles(vararg names: String) = MockEnvironment().apply { setActiveProfiles(*names) }
+
+    private companion object {
+        const val AUDIENCES = "spring.security.oauth2.resourceserver.jwt.audiences"
+    }
 }
