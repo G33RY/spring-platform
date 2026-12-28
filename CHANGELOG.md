@@ -8,6 +8,8 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-28
+
 ### Fixed
 
 - The same-origin check (`SameOriginFilter`, `platform.security.csrf.same-origin`) no
