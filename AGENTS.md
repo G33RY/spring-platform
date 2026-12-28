@@ -122,8 +122,12 @@ captain's own document and is out of scope for this check and for library PRs ge
   every artifact the build tree resolves, plugins and `build-logic` included; an
   artifact missing from it, or with another checksum, fails the build. After adding or
   upgrading a dependency or plugin, refresh it together with the lockfiles, in one run
-  that resolves everything CI and the release resolve:
-  `./gradlew --write-verification-metadata sha256 check :dokkaGenerate publishAllPublicationsToStagingRepository`.
+  that resolves everything CI and the release resolve, **from an empty Gradle home**:
+  `GRADLE_USER_HOME=$(mktemp -d -p ~/.cache) ./gradlew --write-verification-metadata sha256 check :dokkaGenerate publishAllPublicationsToStagingRepository`.
+  With a warm cache Gradle never fetches some BOM `.module`/`.pom` files that a fresh CI
+  runner downloads through the Plugin Portal, so they go unrecorded and CI fails with
+  "Dependency verification failed for configuration 'classpath'". (Keep that home off
+  `/tmp`, which is RAM-backed on this host.)
   Review the diff: a new checksum for a version that did not change is a red flag, never
   something to accept. `examples/invoicing` is a separate build and is not covered.
 - **Colima/Testcontainers**: Testcontainers does not read the active Docker CLI context.
