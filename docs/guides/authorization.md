@@ -164,9 +164,11 @@ API chain (`HIGHEST_PRECEDENCE + 1`), then yours (a `SecurityFilterChain` bean w
 
 Two guards keep the split safe:
 
-- If `path-patterns` is narrowed and there is no `SecurityFilterChain` bean besides the
-  platform's two, the application refuses to boot (`apiChainCoverageGuard`); the other
-  paths would otherwise pass through no security filter at all.
+- If `path-patterns` is narrowed and none of your `SecurityFilterChain` beans matches
+  every request (one built without `securityMatcher(...)`), the application refuses to
+  boot (`apiChainCoverageGuard`); the other paths would otherwise pass through no
+  security filter at all. A narrow chain of your own (say `securityMatcher("/spa/**")`)
+  does not count: add a catch-all chain after it.
 - Left at the default, the API chain matches any request, so Spring Security refuses to
   boot if you declare a chain it would shadow (`UnreachableFilterChainException`).
 

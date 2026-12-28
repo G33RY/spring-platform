@@ -31,12 +31,14 @@ deployment's active profiles.
 **Fix**: delete it. To set the clock's zone use `platform.clock.zone`; for a different
 clock, declare a `Clock` bean. See [Clock discipline](guides/clock.md#configuration).
 
-### `platform.security.api.path-patterns=[...] leaves every other path outside the API chain, and there is no other SecurityFilterChain bean to cover them. Declare one (for example an SPA chain) or leave path-patterns unset.`
+### `platform.security.api.path-patterns=[...] leaves every other path outside the API chain, and no other SecurityFilterChain bean matches every request, ...`
 
-**Cause**: `platform.security.api.path-patterns` narrows the API chain, and the
-application defines no `SecurityFilterChain` of its own for the remaining paths.
-**Fix**: declare one (see [Authorization](guides/authorization.md#api-paths-and-an-spa-chain)),
-or remove `path-patterns` so the API chain covers every request.
+**Cause**: `platform.security.api.path-patterns` narrows the API chain, and none of the
+application's own `SecurityFilterChain` beans matches every request: there is none, or
+each has its own `securityMatcher(...)`.
+**Fix**: declare a chain without `securityMatcher(...)` for the remaining paths (see
+[Authorization](guides/authorization.md#api-paths-and-an-spa-chain)), or remove
+`path-patterns` so the API chain covers every request.
 
 ### `platform.security.access.team-domain is required when platform.security.edge=cloudflare`
 

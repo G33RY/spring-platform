@@ -15,8 +15,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.AuthenticationEntryPoint
+import org.springframework.security.web.DefaultSecurityFilterChain
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.AccessDeniedHandler
+import org.springframework.security.web.util.matcher.AnyRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
@@ -151,8 +153,9 @@ class SecurityConfiguration {
 
     /**
      * Refuses to boot when `platform.security.api.path-patterns` leaves paths outside
-     * the API chain and no application `SecurityFilterChain` exists to take them: those
-     * requests would pass through no security filter at all, with no authentication and
+     * the API chain and no application `SecurityFilterChain` matches every request to
+     * take them (a chain limited by its own `securityMatcher` does not): those requests
+     * would pass through no security filter at all, with no authentication and
      * no security headers.
      */
     @Bean
@@ -162,14 +165,21 @@ class SecurityConfiguration {
     ): SmartInitializingSingleton =
         SmartInitializingSingleton {
             val api = properties.api
+            if (api.coversAllPaths()) return@SmartInitializingSingleton
             val applicationChains =
-                beanFactory.getBeanNamesForType(SecurityFilterChain::class.java).toSet() - PLATFORM_CHAINS
-            check(api.coversAllPaths() || applicationChains.isNotEmpty()) {
+                (beanFactory.getBeanNamesForType(SecurityFilterChain::class.java).toSet() - PLATFORM_CHAINS)
+                    .map { beanFactory.getBean(it, SecurityFilterChain::class.java) }
+            check(applicationChains.any { it.matchesEveryRequest() }) {
                 "platform.security.api.path-patterns=${api.pathPatterns} leaves every other path outside the " +
-                    "API chain, and there is no other SecurityFilterChain bean to cover them. Declare one " +
-                    "(for example an SPA chain) or leave path-patterns unset."
+                    "API chain, and no other SecurityFilterChain bean matches every request, so some paths " +
+                    "would pass through no security at all. Declare a chain without a securityMatcher (for " +
+                    "example an SPA chain) or leave path-patterns unset."
             }
         }
+
+    // A chain built without securityMatcher(...) matches through AnyRequestMatcher.
+    private fun SecurityFilterChain.matchesEveryRequest(): Boolean =
+        (this as? DefaultSecurityFilterChain)?.requestMatcher is AnyRequestMatcher
 
     // A CorsFilter of our own rather than http.cors { }: CorsConfigurer offers no way to
     // set the CorsProcessor, and the default one answers a rejection in plain text.

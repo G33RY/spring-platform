@@ -34,6 +34,17 @@ class SpaChainConfiguration {
             .build()
 }
 
+/** An application chain that covers only its own paths, leaving everything else uncovered. */
+@Configuration
+class NarrowSpaChainConfiguration {
+    @Bean
+    fun narrowSpaChain(http: HttpSecurity): SecurityFilterChain =
+        http
+            .securityMatcher("/spa/**")
+            .authorizeHttpRequests { it.anyRequest().permitAll() }
+            .build()
+}
+
 @SpringBootTest(
     classes = [ChainTestApp::class, SpaChainConfiguration::class],
     webEnvironment = SpringBootTest.WebEnvironment.MOCK,
@@ -99,6 +110,20 @@ class ApiChainCoverageGuardTest {
                 .isInstanceOf(IllegalStateException::class.java)
                 .hasMessageContaining("platform.security.api.path-patterns")
         }
+    }
+
+    @Test
+    fun `narrowed path patterns with only a narrow application chain refuse to boot`() {
+        runner
+            .withPropertyValues(API_PATHS)
+            .withUserConfiguration(NarrowSpaChainConfiguration::class.java)
+            .run { context ->
+                assertThat(context).hasFailed()
+                assertThat(context.startupFailure)
+                    .isInstanceOf(IllegalStateException::class.java)
+                    .hasMessageContaining("platform.security.api.path-patterns")
+                    .hasMessageContaining("every request")
+            }
     }
 
     @Test

@@ -10,6 +10,10 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security, breaking**: with `platform.security.api.path-patterns` narrowed, the
+  application refuses to start unless one of its own `SecurityFilterChain` beans matches
+  every request. Before, any other chain satisfied the check, so a chain limited to
+  `/spa/**` left every remaining path with no authentication and no security headers.
 - **Security, breaking**: `MoneyJacksonModule` reads an `amount` only as a plain decimal
   with at most 18 digits before the point and 8 after (`MAX_INTEGER_DIGITS`,
   `MAX_FRACTION_DIGITS`). Anything else, including exponents, is a `400
