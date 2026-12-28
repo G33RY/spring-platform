@@ -65,7 +65,7 @@ edge, each is its own small `@Configuration` class, converging on the same
 `composite`, doesn't add a new transport of its own — it routes between the Cloudflare
 and a Google-identity-token path for deployments that need both. See
 [the design ADR](adr/0001-design.md#the-security-edge-is-a-converter-not-a-decoder-fork)
-and [Authentication](guides/authentication.md#browser-via-cloudflare-access-mobile-via-google-identity-token).
+and [Cloudflare Access + Google mobile](guides/auth-composite.md).
 
 ## Why does `PermissionRegistry` not check for a *declared* permission nobody has granted?
 

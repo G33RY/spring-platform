@@ -54,7 +54,7 @@ each has its own `securityMatcher(...)`.
 
 **Cause**: `edge=cloudflare` selected without both required properties.
 **Fix**: set `platform.security.access.team-domain` and `platform.security.access.aud-tag`.
-See [Authentication](guides/authentication.md#browser-via-cloudflare-access).
+See [Cloudflare Access](guides/auth-cloudflare.md).
 
 ### `platform-web schema has N pending migration(s) (1, ...) - run with platform.web.schema.management=migrate as a migrate-as-job step before starting the application, or set platform.web.schema.management=none to skip this check`
 

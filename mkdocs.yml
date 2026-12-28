@@ -91,6 +91,10 @@ nav:
           - Send and store Money: guides/money-wire-and-storage.md
       - Sign-in:
           - Choose an authentication edge: guides/authentication.md
+          - Cloudflare Access: guides/auth-cloudflare.md
+          - OIDC bearer tokens (SPA): guides/auth-oidc.md
+          - Cloudflare Access + Google mobile: guides/auth-composite.md
+          - Local development: guides/auth-local.md
       - Permissions:
           - Protect endpoints with permissions: guides/authorization.md
       - Requests:
