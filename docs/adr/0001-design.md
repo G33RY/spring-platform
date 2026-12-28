@@ -56,8 +56,9 @@ anywhere in library `src/main`. `AppPrincipal` carries an opaque
 needs per-request context beyond the principal (the MDC filter's
 `RequestContextContributor`, for instance) exposes an extension seam rather than a
 built-in tenant key. See [`docs/tenancy.md`](../tenancy.md) for the full rationale
-and the worked example in `examples/multi-tenant`. This was the hardest constraint to
-hold to consistently — it touched the design of `AppPrincipal`, the MDC filter, and
+and the worked example in `examples/multi-tenant`.
+
+This was the hardest constraint to hold to consistently — it touched the design of `AppPrincipal`, the MDC filter, and
 the roles schema — and is the one enforced by a grep gate on every PR rather than
 left to reviewer memory.
 
@@ -70,10 +71,11 @@ identical `AppPrincipal` handling everywhere downstream. Rather than three paral
 (`SecurityConfiguration`); what varies per edge is only which
 `Converter<Jwt, AbstractAuthenticationToken>` bean is active
 (`ClaimsPrincipalConverter` and its overrides), selected by
-`platform.security.edge`. `EdgeConfigurationGuard` refuses to boot with a missing,
-unrecognized, or (outside `local`/`test` profiles) `local` edge value, so a
-misconfigured deployment fails loudly at startup instead of silently accepting
-unverified tokens. `PlatformSecurityArchRules` (published as a test fixture so
+`platform.security.edge`.
+
+`EdgeConfigurationGuard` refuses to boot with a missing, unrecognized, or (outside
+`local`/`test` profiles) `local` edge value, so a misconfigured deployment fails loudly
+at startup instead of silently accepting unverified tokens. `PlatformSecurityArchRules` (published as a test fixture so
 consuming projects can run it too) enforces structurally that JWT-shaped types never
 leak past the edge package and that `@PreAuthorize` is never used directly outside
 `@HasAuthority`.
@@ -92,7 +94,9 @@ dependency on `platform-web` at the point the exception is thrown.
 `IdempotencyKeyFilter` (with a JDBC-backed `IdempotencyStore`, DDL shipped as a
 versioned resource rather than an owned migration — see the README for why) makes
 `Idempotency-Key` handling a cross-cutting concern instead of something each
-`POST` handler has to remember to implement. It follows the IETF
+`POST` handler has to remember to implement.
+
+It follows the IETF
 `draft-ietf-httpapi-idempotency-key-header` shape: scoped to principal + endpoint,
 insert-first to catch a concurrent duplicate as `409`, `422` on a payload mismatch
 under the same key, replay of the original status, headers, and body (marked
@@ -148,3 +152,9 @@ described in `AGENTS.md`.
 - **Per-edge `SecurityFilterChain`s.** Rejected: three chains that must independently
   stay correct is a larger maintenance surface than one chain with a swappable
   converter, and it invites drift between edges over time.
+
+## Next steps
+
+- [Concepts](../concepts.md): the request pipeline these decisions produce.
+- [FAQ](../faq.md): shorter answers to "why doesn't this library do X".
+- [Build a multi-tenant app](../tenancy.md): the tenant-agnostic rule applied.

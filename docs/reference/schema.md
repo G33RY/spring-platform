@@ -136,3 +136,12 @@ mechanism):
 A project that copied the DDL into its own migrations before 0.3.0 keeps its tables:
 see [Upgrade from 0.x](../upgrading.md#schema-from-a-hand-copied-schema-pre-030) for
 the steps.
+
+## Next steps
+
+- [Run the library's migrations](../guides/schema-migrations.md): how these tables are
+  created and validated.
+- [Configuration reference](configuration.md): `platform.web.schema.management` and
+  `platform.security.schema.management`.
+- [Protect endpoints with permissions](../guides/authorization.md): how the roles tables
+  are read at boot.

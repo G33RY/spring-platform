@@ -84,6 +84,9 @@ on top of whatever `JwtDecoder` Boot builds from this property.
   the constructor call instead of via `@TestPropertySource`. A top-level scalar (e.g.
   `edge`) is tolerated either way.
 
-See [`docs/reference/api.md`](api.md) for the types these properties feed into, and
-[`docs/troubleshooting.md`](../troubleshooting.md) for exact failure messages when a
-required property is missing.
+## Next steps
+
+- [API reference](api.md): the types these properties feed into.
+- [Troubleshooting](../troubleshooting.md): exact failure messages when a required
+  property is missing.
+- [Database schema](schema.md): the tables the `schema.management` properties govern.

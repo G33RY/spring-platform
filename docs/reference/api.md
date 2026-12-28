@@ -560,3 +560,10 @@ replace what it wires with your own beans.
 Every type above carries its own KDoc in source with the exact rationale behind each
 design choice — this reference summarizes contracts; read the source (linked from each
 guide page) for the "why" behind a specific line.
+
+## Next steps
+
+- [KDoc (generated)](https://g33ry.github.io/spring-platform/api/): the full API
+  documentation from the source.
+- [Configuration reference](configuration.md): the properties that feed these types.
+- [Error responses](error-responses.md): every status and `code` the framework produces.

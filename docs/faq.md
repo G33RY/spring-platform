@@ -41,7 +41,9 @@ import. See [Create and compare amounts](guides/money.md).
 A quotient of money almost never fits in a finite decimal, so it has to be rounded, and
 the scale and rounding mode are domain rules (whole forints, `HALF_UP`, for a Hungarian
 VAT amount). An operator can't take them as arguments. `div(divisor, scale, rounding)`
-and `ratioTo(other, scale, rounding)` can, so they exist and `/` doesn't. Splitting an
+and `ratioTo(other, scale, rounding)` can, so they exist and `/` doesn't.
+
+Splitting an
 amount into parts that add back up exactly (who gets the leftover cent when splitting
 $10 three ways?) is still left to your domain: see [Round, divide and split](guides/money-rounding.md#division-and-ratios).
 
@@ -58,7 +60,9 @@ purge that is safe to run on every replica at once — see
 Cloudflare Access, generic OIDC, and local dev genuinely need different token transport
 (a custom header vs. `Authorization: Bearer`), different validation (team-domain-scoped
 JWKS vs. issuer-uri discovery vs. a committed dev key), and — for Cloudflare — a
-different claim shape for service tokens. Rather than one configurable-to-the-point-of-fragile
+different claim shape for service tokens.
+
+Rather than one configurable-to-the-point-of-fragile
 edge, each is its own small `@Configuration` class, converging on the same
 `Converter<Jwt, AbstractAuthenticationToken>` seam so nothing downstream (controllers,
 `@HasAuthority`, services) ever changes based on which edge is active. The fourth,
@@ -115,3 +119,10 @@ the other. See [Clock discipline](guides/clock.md).
 Check [Troubleshooting](troubleshooting.md) for an exact error message, or the relevant
 guide page's own "Gotchas" section — most design-decision questions are already answered
 inline, next to the code they explain.
+
+## Next steps
+
+- [Design decisions](adr/0001-design.md): the full reasoning behind the libraries'
+  shape.
+- [Troubleshooting](troubleshooting.md): look up an exact error message.
+- [Concepts](concepts.md): every core term, defined once.
