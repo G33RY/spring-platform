@@ -106,3 +106,70 @@
   --md-mermaid-label-bg-color: var(--md-default-bg-color);
   --md-mermaid-label-fg-color: var(--sp-teal);
 }
+
+/* Callout boxes (GitHub alerts on the site) in the logo colours: Note purple, Important
+   teal, Tip green, Warning orange. Caution is orange too, told apart from Warning by a
+   filled title bar. The title text keeps the scheme's own text colour, which stays
+   readable on the light tint. */
+:root,
+[data-md-color-scheme="default"] {
+  --sp-caution-fg: #ffffff;
+}
+
+[data-md-color-scheme="slate"] {
+  --sp-caution-fg: #1e2129;
+}
+
+.md-typeset {
+  --sp-callout-tint: 12%;
+}
+
+.md-typeset .admonition.note,
+.md-typeset details.note {
+  --sp-callout: var(--sp-purple);
+}
+
+.md-typeset .admonition.info,
+.md-typeset details.info {
+  --sp-callout: var(--sp-teal);
+}
+
+.md-typeset .admonition.tip,
+.md-typeset details.tip {
+  --sp-callout: var(--sp-green);
+}
+
+.md-typeset .admonition.warning,
+.md-typeset details.warning,
+.md-typeset .admonition.danger,
+.md-typeset details.danger {
+  --sp-callout: var(--sp-orange);
+}
+
+.md-typeset .admonition:is(.note, .info, .tip, .warning, .danger),
+.md-typeset details:is(.note, .info, .tip, .warning, .danger) {
+  border-color: var(--sp-callout);
+}
+
+.md-typeset .admonition:is(.note, .info, .tip, .warning, .danger):focus-within,
+.md-typeset details:is(.note, .info, .tip, .warning, .danger):focus-within {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--sp-callout) var(--sp-callout-tint), transparent);
+}
+
+.md-typeset :is(.note, .info, .tip, .warning) > :is(.admonition-title, summary) {
+  background-color: color-mix(in srgb, var(--sp-callout) var(--sp-callout-tint), var(--md-default-bg-color));
+}
+
+.md-typeset :is(.note, .info, .tip, .warning, .danger) > :is(.admonition-title, summary)::before {
+  background-color: var(--sp-callout);
+}
+
+.md-typeset .danger > :is(.admonition-title, summary) {
+  background-color: var(--sp-callout);
+  color: var(--sp-caution-fg);
+}
+
+.md-typeset .danger > :is(.admonition-title, summary)::before,
+.md-typeset .danger > summary::after {
+  background-color: var(--sp-caution-fg);
+}
