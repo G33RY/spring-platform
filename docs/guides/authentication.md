@@ -447,7 +447,7 @@ The real test from [`SingleTenantApplicationTest`](../../examples/single-tenant/
 
 The full working example, including the `@SpringBootTest`/`@Testcontainers` class
 setup: [`examples/single-tenant`](../../examples/single-tenant) — see
-[Worked example](../advanced.md#worked-example-walkthrough).
+[Worked example](../tutorial/example-apps.md).
 
 ## Gotchas
 

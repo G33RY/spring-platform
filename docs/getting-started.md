@@ -1,11 +1,15 @@
-# Getting started
+# Build your first endpoint
 
-Ten minutes from zero to a running, authenticated endpoint. This walks through what
-[`examples/single-tenant`](../examples/single-tenant) already does — clone it directly
-if you'd rather start from a working app than type along.
+Ten minutes from zero to a running, authenticated endpoint. You'll add the libraries,
+write one endpoint with one permission, start the app against Postgres and call it with a
+local dev token.
 
-**Requirements:** Java 21 or newer, Spring Boot 4.2.x and Kotlin 2.5 or newer. The
-artifacts are compiled to Java 21 bytecode against Boot 4.2.1.
+This walks through what [`examples/single-tenant`](../examples/single-tenant) already
+does. Clone it directly if you'd rather start from a working app than type along.
+
+> [!IMPORTANT]
+> **Requirements:** Java 21 or newer, Spring Boot 4.2.x and Kotlin 2.5 or newer. The
+> artifacts are compiled to Java 21 bytecode against Boot 4.2.1.
 
 ## 1. The repository
 
@@ -94,8 +98,8 @@ tasks.bootRun {
 ```
 
 `edge: local` gets you a real, signed-JWT local dev flow with zero external identity
-provider — see [Authentication](guides/authentication.md) when you're ready to point at
-Cloudflare Access or an OIDC provider instead.
+provider. See [Choose an authentication edge](guides/authentication.md) when you're ready
+to point at Cloudflare Access or an OIDC provider instead.
 
 ## 4. One controller, one permission
 
@@ -143,8 +147,10 @@ a `when`.
 
 ## 6. Run it
 
-You need a running Postgres — nothing in the repo starts one automatically. The
-quickest option:
+> [!IMPORTANT]
+> You need a running Postgres: nothing in the repo starts one automatically.
+
+The quickest option:
 
 ```bash
 docker run -d --name my-app-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=my_app -p 5432:5432 postgres:17-alpine
@@ -165,12 +171,15 @@ Flyway instance, with its own history table.
 
 ## 7. Call it
 
-Local dev tokens are minted by an injected `LocalTokenMinter` bean — the easiest way to
-exercise this is the real integration test pattern in [Testing](testing.md#integration-tests-with-testcontainers),
-which autowires `LocalTokenMinter` and calls `mintForHuman("demo@example.com")` directly
-against a running test context. To call the endpoint manually with `curl` instead, print
-a token from any one-off Spring context with `localTokenMinter.mintForHuman("demo@example.com")`
-(e.g. a scratch `@SpringBootTest` you delete afterward), then:
+Local dev tokens are minted by an injected `LocalTokenMinter` bean. The easiest way to
+exercise this is the real integration test pattern in
+[Testing](testing.md#integration-tests-with-testcontainers), which autowires
+`LocalTokenMinter` and calls `mintForHuman("demo@example.com")` directly against a
+running test context.
+
+To call the endpoint manually with `curl` instead, print a token from any one-off Spring
+context with `localTokenMinter.mintForHuman("demo@example.com")` (e.g. a scratch
+`@SpringBootTest` you delete afterward), then:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/greeting
@@ -196,10 +205,9 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/greeting
 
 More in [Troubleshooting](troubleshooting.md) and [FAQ](faq.md).
 
-## Next
+## Next steps
 
-- [Concepts](concepts.md) for the mental model behind what you just wired.
-- [Authentication](guides/authentication.md) to move off the local edge.
-- The full [worked example](advanced.md#worked-example-walkthrough) — both
-  [`examples/single-tenant`](../examples/single-tenant) and
-  [`examples/multi-tenant`](../examples/multi-tenant) — end to end.
+- [Concepts](concepts.md): the mental model behind what you just wired.
+- [Tour the two example apps](tutorial/example-apps.md): `examples/single-tenant` and
+  `examples/multi-tenant`, end to end.
+- [Choose an authentication edge](guides/authentication.md): move off the local edge.

@@ -130,7 +130,7 @@ how to test it.
 Run either with `./gradlew :examples:single-tenant:bootRun` (or `multi-tenant`) against
 a local Postgres, or `./gradlew :examples:single-tenant:test` to run its integration
 test against a Testcontainers-managed one. Full walkthrough of both:
-[`docs/advanced.md#worked-example-walkthrough`](docs/advanced.md#worked-example-walkthrough).
+[`docs/tutorial/example-apps.md`](docs/tutorial/example-apps.md).
 
 ## Consume from Maven Central
 

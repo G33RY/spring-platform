@@ -76,6 +76,7 @@ nav:
   - Home: index.md
   - Tutorial:
       - Build your first endpoint: getting-started.md
+      - Tour the two example apps: tutorial/example-apps.md
   - How-to:
       - Start a project:
           - Generate a new backend: kotlin-backend-foundation.md

@@ -138,7 +138,7 @@ spring:
     enabled: false
 ```
 
-This is exactly what both [worked examples](../advanced.md#worked-example-walkthrough)
+This is exactly what both [worked examples](../tutorial/example-apps.md)
 do.
 
 ## Testing it

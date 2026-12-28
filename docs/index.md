@@ -23,6 +23,7 @@ New to spring-platform? Follow these three steps in order:
     Get a running app first, then learn the model.
 
     - [Build your first endpoint](getting-started.md)
+    - [Tour the two example apps](tutorial/example-apps.md)
     - [Generate a new backend](kotlin-backend-foundation.md)
     - [Concepts](concepts.md)
 

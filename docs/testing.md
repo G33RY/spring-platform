@@ -281,5 +281,5 @@ consuming project unless it inherits the same constraint.
 
 - [Clock discipline](guides/clock.md) for the full `MutableClock` API.
 - [Authorization](guides/authorization.md#platformsecurityarchrules) for `PlatformSecurityArchRules`.
-- [Advanced: worked example](advanced.md#worked-example-walkthrough) for the two
+- [Tour the two example apps](tutorial/example-apps.md) for the two
   examples' complete test suites.
