@@ -347,11 +347,19 @@ The currency is the alphabetic code. The test that pins the shape:
     }
 ```
 
-Reading accepts only that shape. A numeric `amount`, a missing field, an amount that is
-not a decimal, or an unknown (or lower-case) currency code is a Jackson input mismatch,
+Reading accepts only that shape, and the amount must be a plain decimal with at most 18
+digits before the point and 8 after it (`MoneyJacksonModule.MAX_INTEGER_DIGITS` and
+`MAX_FRACTION_DIGITS`), such as `"-123456789012345678.12345678"`. That covers any real
+price, total or quantity of a metal, and keeps an attacker from sending
+`"1e1000000000"`: a few bytes that stand for a billion-digit number, which would cost
+seconds of CPU or the whole heap the first time it is scaled or printed. Exponents, a
+leading `+`, `.5`, `10.` and digits from other scripts are refused for the same reason.
+A numeric `amount`, a missing field, any other amount text, or an unknown (or
+lower-case) currency code is a Jackson input mismatch,
 which `FrameworkExceptionHandler` renders as `400` with `code = request.malformed` and
 the DTO field in `field` (see [Errors and Problems](errors-and-problems.md)). A JSON
-`null` for a nullable `Money?` property is `null`.
+`null` for a nullable `Money?` property is `null`. The limit applies only where JSON
+enters the application; arithmetic on `Money` in your own code is not limited.
 
 **What else follows this shape.** The module decides the JSON of every `Money` that
 Boot's `JsonMapper` writes, not only in API responses: a `jsonb` column, an outbox or

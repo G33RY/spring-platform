@@ -70,4 +70,47 @@ class MoneyJacksonModuleTest {
                 assertThat((it as MismatchedInputException).path.map { ref -> ref.propertyName }).contains("total")
             })
     }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "123456789012345678.12345678",
+            "-123456789012345678.12345678",
+            "0",
+            "-0.5",
+            "10",
+            "007.10",
+        ],
+    )
+    fun `accepts a plain decimal with up to 18 digits before the point and 8 after`(amount: String) {
+        val read = mapper.readValue<Invoice>("""{"total":{"amount":"$amount","currency":"EUR"}}""")
+
+        assertThat(read.total.amount).isEqualTo(BigDecimal(amount))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "1e20000000",
+            "1E3",
+            "1234567890123456789",
+            "0.123456789",
+            "+10",
+            ".5",
+            "10.",
+            " 10",
+            "10 ",
+            "1_000",
+            "\u0661\u0660",
+            "",
+            "-",
+        ],
+    )
+    fun `rejects any other amount text as an input mismatch naming the field`(amount: String) {
+        assertThatThrownBy { mapper.readValue<Invoice>("""{"total":{"amount":"$amount","currency":"EUR"}}""") }
+            .isInstanceOf(MismatchedInputException::class.java)
+            .satisfies({
+                assertThat((it as MismatchedInputException).path.map { ref -> ref.propertyName }).contains("total")
+            })
+    }
 }

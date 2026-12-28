@@ -10,6 +10,12 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security, breaking**: `MoneyJacksonModule` reads an `amount` only as a plain decimal
+  with at most 18 digits before the point and 8 after (`MAX_INTEGER_DIGITS`,
+  `MAX_FRACTION_DIGITS`). Anything else, including exponents, is a `400
+  request.malformed` naming the field. Before, any text `BigDecimal` could parse was
+  accepted, so a 40-byte amount such as `"1e20000000"` took about 30 seconds of CPU to
+  add or scale, and `"1e999999999"` would have exhausted the heap when written back.
 - **Security, breaking**: the `Idempotency-Key` filter fingerprints the whole request:
   method, path and query string as well as the body. Before, reusing a key on another
   URL with the same body (`POST /accounts/2/pay` after `/accounts/1/pay`) replayed the

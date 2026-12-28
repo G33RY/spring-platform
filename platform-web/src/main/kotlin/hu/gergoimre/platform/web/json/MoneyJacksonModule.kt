@@ -16,9 +16,14 @@ import tools.jackson.databind.module.SimpleModule
  * string holding the exact `BigDecimal` text (never a JSON number, which a client may
  * parse as a binary float) and the currency is the alphabetic code.
  *
- * Reading accepts only that shape: a numeric `amount`, a missing field, an amount that
- * is not a decimal, or a code [CurrencyCode] does not know is reported as a Jackson
- * input mismatch, which `FrameworkExceptionHandler` renders as `400 request.malformed`.
+ * Reading accepts only that shape, with the amount a plain decimal of at most
+ * [MAX_INTEGER_DIGITS] digits before the point and [MAX_FRACTION_DIGITS] after it
+ * (`-123456789012345678.12345678`): no exponent, sign `+`, or other digit script. An
+ * exponent would let a few bytes of input stand for a number with a billion digits,
+ * which then costs seconds of CPU or the whole heap to scale or print. A numeric
+ * `amount`, a missing field, any other amount text, or a code [CurrencyCode] does not
+ * know is reported as a Jackson input mismatch, which `FrameworkExceptionHandler`
+ * renders as `400 request.malformed` naming the field.
  * Registered by `PlatformWebAutoConfiguration` as the `platformMoneyJacksonModule` bean.
  */
 class MoneyJacksonModule : SimpleModule("platform-money") {
@@ -49,8 +54,13 @@ class MoneyJacksonModule : SimpleModule("platform-money") {
             val amountText = node.stringField(AMOUNT, ctxt)
             val code = node.stringField(CURRENCY, ctxt)
             val amount =
-                amountText.toBigDecimalOrNull()
-                    ?: ctxt.reportInputMismatch(this, "Money amount is not a decimal number: %s", amountText)
+                amountText.takeIf { PLAIN_AMOUNT.matches(it) }?.toBigDecimal()
+                    ?: ctxt.reportInputMismatch(
+                        this,
+                        "Money amount must be a plain decimal with at most %d digits before the point and %d after",
+                        MAX_INTEGER_DIGITS,
+                        MAX_FRACTION_DIGITS,
+                    )
             val currency =
                 CurrencyCode.ofOrNull(code)
                     ?: ctxt.reportInputMismatch(this, "Unknown currency: %s", code)
@@ -70,8 +80,15 @@ class MoneyJacksonModule : SimpleModule("platform-money") {
         }
     }
 
-    private companion object {
-        const val AMOUNT = "amount"
-        const val CURRENCY = "currency"
+    companion object {
+        /** The most digits a JSON amount may have before the decimal point. */
+        const val MAX_INTEGER_DIGITS = 18
+
+        /** The most digits a JSON amount may have after the decimal point. */
+        const val MAX_FRACTION_DIGITS = 8
+
+        private const val AMOUNT = "amount"
+        private const val CURRENCY = "currency"
+        private val PLAIN_AMOUNT = Regex("-?[0-9]{1,$MAX_INTEGER_DIGITS}(\\.[0-9]{1,$MAX_FRACTION_DIGITS})?")
     }
 }
