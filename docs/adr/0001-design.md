@@ -14,7 +14,7 @@ slightly different answers, each with its own bugs, and no shared vocabulary bet
 services.
 
 spring-platform centralizes those answers as four small, independently versioned
-library artifacts, published to GitHub Packages under group `hu.gergoimre.platform`, so
+library artifacts, published to Maven Central under group `hu.gergoimre.platform`, so
 every project depends on the same `AppPrincipal`, the same error shape, the same
 idempotency semantics — without every project being forced into the same *tenancy*
 model, which does genuinely vary project to project.
@@ -43,8 +43,10 @@ model, which does genuinely vary project to project.
 
 Each is independently versioned and published on its own tag — a project that only
 needs `platform-core` and `platform-observability` (a worker with no HTTP surface,
-say) never pulls in Spring Security or a servlet API transitively. There is
-deliberately no BOM: pinning each module's version directly keeps upgrades explicit.
+say) never pulls in Spring Security or a servlet API transitively. Until 1.0.0 there was
+deliberately no BOM, to keep upgrades explicit. 1.0.0 adds `platform-bom`: the modules
+are released together with one version anyway, and a BOM only constrains versions, so it
+pulls in nothing a project did not ask for.
 
 ### Tenant-agnostic by construction
 

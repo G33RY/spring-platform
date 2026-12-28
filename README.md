@@ -1,26 +1,27 @@
 # spring-platform
 
 [![CI](https://github.com/G33RY/spring-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/G33RY/spring-platform/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.10.1-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache%202.0-informational)](https://www.apache.org/licenses/LICENSE-2.0)
 
 Four small Kotlin / Spring Boot library artifacts that my backend projects use: a tenant-agnostic core, a web layer, a security edge, and
-observability wiring. All four share one version and are published together to GitHub Packages.
+observability wiring. All four share one version and are published together to Maven Central.
 Full documentation lives in [`docs/`](docs/index.md); this page is the ten-minute quick
 start. [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md) is the
 reference guide for generating a new backend project on these libraries.
 
 ## Quick start
 
-Requires Java 25, Spring Boot 4.2.x and Kotlin 2.5 or newer. Add the modules you need
-(there is no BOM — pin each version directly):
+Requires Java 21 or newer, Spring Boot 4.2.x and Kotlin 2.5 or newer. Import the BOM once
+and add the modules you need without a version:
 
 ```kotlin
 dependencies {
-    implementation("hu.gergoimre.platform:platform-core:0.10.1")
-    implementation("hu.gergoimre.platform:platform-web:0.10.1")
-    implementation("hu.gergoimre.platform:platform-security:0.10.1")
-    implementation("hu.gergoimre.platform:platform-observability:0.10.1")
+    implementation(platform("hu.gergoimre.platform:platform-bom:1.0.0"))
+    implementation("hu.gergoimre.platform:platform-core")
+    implementation("hu.gergoimre.platform:platform-web")
+    implementation("hu.gergoimre.platform:platform-security")
+    implementation("hu.gergoimre.platform:platform-observability")
 }
 ```
 
@@ -51,7 +52,7 @@ Run it, mint yourself a local dev token, call it:
 curl -H "Authorization: Bearer $(...)" http://localhost:8080/api/v1/greeting
 ```
 
-**Full walkthrough, including GitHub Packages credentials, a `PrincipalDirectory`, and
+**Full walkthrough, including a `PrincipalDirectory`, and
 what you should see at each step**: [`docs/getting-started.md`](docs/getting-started.md).
 
 ## Modules
@@ -130,27 +131,18 @@ a local Postgres, or `./gradlew :examples:single-tenant:test` to run its integra
 test against a Testcontainers-managed one. Full walkthrough of both:
 [`docs/advanced.md#worked-example-walkthrough`](docs/advanced.md#worked-example-walkthrough).
 
-## Consume from GitHub Packages
+## Consume from Maven Central
 
-Every module publishes independently under group `hu.gergoimre.platform` on tagged
-releases (`v*` — see [`.github/workflows/publish.yml`](.github/workflows/publish.yml)).
-There is no BOM: pin each module's version directly.
+Every module is published to Maven Central under group `hu.gergoimre.platform` on tagged
+releases (`v*` — see [`.github/workflows/publish.yml`](.github/workflows/publish.yml)),
+signed, with sources and KDoc jars. `mavenCentral()` is the only repository you need, and
+`platform-bom` pins every module to the same version:
 
 ```kotlin
-// settings.gradle.kts
-dependencyResolutionManagement {
-    repositories {
-        mavenCentral()
-        maven {
-            url = uri("https://maven.pkg.github.com/G33RY/spring-platform")
-            credentials {
-                // GitHub Packages requires authentication even for public read access —
-                // a personal access token with `read:packages` scope, or GITHUB_TOKEN in CI.
-                username = providers.gradleProperty("gpr.user").getOrElse(System.getenv("GITHUB_ACTOR"))
-                password = providers.gradleProperty("gpr.token").getOrElse(System.getenv("GITHUB_TOKEN"))
-            }
-        }
-    }
+// build.gradle.kts
+dependencies {
+    implementation(platform("hu.gergoimre.platform:platform-bom:1.0.0"))
+    implementation("hu.gergoimre.platform:platform-web")
 }
 ```
 

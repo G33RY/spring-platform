@@ -8,8 +8,40 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+### Added
+
+- `hu.gergoimre.platform:platform-bom`: import it once and declare every module without a
+  version.
+- `examples/invoicing`: a complete service built only on the published artifacts, as a
+  separate Gradle build. CI builds it against the artifacts each commit would publish.
+- A documentation site (`mkdocs.yml`, Material for MkDocs, strict) and one aggregated KDoc
+  reference (`./gradlew :dokkaGenerate`).
+- `LICENSE` (Apache-2.0), `CONTRIBUTING.md`, `SECURITY.md`, and issue and pull request
+  templates.
+
+### Changed
+
+- **Breaking**: the group and every package moved from `com.g33ry.platform` to
+  `hu.gergoimre.platform`, a namespace verified on Maven Central. Change the dependency
+  coordinates and the imports; nothing else changes.
+- **Breaking**: releases are published to Maven Central, signed, with sources and KDoc
+  jars, instead of GitHub Packages. Remove the `maven.pkg.github.com` repository and its
+  credentials; `mavenCentral()` is enough.
+- The artifacts are compiled to Java 21 bytecode (down from 25), so they run on Java 21
+  or newer. The build itself still compiles and tests on JDK 25.
+- The release workflow keeps the Central token and signing key in the `maven-central`
+  GitHub environment, exposed only to the steps that sign and upload. It passes the
+  version through the environment instead of expanding it inside the script, builds
+  without the Gradle cache, and no longer has `packages: write`. Both workflows pin every
+  action to a commit SHA. CI validates the Gradle wrapper jar, and the wrapper checks the
+  distribution's SHA-256.
+
 ### Fixed
 
+- The `local`, `cloudflare` and `composite` edges judge a token's `exp` and `nbf` by the
+  injected `Clock`. Before, they used the system clock while `LocalTokenMinter` stamped
+  tokens with the injected one, so a test that froze time with `MutableClock` got `401`
+  on every authenticated request.
 - **Security**: a `@ModelAttribute` or query-object field whose value could not be
   converted (`abc` for a `UUID`) is reported in `violations` with the fixed message
   `"Value has the wrong type or format"`. Before, the response carried Spring's own text,

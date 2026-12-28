@@ -43,7 +43,7 @@ a non-Spring service. Depend on `platform-core` alone:
 
 ```kotlin
 dependencies {
-    implementation("hu.gergoimre.platform:platform-core:0.10.1")
+    implementation("hu.gergoimre.platform:platform-core:1.0.0")
 }
 ```
 

@@ -7,32 +7,54 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # The Central Portal token and the signing key live in this environment's secrets.
+    # Restrict the environment to `v*` tags (Settings > Environments > maven-central >
+    # Deployment branches and tags), so no other ref can run a job that reads them.
+    environment: maven-central
     steps:
-      - uses: actions/checkout@v4
+      # Pinned by commit SHA, not tag: a moved tag cannot change what runs with the
+      # release secrets. The comment names the release each SHA belongs to.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v4
+      # No Gradle cache: a release is built only from the tagged sources and the
+      # lockfiles, never from state a pull-request build saved.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
 
-      - name: Derive version from tag
-        id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      # check first: never publish an artifact that didn't pass its own gate,
-      # even though the tagged commit's PR already ran it once.
-      - name: Verify and publish every published module
+      # The version reaches the shell through the environment, never by expanding
+      # ${{ }} inside the script, so a tag name cannot inject a command.
+      - name: Check the tagged commit
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_ACTOR: ${{ github.actor }}
+          TAG: ${{ github.ref_name }}
+        run: ./gradlew check -PreleaseVersion="${TAG#v}" --stacktrace
+
+      - name: Sign into the staging folder and verify what Central would receive
+        env:
+          TAG: ${{ github.ref_name }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          ./gradlew check publish \
-            -PreleaseVersion="${{ steps.version.outputs.version }}" \
-            --stacktrace
+          ./gradlew publishAllPublicationsToStagingRepository -PreleaseVersion="${TAG#v}" --stacktrace
+          python3 scripts/verify_publication.py build/staging-repo "${TAG#v}"
+
+      # Uploads a deployment to the Sonatype Central Portal. It is not released until
+      # someone presses Publish on central.sonatype.com: a Central release can never
+      # be deleted or replaced.
+      - name: Upload to Maven Central
+        env:
+          TAG: ${{ github.ref_name }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew publishToMavenCentral -PreleaseVersion="${TAG#v}" --stacktrace

@@ -10,13 +10,13 @@ is the escape hatch: a multi-tenant project adds `val AppPrincipal.tenantId get(
 TenantId(requireAttribute("tenant"))` in its own code. See [`docs/tenancy.md`](tenancy.md)
 and [the design ADR](adr/0001-design.md#alternatives-considered).
 
-## Why is there no BOM to pin all four modules to one version?
+## Is there a BOM to pin all four modules to one version?
 
-Independent versioning was a deliberate trade-off: a project that only needs
-`platform-core` and `platform-observability` never pulls in Spring Security or a
-servlet API transitively, and a fix in one module doesn't force a version bump in the
-other three. The cost is that your dependency block can grow stale per-module rather
-than all at once — accepted in exchange for not forcing a lockstep release train.
+Yes: `hu.gergoimre.platform:platform-bom`. All modules are released together with one
+version, and importing the BOM once lets you declare each module without one. The BOM
+only constrains versions; it adds no dependency, so a project that only needs
+`platform-core` and `platform-observability` still never pulls in Spring Security or a
+servlet API.
 
 ## Why does `Money` have no `/` operator?
 

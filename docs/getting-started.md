@@ -4,43 +4,32 @@ Ten minutes from zero to a running, authenticated endpoint. This walks through w
 [`examples/single-tenant`](../examples/single-tenant) already does — clone it directly
 if you'd rather start from a working app than type along.
 
-**Requirements:** Java 25, Spring Boot 4.2.x and Kotlin 2.5 or newer. The artifacts are
-compiled to Java 25 bytecode against Boot 4.2.1.
+**Requirements:** Java 21 or newer, Spring Boot 4.2.x and Kotlin 2.5 or newer. The
+artifacts are compiled to Java 21 bytecode against Boot 4.2.1.
 
-## 1. Credentials for GitHub Packages
+## 1. The repository
 
-Every module publishes to GitHub Packages, which requires authentication even for
-public read access.
+Every module is published to Maven Central, so `mavenCentral()` is all you need:
 
 ```kotlin
 // settings.gradle.kts
 dependencyResolutionManagement {
     repositories {
         mavenCentral()
-        maven {
-            url = uri("https://maven.pkg.github.com/G33RY/spring-platform")
-            credentials {
-                username = providers.gradleProperty("gpr.user").getOrElse(System.getenv("GITHUB_ACTOR"))
-                password = providers.gradleProperty("gpr.token").getOrElse(System.getenv("GITHUB_TOKEN"))
-            }
-        }
     }
 }
 ```
-
-Set `gpr.user`/`gpr.token` in `~/.gradle/gradle.properties`, or export
-`GITHUB_ACTOR`/`GITHUB_TOKEN` (a personal access token with `read:packages` scope; CI
-already has `GITHUB_TOKEN`).
 
 ## 2. Add the dependencies
 
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("hu.gergoimre.platform:platform-core:0.10.1")
-    implementation("hu.gergoimre.platform:platform-web:0.10.1")
-    implementation("hu.gergoimre.platform:platform-security:0.10.1")
-    implementation("hu.gergoimre.platform:platform-observability:0.10.1")
+    implementation(platform("hu.gergoimre.platform:platform-bom:1.0.0"))
+    implementation("hu.gergoimre.platform:platform-core")
+    implementation("hu.gergoimre.platform:platform-web")
+    implementation("hu.gergoimre.platform:platform-security")
+    implementation("hu.gergoimre.platform:platform-observability")
 
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -50,9 +39,9 @@ dependencies {
 }
 ```
 
-There is no BOM — pin each module's version directly (see the
-[module dependency matrix](advanced.md#module-dependency-matrix) for exactly what each
-one needs).
+`platform-bom` pins every module to the same version, so the modules carry none of their
+own (see the [module dependency matrix](advanced.md#module-dependency-matrix) for exactly
+what each one needs).
 
 ## 3. Two property files
 

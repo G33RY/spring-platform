@@ -16,17 +16,21 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # Actions are pinned by commit SHA; the comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Fails if gradle/wrapper/gradle-wrapper.jar is not a jar Gradle published.
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Bootstraps the Gradle daemon itself (see gradle/gradle-daemon-jvm.properties).
       # The project's own compile/test toolchain (JDK 25) is auto-provisioned by
       # Gradle via the foojay resolver configured in settings.gradle.kts.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Docker is preinstalled on GitHub-hosted ubuntu runners, so Testcontainers
       # (Postgres-backed tests in platform-web/platform-security) works with no
@@ -44,15 +48,27 @@ jobs:
       - name: Verify docs are current
         run: python3 scripts/check-docs-current.py
 
-      # Proves publish.yml's own `./gradlew check publish` will actually work on
-      # a tagged release — every publication resolves and writes to the local
-      # repository, without needing GitHub Packages credentials in this job.
-      - name: Verify publishing works end to end (publishToMavenLocal)
-        run: ./gradlew publishToMavenLocal --stacktrace
+      # Publishes exactly what publish.yml would upload, signed with a throwaway key made
+      # for this run, into build/staging-repo, and checks it against Central's
+      # requirements. The version is the one examples/invoicing consumes.
+      - name: Verify a signed release publication
+        run: |
+          export GNUPGHOME="$(mktemp -d)"
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key ci@invalid default default never
+          version="$(sed -n 's/^platformVersion=//p' examples/invoicing/gradle.properties)"
+          ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --armor --export-secret-keys ci@invalid)" \
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword='' \
+            ./gradlew publishAllPublicationsToStagingRepository -PreleaseVersion="$version" --stacktrace
+          python3 scripts/verify_publication.py build/staging-repo "$version"
+
+      # examples/invoicing is a separate build that consumes the library the way a real
+      # project does, through the BOM; here it resolves the artifacts published above.
+      - name: Build examples/invoicing against the staged artifacts
+        run: ./gradlew -p examples/invoicing build -PstagingRepo="file://$PWD/build/staging-repo" --stacktrace
 
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-reports
           path: |

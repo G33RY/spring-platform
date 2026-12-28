@@ -95,7 +95,7 @@ publishing {
     repositories {
         // A plain folder inside build/: `./gradlew publishAllPublicationsToStagingRepository`
         // writes exactly what Central would receive, so CI can inspect it and build
-        // examples/getting-started against it before anything is released.
+        // examples/invoicing against it before anything is released.
         maven {
             name = "staging"
             url = uri(rootProject.layout.buildDirectory.dir("staging-repo"))
