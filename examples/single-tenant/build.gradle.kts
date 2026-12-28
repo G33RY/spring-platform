@@ -2,7 +2,7 @@ plugins {
     id("platform.kotlin-common-conventions")
     id("platform.quality-conventions")
     id("platform.spring-conventions")
-    alias(libs.plugins.spring.boot)
+    id("org.springframework.boot") // version from build-logic (the catalog's springBoot)
 }
 
 description = "Example Spring Boot app proving the single-tenant shape boots on spring-platform's libraries. Not published."

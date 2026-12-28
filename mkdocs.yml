@@ -1,0 +1,103 @@
+site_name: spring-platform
+site_description: The foundation for production Kotlin + Spring Boot backends.
+site_url: https://g33ry.github.io/spring-platform/
+repo_url: https://github.com/G33RY/spring-platform
+repo_name: G33RY/spring-platform
+edit_uri: edit/main/docs/
+copyright: Apache License 2.0
+
+strict: true
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+hooks:
+  - scripts/mkdocs_github_links.py
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: green
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: green
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      # GitHub-style heading ids, so the same #anchor links work on github.com and on this site.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - Start here:
+      - Getting started: getting-started.md
+      - Concepts: concepts.md
+      - Start a new backend: kotlin-backend-foundation.md
+  - Guides:
+      - Errors and problems: guides/errors-and-problems.md
+      - Money: guides/money.md
+      - Pagination: guides/pagination.md
+      - Domain events and ids: guides/domain-events-and-ids.md
+      - Clock discipline: guides/clock.md
+      - Authentication: guides/authentication.md
+      - Authorization: guides/authorization.md
+      - Idempotency: guides/idempotency.md
+      - ETag / optimistic locking: guides/etag.md
+      - Observability: guides/observability.md
+      - Schema migrations: guides/schema-migrations.md
+      - Overriding beans: guides/overriding-beans.md
+  - Reference:
+      - Configuration: reference/configuration.md
+      - API: reference/api.md
+      - Schema: reference/schema.md
+      - KDoc (generated): https://g33ry.github.io/spring-platform/api/
+  - Operate and test:
+      - Operations: operations.md
+      - Testing: testing.md
+      - Advanced: advanced.md
+      - Tenancy: tenancy.md
+  - Help:
+      - Troubleshooting: troubleshooting.md
+      - FAQ: faq.md
+      - Design decisions: adr/0001-design.md

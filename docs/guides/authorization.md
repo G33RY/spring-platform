@@ -334,7 +334,7 @@ testImplementation(testFixtures("hu.gergoimre.platform:platform-security:<versio
 ## Testing it
 
 `examples/single-tenant`'s `reporting-service` principal holds `app:greeting:read` but
-not `app:orders:charge` (see [`InMemoryPrincipalDirectory`](authentication.md#principaldirectory-you-implement-this))
+not `app:orders:charge` (see [`InMemoryPrincipalDirectory`](authentication.md#principaldirectory--you-implement-this))
 — [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt)
 uses exactly that to prove a valid-but-under-permissioned caller gets `403`:
 

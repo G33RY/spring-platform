@@ -2,7 +2,7 @@ plugins {
     id("platform.kotlin-common-conventions")
     id("platform.quality-conventions")
     id("platform.spring-conventions")
-    alias(libs.plugins.spring.boot)
+    id("org.springframework.boot") // version from build-logic (the catalog's springBoot)
 }
 
 description = "Example Spring Boot app proving the multi-tenant shape: a TenantId and " +
