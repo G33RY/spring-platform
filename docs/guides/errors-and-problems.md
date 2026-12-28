@@ -203,7 +203,7 @@ fine.
 The library's own test of this exact rendering, from
 [`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/hu/gergoimre/platform/web/error/FrameworkExceptionHandlerTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/hu/gergoimre/platform/web/error/FrameworkExceptionHandlerTest.kt#L176-L185 -->
+<!-- include: platform-web/src/test/kotlin/hu/gergoimre/platform/web/error/FrameworkExceptionHandlerTest.kt#L187-L196 -->
 ```kotlin
                     type == FrameworkError.MALFORMED -> "A kérés törzse nem olvasható (${properties["field"]})"
                     else -> null
