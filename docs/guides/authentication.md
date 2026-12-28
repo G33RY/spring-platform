@@ -1,6 +1,6 @@
 # Authentication
 
-Module: `platform-security` (`com.g33ry.platform.security.edge`).
+Module: `platform-security` (`hu.gergoimre.platform.security.edge`).
 
 ## Why
 
@@ -299,13 +299,13 @@ claim and renders whatever `AppPrincipal` comes back. The real implementation fr
 [`examples/single-tenant`](../../examples/single-tenant), hardcoded for the example but
 otherwise no different in kind from a production app backed by a real user store:
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/InMemoryPrincipalDirectory.kt -->
+<!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/InMemoryPrincipalDirectory.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.core.security.AppPrincipal
-import com.g33ry.platform.core.security.PrincipalKind
-import com.g33ry.platform.security.edge.PrincipalDirectory
+import hu.gergoimre.platform.core.security.AppPrincipal
+import hu.gergoimre.platform.core.security.PrincipalKind
+import hu.gergoimre.platform.security.edge.PrincipalDirectory
 import org.springframework.stereotype.Component
 
 /**
@@ -380,9 +380,9 @@ provisioned." `403` covers: valid, provisioned, but missing the required authori
 
 ## Testing it
 
-The real test from [`SingleTenantApplicationTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt):
+The real test from [`SingleTenantApplicationTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/SingleTenantApplicationTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt#L31-L45 -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/SingleTenantApplicationTest.kt#L31-L45 -->
 ```kotlin
     @Test
     fun `boots and serves the greeting endpoint for an authorized principal`() {

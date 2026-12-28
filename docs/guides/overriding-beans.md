@@ -73,19 +73,19 @@ Redis, say) swaps `IdempotencyStore` for a Redis-backed implementation using `SE
 for the same atomic claim — the interface contract, and everything downstream of it in
 `IdempotencyKeyFilter`, is identical either way, so no code outside your own
 `@Bean` method changes. `examples/single-tenant`'s
-[`InMemoryIdempotencyStore`](../../examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/InMemoryIdempotencyStore.kt)
+[`InMemoryIdempotencyStore`](../../examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/InMemoryIdempotencyStore.kt)
 is the same shape at the smallest scale that still satisfies the atomic-claim contract —
 read it for the exact `begin`/`complete`/`release` semantics a real (Redis or otherwise)
 implementation needs to preserve:
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/InMemoryIdempotencyStore.kt -->
+<!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/InMemoryIdempotencyStore.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.web.idempotency.IdempotencyBeginResult
-import com.g33ry.platform.web.idempotency.IdempotencyScope
-import com.g33ry.platform.web.idempotency.IdempotencyStore
-import com.g33ry.platform.web.idempotency.StoredResponse
+import hu.gergoimre.platform.web.idempotency.IdempotencyBeginResult
+import hu.gergoimre.platform.web.idempotency.IdempotencyScope
+import hu.gergoimre.platform.web.idempotency.IdempotencyStore
+import hu.gergoimre.platform.web.idempotency.StoredResponse
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -145,26 +145,26 @@ platform-web actually uses, register it as an `IdempotencyStore` bean in your ow
 method. Because `jdbcIdempotencyStore` is `@ConditionalOnMissingBean(IdempotencyStore::class)`,
 your bean wins and platform-web's JDBC implementation never registers — the filter
 itself is unchanged; it depends only on the `IdempotencyStore` interface. See
-[`InMemoryIdempotencyStoreTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/InMemoryIdempotencyStoreTest.kt)
+[`InMemoryIdempotencyStoreTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/InMemoryIdempotencyStoreTest.kt)
 for a unit test of the contract itself, with no Spring context needed.
 
 ## Worked example: a custom 403 body
 
 The real override from `examples/single-tenant`, active for the whole app —
-[`CustomAccessDeniedConfigurationTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/CustomAccessDeniedConfigurationTest.kt)
+[`CustomAccessDeniedConfigurationTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/CustomAccessDeniedConfigurationTest.kt)
 asserts the resulting `supportUrl` property is actually on the wire. **This bean only
 affects a denial raised at the filter-chain level** — a `@HasAuthority` (method
 security) denial, like `OrdersController`'s, is an `AccessDeniedException` thrown inside
 the controller call and rendered by [`FrameworkExceptionHandler.onDenied()`](errors-and-problems.md)
 instead, which this override does not touch:
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/CustomAccessDeniedConfiguration.kt -->
+<!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/CustomAccessDeniedConfiguration.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.web.error.FrameworkError
-import com.g33ry.platform.web.error.ProblemResponses
-import com.g33ry.platform.web.error.Problems
+import hu.gergoimre.platform.web.error.FrameworkError
+import hu.gergoimre.platform.web.error.ProblemResponses
+import hu.gergoimre.platform.web.error.Problems
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.web.access.AccessDeniedHandler
@@ -212,14 +212,14 @@ Don't override `requestContextMdcFilter` for this — register an *additional*
 library's default automatically. The real contributor from
 [`examples/multi-tenant`](../../examples/multi-tenant), the tenancy extension seam from
 [`docs/tenancy.md`](../tenancy.md) applied for real, unit-tested in
-[`TenantRequestContextContributorTest`](../../examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/TenantRequestContextContributorTest.kt):
+[`TenantRequestContextContributorTest`](../../examples/multi-tenant/src/test/kotlin/hu/gergoimre/platform/examples/multitenant/TenantRequestContextContributorTest.kt):
 
-<!-- include: examples/multi-tenant/src/main/kotlin/com/g33ry/platform/examples/multitenant/TenantRequestContextContributor.kt -->
+<!-- include: examples/multi-tenant/src/main/kotlin/hu/gergoimre/platform/examples/multitenant/TenantRequestContextContributor.kt -->
 ```kotlin
-package com.g33ry.platform.examples.multitenant
+package hu.gergoimre.platform.examples.multitenant
 
-import com.g33ry.platform.core.security.AppPrincipal
-import com.g33ry.platform.observability.logging.RequestContextContributor
+import hu.gergoimre.platform.core.security.AppPrincipal
+import hu.gergoimre.platform.observability.logging.RequestContextContributor
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration

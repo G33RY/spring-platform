@@ -8,7 +8,7 @@ management works; this page documents only the tables themselves.
 
 ## `idempotency_keys` (platform-web)
 
-Written by `com.g33ry.platform.web.idempotency.JdbcIdempotencyStore`. Migration
+Written by `hu.gergoimre.platform.web.idempotency.JdbcIdempotencyStore`. Migration
 resource: `classpath:platform/web/schema/V1__idempotency.sql`. History table:
 `platform_web_schema_history`.
 

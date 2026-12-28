@@ -9,7 +9,7 @@ precision over prose — for the "why" and worked examples, see the linked guide
 No Spring dependency. Every type here is safe to use from a batch job, a CLI, or any
 non-Spring service.
 
-### `com.g33ry.platform.core.error`
+### `hu.gergoimre.platform.core.error`
 
 **`ErrorType`** — interface.
 ```kotlin
@@ -40,7 +40,7 @@ recurs across multiple throw sites (see `InvalidCursorException`, `ETagMismatchE
 an error with no extra data just throws `PlatformException(SomeError.CODE)` directly. No
 `equals`/`hashCode` override. See [Errors and Problems](../guides/errors-and-problems.md).
 
-### `com.g33ry.platform.core.security`
+### `hu.gergoimre.platform.core.security`
 
 **`Permission`** — interface, one property: `val authority: String`. No instances live
 in `platform-core` — each module/app declares its own catalogue as a typed enum
@@ -67,7 +67,7 @@ Immutable if constructed with genuinely immutable `authorities`/`attributes` col
 **not** masked — only `toString()` is; never log an `AppPrincipal` via anything other
 than its own `toString()`. See [Authentication](../guides/authentication.md).
 
-### `com.g33ry.platform.core.money`
+### `hu.gergoimre.platform.core.money`
 
 **`SymbolPosition`** — `enum class { BEFORE, AFTER }`, where `CurrencyCode.symbol` sits relative to the amount.
 
@@ -178,7 +178,7 @@ fun ResultSet.getMoney(amountColumn: String, currency: CurrencyCode): Money     
 fun ResultSet.getMoneyOrNull(amountColumn: String, currency: CurrencyCode): Money? // fixed currency; null on NULL
 ```
 
-### `com.g33ry.platform.core.paging`
+### `hu.gergoimre.platform.core.paging`
 
 **`Cursor`** — `@JvmInline value class(val token: String)`. Opaque; the only legal
 operations are `CursorCodec.encode`/`decode`.
@@ -207,7 +207,7 @@ malformed base64, signature matches no known key) throws `InvalidCursorException
 a raw exception type. `CursorCodec` does not defensively copy its key `ByteArray`s —
 don't mutate a key array after construction. See [Pagination](../guides/pagination.md).
 
-### `com.g33ry.platform.core.event`
+### `hu.gergoimre.platform.core.event`
 
 **`DomainEvent`** — interface, no default implementations:
 ```kotlin
@@ -221,7 +221,7 @@ Implementations add their own payload fields. The clock-discipline gates apply t
 whatever constructs a concrete implementation, not to this interface. See
 [Domain events and ids](../guides/domain-events-and-ids.md).
 
-### `com.g33ry.platform.core.id`
+### `hu.gergoimre.platform.core.id`
 
 **`deterministicId`** — top-level function:
 ```kotlin
@@ -246,7 +246,7 @@ needs no extra code as long as the wrapped `value` is non-null (`UUID`, never `U
 
 ## `platform-web`
 
-### `com.g33ry.platform.web.error`
+### `hu.gergoimre.platform.web.error`
 
 **`Problems`** — the one `ProblemDetail` builder:
 ```kotlin
@@ -312,7 +312,7 @@ goes through it.
 [Errors and Problems](../guides/errors-and-problems.md) for the full status table; every
 handler here returns a `ProblemDetail`, never throws further.
 
-### `com.g33ry.platform.web.json`
+### `hu.gergoimre.platform.web.json`
 
 **`MoneyJacksonModule`** — Jackson 3 `SimpleModule` for `Money`, registered by
 `PlatformWebAutoConfiguration` as the `platformMoneyJacksonModule` bean (override by
@@ -321,7 +321,7 @@ shape and reports anything else (numeric amount, missing field, unknown code) as
 `MismatchedInputException`, which `FrameworkExceptionHandler` renders as
 `400 request.malformed`. See [Money](../guides/money.md#putting-money-on-the-wire).
 
-### `com.g33ry.platform.web.etag`
+### `hu.gergoimre.platform.web.etag`
 
 ```kotlin
 object ETagSupport {
@@ -339,7 +339,7 @@ A stale `If-Match` throws `ETagMismatchException`. A missing one throws
 `ETagRequiredException` when `required = true`, and is otherwise treated as
 unconditional. `If-Match: *` always passes.
 
-### `com.g33ry.platform.web.idempotency`
+### `hu.gergoimre.platform.web.idempotency`
 
 ```kotlin
 annotation class RequiresIdempotencyKey  // @Target(FUNCTION, CLASS)
@@ -368,7 +368,7 @@ shipped implementation. `IdempotencyKeyPurger` is registered only with
 `platform.web.idempotency.purge.enabled=true`. See [Idempotency](../guides/idempotency.md) for the complete
 request-flow, status-code, and TTL contract.
 
-### `com.g33ry.platform.web.security`
+### `hu.gergoimre.platform.web.security`
 
 **`AppPrincipalArgumentResolver`** — `HandlerMethodArgumentResolver`, type-based (matches
 any controller parameter typed `AppPrincipal`, no annotation needed). Throws
@@ -376,7 +376,7 @@ any controller parameter typed `AppPrincipal`, no annotation needed). Throws
 `null`. An endpoint reaching a controller is expected to already be behind
 platform-security's default-deny chain; a missing principal here is a wiring bug.
 
-### `com.g33ry.platform.web.schema`
+### `hu.gergoimre.platform.web.schema`
 
 ```kotlin
 enum class SchemaManagement { NONE, VALIDATE, MIGRATE }
@@ -386,7 +386,7 @@ See [Schema migrations](../guides/schema-migrations.md).
 
 ## `platform-security`
 
-### `com.g33ry.platform.security.authz`
+### `hu.gergoimre.platform.security.authz`
 
 ```kotlin
 @Target(FUNCTION, CLASS) @Retention(RUNTIME) @PreAuthorize("hasAuthority('{value}')")
@@ -408,7 +408,7 @@ undeclared `@HasAuthority` value on a mapped endpoint. It does **not** warn abou
 declared permission no role currently grants. See
 [Authorization](../guides/authorization.md).
 
-### `com.g33ry.platform.security.chain`
+### `hu.gergoimre.platform.security.chain`
 
 ```kotlin
 class SameOriginFilter(trustedOrigins: List<String>, problems: Problems, objectMapper: JsonMapper) :
@@ -422,7 +422,7 @@ The API chain's cross-site check, added after the CORS filter when
 is also the only reference for a request without `Sec-Fetch-Site`, never the `Host` header.
 See [Authorization](../guides/authorization.md#cross-site-requests).
 
-### `com.g33ry.platform.security.edge`
+### `hu.gergoimre.platform.security.edge`
 
 ```kotlin
 interface PrincipalDirectory {
@@ -453,7 +453,7 @@ inside your own implementation if the lookup is expensive. `ClaimsPrincipalConve
 is `final`; only `extractPrincipal` is overridable per edge. See
 [Authentication](../guides/authentication.md).
 
-### `com.g33ry.platform.security.error`
+### `hu.gergoimre.platform.security.error`
 
 ```kotlin
 enum class SecurityError : ErrorType {
@@ -467,12 +467,12 @@ rejection written as a `SecurityError.CORS_REJECTED` problem through `ProblemRes
 `ProblemDetailAuthEntryPoint` and `ProblemDetailAccessDeniedHandler` write the
 `auth.unauthorized`/`auth.forbidden` problems the same way.
 
-### `com.g33ry.platform.security.schema`
+### `hu.gergoimre.platform.security.schema`
 
 Same shape as `platform-web`'s — `SchemaManagement` enum,
 `PlatformSecuritySchemaInitializer`. See [Schema migrations](../guides/schema-migrations.md).
 
-### `com.g33ry.platform.security.test` (testFixtures)
+### `hu.gergoimre.platform.security.test` (testFixtures)
 
 ```kotlin
 object PlatformSecurityArchRules {
@@ -485,7 +485,7 @@ See [Authorization](../guides/authorization.md#platformsecurityarchrules).
 
 ## `platform-observability`
 
-### `com.g33ry.platform.observability.logging`
+### `hu.gergoimre.platform.observability.logging`
 
 ```kotlin
 fun interface RequestContextContributor {
@@ -498,7 +498,7 @@ bean of this type in the context is applied; this is the seam a multi-tenant pro
 uses to add a `tenant` key. See [Observability](../guides/observability.md) and
 [`docs/tenancy.md`](../tenancy.md).
 
-### `com.g33ry.platform.observability.test` (testFixtures)
+### `hu.gergoimre.platform.observability.test` (testFixtures)
 
 ```kotlin
 class MutableClock(private var delegate: Clock = Clock.systemUTC()) : Clock() {

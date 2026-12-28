@@ -1,2 +1,2 @@
-com.g33ry.platform.observability.time.PlatformClockAutoConfiguration
-com.g33ry.platform.observability.ObservabilityAutoConfiguration
+hu.gergoimre.platform.observability.time.PlatformClockAutoConfiguration
+hu.gergoimre.platform.observability.ObservabilityAutoConfiguration

@@ -88,7 +88,7 @@ once the first tagged release ships.
   `Money.abs()`.
 - `PreparedStatement.setMoney` and `ResultSet.getMoney`/`getMoneyOrNull`, for an amount
   stored as a `numeric` column plus a `char(3)` currency column.
-- `MoneyJacksonModule` in `platform-web` (`com.g33ry.platform.web.json`), registered
+- `MoneyJacksonModule` in `platform-web` (`hu.gergoimre.platform.web.json`), registered
   by default and switched off with `platform.web.json.money.enabled=false`.
 - `platform.security.csrf.same-origin` runs a new `SameOriginFilter` on the API chain:
   a state-changing request a browser sent from another site (by `Sec-Fetch-Site`, else
@@ -313,7 +313,7 @@ once the first tagged release ships.
 
 ### Changed
 
-- **Breaking**: `Money`'s currency is now `com.g33ry.platform.core.money.CurrencyCode`,
+- **Breaking**: `Money`'s currency is now `hu.gergoimre.platform.core.money.CurrencyCode`,
   a first-class enum covering every active ISO 4217 currency, instead of raw
   `java.util.Currency`. Each constant carries `code`, `numericCode`,
   `defaultFractionDigits`, and `displayName`; `CurrencyCode.of(code)` resolves a string

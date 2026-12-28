@@ -13,8 +13,8 @@ layer.
 
 ```kotlin
 dependencies {
-    testImplementation(testFixtures("com.g33ry.platform:platform-observability:<version>"))
-    testImplementation(testFixtures("com.g33ry.platform:platform-security:<version>"))
+    testImplementation(testFixtures("hu.gergoimre.platform:platform-observability:<version>"))
+    testImplementation(testFixtures("hu.gergoimre.platform:platform-security:<version>"))
 }
 ```
 
@@ -55,11 +55,11 @@ The pattern both worked examples use — a real Postgres per test class, dynamic
 datasource properties, `local` edge for token minting. The real file, in full, from
 [`examples/single-tenant`](../examples/single-tenant):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SingleTenantApplicationTest.kt -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/SingleTenantApplicationTest.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.security.edge.LocalTokenMinter
+import hu.gergoimre.platform.security.edge.LocalTokenMinter
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -204,16 +204,16 @@ mockMvc.perform(get("/api/v1/orders/does-not-exist"))
 ## Testing authorization structurally
 
 The real file from
-[`examples/single-tenant`](../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt)
-— substitute your own package for `com.g33ry.platform.examples.singletenant`:
+[`examples/single-tenant`](../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/ArchitectureTest.kt)
+— substitute your own package for `hu.gergoimre.platform.examples.singletenant`:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/ArchitectureTest.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.security.test.PlatformSecurityArchRules
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
+import hu.gergoimre.platform.security.test.PlatformSecurityArchRules
 import org.junit.jupiter.api.Test
 
 /** The pattern a consuming project follows: run the published rules over its own classes. */
@@ -221,7 +221,7 @@ class ArchitectureTest {
     private val classes =
         ClassFileImporter()
             .withImportOption(ImportOption.DoNotIncludeTests())
-            .importPackages("com.g33ry.platform.examples.singletenant")
+            .importPackages("hu.gergoimre.platform.examples.singletenant")
 
     @Test
     fun `no JWT type leaks outside an edge package`() {

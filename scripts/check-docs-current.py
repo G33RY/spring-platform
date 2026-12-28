@@ -4,7 +4,7 @@
 Three checks, each printing exactly which file to edit on failure:
 
 1. Version consistency — the version in README.md's badge must match every
-   `com.g33ry.platform:<artifact>:<version>` dependency-coordinate mention across
+   `hu.gergoimre.platform:<artifact>:<version>` dependency-coordinate mention across
    docs/ and README.md, and no stale coordinate pin of this library survives a bump.
 2. Every public top-level Kotlin type declared under a module's `src/main` must be
    named at least once under docs/ (or listed in
@@ -53,7 +53,7 @@ def check_versions() -> None:
         return
     current = badge_match.group(1)
 
-    coord_re = re.compile(r"com\.g33ry\.platform:(platform-\w+):(\d+\.\d+\.\d+)")
+    coord_re = re.compile(r"hu\.gergoimre\.platform:(platform-\w+):(\d+\.\d+\.\d+)")
     for path in doc_files():
         text = path.read_text()
         for lineno, line in enumerate(text.splitlines(), start=1):

@@ -1,5 +1,5 @@
--- Backs com.g33ry.platform.security.authz.PermissionRegistry / JdbcRoleAuthorityReader.
--- Run automatically by com.g33ry.platform.security.schema.PlatformSecuritySchemaInitializer
+-- Backs hu.gergoimre.platform.security.authz.PermissionRegistry / JdbcRoleAuthorityReader.
+-- Run automatically by hu.gergoimre.platform.security.schema.PlatformSecuritySchemaInitializer
 -- (see platform.security.schema.management in README) - nothing to copy.
 -- Schema files are immutable once released: a future change ships as V2__..., never an
 -- edit to this file.

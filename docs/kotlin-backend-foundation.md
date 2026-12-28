@@ -158,10 +158,10 @@ platform = "0.10.0"
 
 [libraries]
 kotlin-bom             = { module = "org.jetbrains.kotlin:kotlin-bom", version.ref = "kotlin" }
-platform-core          = { module = "com.g33ry.platform:platform-core",          version.ref = "platform" }
-platform-web           = { module = "com.g33ry.platform:platform-web",           version.ref = "platform" }
-platform-security      = { module = "com.g33ry.platform:platform-security",      version.ref = "platform" }
-platform-observability = { module = "com.g33ry.platform:platform-observability", version.ref = "platform" }
+platform-core          = { module = "hu.gergoimre.platform:platform-core",          version.ref = "platform" }
+platform-web           = { module = "hu.gergoimre.platform:platform-web",           version.ref = "platform" }
+platform-security      = { module = "hu.gergoimre.platform:platform-security",      version.ref = "platform" }
+platform-observability = { module = "hu.gergoimre.platform:platform-observability", version.ref = "platform" }
 modulith-bom      = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "springModulith" }
 modulith-starter  = { module = "org.springframework.modulith:spring-modulith-starter-core" }
 modulith-jdbc     = { module = "org.springframework.modulith:spring-modulith-starter-jdbc" }
@@ -746,9 +746,9 @@ object Ids {
 ```kotlin
 package {{pkg}}.platform.security
 
-import com.g33ry.platform.core.security.AppPrincipal
-import com.g33ry.platform.core.security.PrincipalKind
-import com.g33ry.platform.security.edge.PrincipalDirectory
+import hu.gergoimre.platform.core.security.AppPrincipal
+import hu.gergoimre.platform.core.security.PrincipalKind
+import hu.gergoimre.platform.security.edge.PrincipalDirectory
 import org.jooq.DSLContext
 import org.springframework.stereotype.Component
 import {{pkg}}.platform.generated.jooq.tables.references.ROLE_PERMISSIONS
@@ -788,7 +788,7 @@ User provisioning (a row in `user_roles`) is a domain concern: the `account` mod
 ```kotlin
 package {{pkg}}.platform.security
 
-import com.g33ry.platform.security.edge.LocalTokenMinter
+import hu.gergoimre.platform.security.edge.LocalTokenMinter
 import org.springframework.context.annotation.Profile
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -835,7 +835,7 @@ Expired idempotency keys need no project code: `platform.web.idempotency.purge.e
 ```kotlin
 package {{pkg}}.platform.web
 
-import com.g33ry.platform.core.paging.CursorCodec
+import hu.gergoimre.platform.core.paging.CursorCodec
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -906,8 +906,8 @@ Sub-packages of a module are internal unless declared as a named interface. A mo
 ```kotlin
 package {{pkg}}.account
 
-import com.g33ry.platform.core.security.Permission
-import com.g33ry.platform.security.authz.PermissionSet
+import hu.gergoimre.platform.core.security.Permission
+import hu.gergoimre.platform.security.authz.PermissionSet
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
@@ -932,8 +932,8 @@ Each module declares its own `PermissionSet` bean next to its enum. Collecting t
 ```kotlin
 package {{pkg}}.account.api
 
-import com.g33ry.platform.core.error.ErrorType
-import com.g33ry.platform.core.error.PlatformException
+import hu.gergoimre.platform.core.error.ErrorType
+import hu.gergoimre.platform.core.error.PlatformException
 import java.util.UUID
 
 enum class AccountError(override val code: String, override val status: Int) : ErrorType {
@@ -969,7 +969,7 @@ interface AccountApi {
 ```kotlin
 package {{pkg}}.account.events
 
-import com.g33ry.platform.core.event.DomainEvent
+import hu.gergoimre.platform.core.event.DomainEvent
 import java.time.Instant
 import java.util.UUID
 
@@ -984,10 +984,10 @@ data class AccountCreated(
 ```kotlin
 package {{pkg}}.account.web
 
-import com.g33ry.platform.core.security.AppPrincipal
-import com.g33ry.platform.security.authz.HasAuthority
-import com.g33ry.platform.web.etag.ETagSupport
-import com.g33ry.platform.web.idempotency.RequiresIdempotencyKey
+import hu.gergoimre.platform.core.security.AppPrincipal
+import hu.gergoimre.platform.security.authz.HasAuthority
+import hu.gergoimre.platform.web.etag.ETagSupport
+import hu.gergoimre.platform.web.idempotency.RequiresIdempotencyKey
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Email
@@ -1132,8 +1132,8 @@ class AccountService(
 ```kotlin
 package {{pkg}}.account.internal
 
-import com.g33ry.platform.core.paging.Cursor
-import com.g33ry.platform.core.paging.CursorCodec
+import hu.gergoimre.platform.core.paging.Cursor
+import hu.gergoimre.platform.core.paging.CursorCodec
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
@@ -2043,8 +2043,8 @@ groups:
 ```kotlin
 package {{pkg}}
 
-import com.g33ry.platform.observability.test.MutableClock
-import com.g33ry.platform.security.edge.LocalTokenMinter
+import hu.gergoimre.platform.observability.test.MutableClock
+import hu.gergoimre.platform.security.edge.LocalTokenMinter
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
@@ -2097,7 +2097,7 @@ Use unique subjects per test (`"admin-${UUID.randomUUID()}@test"`); reusing fixe
 ```kotlin
 package {{pkg}}
 
-import com.g33ry.platform.security.test.PlatformSecurityArchRules
+import hu.gergoimre.platform.security.test.PlatformSecurityArchRules
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.junit.AnalyzeClasses
 import com.tngtech.archunit.junit.ArchTest
@@ -2562,7 +2562,7 @@ Facts verified against spring-platform `v0.10.0`, which publishes sources jars. 
 | `LocalTokenMinter` | `mintForHuman(email, ttl = 1h)`, `mintForService(clientId, ttl = 1h)`; issuer/audience from `platform.security.local.issuer\|audience` |
 | `ETagSupport` | `toETag(version)`, `requireIfMatch(request, currentVersion, required = false)`: 409 `web.etag.version_mismatch` when stale, 428 `web.etag.if_match_required` when `required` and absent |
 | `CursorCodec` | `CursorCodec(currentKey: ByteArray, previousKeys: List<ByteArray> = emptyList())`, `encode(map): Cursor`, `decode(cursor): Map`; a bad cursor is 400 `paging.invalid_cursor` |
-| `MutableClock` | `com.g33ry.platform.observability.test.MutableClock`: `fixedAt(instant)`, `advance(duration)`, `reset()` |
+| `MutableClock` | `hu.gergoimre.platform.observability.test.MutableClock`: `fixedAt(instant)`, `advance(duration)`, `reset()` |
 
 ## 14. Verification
 

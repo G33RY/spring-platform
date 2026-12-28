@@ -1,7 +1,7 @@
 # Money
 
-Module: `platform-core` (`com.g33ry.platform.core.money`); JSON support in
-`platform-web` (`com.g33ry.platform.web.json`).
+Module: `platform-core` (`hu.gergoimre.platform.core.money`); JSON support in
+`platform-web` (`hu.gergoimre.platform.web.json`).
 
 ## Why
 
@@ -334,7 +334,7 @@ The amount is a JSON string holding the exact `BigDecimal` text, never a JSON nu
 (a client may parse a number as a binary float, and `0.1 + 0.2` is not `0.3` there).
 The currency is the alphabetic code. The test that pins the shape:
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/json/MoneyJacksonModuleTest.kt#L44-L52 -->
+<!-- include: platform-web/src/test/kotlin/hu/gergoimre/platform/web/json/MoneyJacksonModuleTest.kt#L44-L52 -->
 ```kotlin
     @Test
     fun `round-trips Money inside a DTO, including a null one`() {
@@ -381,7 +381,7 @@ gives `1234.5000`; `Money` equality is by numeric value, so that is equal to `12
 
 With `JdbcClient`, bind the two parts by name and read with `getMoney`:
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/money/MoneyPersistenceTest.kt#L44-L63 -->
+<!-- include: platform-web/src/test/kotlin/hu/gergoimre/platform/web/money/MoneyPersistenceTest.kt#L44-L63 -->
 ```kotlin
     @Test
     fun `JdbcClient named parameters and getMoney round-trip an amount exactly`() {
@@ -405,7 +405,7 @@ With `JdbcClient`, bind the two parts by name and read with `getMoney`:
     }
 ```
 
-`platform-core` has three JDBC helpers in `com.g33ry.platform.core.money`:
+`platform-core` has three JDBC helpers in `hu.gergoimre.platform.core.money`:
 
 - `PreparedStatement.setMoney(amountIndex, currencyIndex, money)` binds both columns
   for positional parameters.

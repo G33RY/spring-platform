@@ -14,7 +14,7 @@ slightly different answers, each with its own bugs, and no shared vocabulary bet
 services.
 
 spring-platform centralizes those answers as four small, independently versioned
-library artifacts, published to GitHub Packages under group `com.g33ry.platform`, so
+library artifacts, published to GitHub Packages under group `hu.gergoimre.platform`, so
 every project depends on the same `AppPrincipal`, the same error shape, the same
 idempotency semantics — without every project being forced into the same *tenancy*
 model, which does genuinely vary project to project.

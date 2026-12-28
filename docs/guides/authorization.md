@@ -1,7 +1,7 @@
 # Authorization
 
-Module: `platform-security` (`com.g33ry.platform.security.authz`,
-`com.g33ry.platform.security.chain`).
+Module: `platform-security` (`hu.gergoimre.platform.security.authz`,
+`hu.gergoimre.platform.security.chain`).
 
 Once a request has an `AppPrincipal` (see [Authentication](authentication.md)), two
 questions remain: does *this endpoint* require a specific authority, and does the
@@ -287,16 +287,16 @@ See [Troubleshooting](../troubleshooting.md) if `/actuator/health` unexpectedly 
 Shipped in `platform-security`'s `testFixtures` — two structural rules you can run
 against your **own** application's compiled classes, the same way the library runs them
 against itself. The real file from
-[`examples/single-tenant`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt)
-— substitute your own package for `com.g33ry.platform.examples.singletenant`:
+[`examples/single-tenant`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/ArchitectureTest.kt)
+— substitute your own package for `hu.gergoimre.platform.examples.singletenant`:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/ArchitectureTest.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.security.test.PlatformSecurityArchRules
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
+import hu.gergoimre.platform.security.test.PlatformSecurityArchRules
 import org.junit.jupiter.api.Test
 
 /** The pattern a consuming project follows: run the published rules over its own classes. */
@@ -304,7 +304,7 @@ class ArchitectureTest {
     private val classes =
         ClassFileImporter()
             .withImportOption(ImportOption.DoNotIncludeTests())
-            .importPackages("com.g33ry.platform.examples.singletenant")
+            .importPackages("hu.gergoimre.platform.examples.singletenant")
 
     @Test
     fun `no JWT type leaks outside an edge package`() {
@@ -328,17 +328,17 @@ implementations under a package segment literally named `edge`, your authorizati
 under `authz`) for these rules to mean anything against your own code:
 
 ```kotlin
-testImplementation(testFixtures("com.g33ry.platform:platform-security:<version>"))
+testImplementation(testFixtures("hu.gergoimre.platform:platform-security:<version>"))
 ```
 
 ## Testing it
 
 `examples/single-tenant`'s `reporting-service` principal holds `app:greeting:read` but
 not `app:orders:charge` (see [`InMemoryPrincipalDirectory`](authentication.md#principaldirectory-you-implement-this))
-— [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt)
+— [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt)
 uses exactly that to prove a valid-but-under-permissioned caller gets `403`:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L95-L108 -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt#L95-L108 -->
 ```kotlin
     @Test
     fun `a caller without the charge authority is forbidden`() {
@@ -356,7 +356,7 @@ uses exactly that to prove a valid-but-under-permissioned caller gets `403`:
     }
 ```
 
-See [`PlatformSecurityIntegrationTest`](../../platform-security/src/test/kotlin/com/g33ry/platform/security/PlatformSecurityIntegrationTest.kt)
+See [`PlatformSecurityIntegrationTest`](../../platform-security/src/test/kotlin/hu/gergoimre/platform/security/PlatformSecurityIntegrationTest.kt)
 for the library's own full-chain test, and [Testing](../testing.md) for the general
 pattern.
 

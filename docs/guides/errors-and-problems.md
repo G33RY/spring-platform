@@ -20,7 +20,7 @@ domain exception cross a module boundary (thrown in `platform-core`, rendered in
 `examples/single-tenant`'s `OrdersController` declares its own error catalogue and
 throws both shapes — a default-derived message, and an overridden one:
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt#L57-L66 -->
+<!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersController.kt#L57-L66 -->
 ```kotlin
 /** This app's own domain error catalogue - see docs/guides/errors-and-problems.md. */
 enum class OrderError(
@@ -43,7 +43,7 @@ the first character is capitalized), which is exactly what `OrderError.NOT_FOUND
 on. `INVALID_AMOUNT` overrides `message` directly on the enum constant, in a per-entry
 class body, when the derived sentence isn't good enough. Both are thrown the same way:
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt#L43-L51 -->
+<!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersController.kt#L43-L51 -->
 ```kotlin
     @GetMapping("/orders/{id}")
     @HasAuthority("app:orders:charge")
@@ -201,9 +201,9 @@ fine.
 ## Testing it
 
 The library's own test of this exact rendering, from
-[`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt):
+[`FrameworkExceptionHandlerTest`](../../platform-web/src/test/kotlin/hu/gergoimre/platform/web/error/FrameworkExceptionHandlerTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/error/FrameworkExceptionHandlerTest.kt#L176-L185 -->
+<!-- include: platform-web/src/test/kotlin/hu/gergoimre/platform/web/error/FrameworkExceptionHandlerTest.kt#L176-L185 -->
 ```kotlin
                     type == FrameworkError.MALFORMED -> "A kérés törzse nem olvasható (${properties["field"]})"
                     else -> null

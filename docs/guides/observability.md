@@ -60,7 +60,7 @@ Enables Micrometer's `@Observed` annotation. The real usage from
 real `orders.charge` `Timer` shows up on the app's `MeterRegistry` after calling the
 endpoint):
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt#L27-L31 -->
+<!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersController.kt#L27-L31 -->
 ```kotlin
     @PostMapping("/orders/{id}/charge")
     @HasAuthority("app:orders:charge")
@@ -91,14 +91,14 @@ the request:
 
 The real contributor from [`examples/multi-tenant`](../../examples/multi-tenant),
 unit-tested in
-[`TenantRequestContextContributorTest`](../../examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/TenantRequestContextContributorTest.kt):
+[`TenantRequestContextContributorTest`](../../examples/multi-tenant/src/test/kotlin/hu/gergoimre/platform/examples/multitenant/TenantRequestContextContributorTest.kt):
 
-<!-- include: examples/multi-tenant/src/main/kotlin/com/g33ry/platform/examples/multitenant/TenantRequestContextContributor.kt -->
+<!-- include: examples/multi-tenant/src/main/kotlin/hu/gergoimre/platform/examples/multitenant/TenantRequestContextContributor.kt -->
 ```kotlin
-package com.g33ry.platform.examples.multitenant
+package hu.gergoimre.platform.examples.multitenant
 
-import com.g33ry.platform.core.security.AppPrincipal
-import com.g33ry.platform.observability.logging.RequestContextContributor
+import hu.gergoimre.platform.core.security.AppPrincipal
+import hu.gergoimre.platform.observability.logging.RequestContextContributor
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -179,7 +179,7 @@ fun `an additional contributor is applied alongside the default`() {
 
 Assert MDC content from inside the downstream filter chain (before the filter's
 `finally` clears it), and assert it's gone afterward — see
-[`RequestContextMdcFilterTest`](../../platform-observability/src/test/kotlin/com/g33ry/platform/observability/logging/RequestContextMdcFilterTest.kt)
+[`RequestContextMdcFilterTest`](../../platform-observability/src/test/kotlin/hu/gergoimre/platform/observability/logging/RequestContextMdcFilterTest.kt)
 for the full pattern, including the exception path.
 
 ## Gotchas

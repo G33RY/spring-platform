@@ -1,6 +1,6 @@
 # ETag / optimistic locking
 
-Module: `platform-web` (`com.g33ry.platform.web.etag`).
+Module: `platform-web` (`hu.gergoimre.platform.web.etag`).
 
 ## Why
 
@@ -13,15 +13,15 @@ concurrency framework.
 
 The real endpoint below is from [`examples/single-tenant`](../../examples/single-tenant)
 — it compiles as part of this repository's own build, and
-[`SettingsControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt)
+[`SettingsControllerTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/SettingsControllerTest.kt)
 exercises both the success and conflict paths against it.
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/SettingsController.kt -->
+<!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/SettingsController.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.security.authz.HasAuthority
-import com.g33ry.platform.web.etag.ETagSupport
+import hu.gergoimre.platform.security.authz.HasAuthority
+import hu.gergoimre.platform.web.etag.ETagSupport
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
@@ -148,9 +148,9 @@ the version you read (checking the affected-row count), not a plain
 ## Testing it
 
 Unit-level, directly against `ETagSupport` — the real test from
-[`ETagSupportTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/etag/ETagSupportTest.kt):
+[`ETagSupportTest`](../../platform-web/src/test/kotlin/hu/gergoimre/platform/web/etag/ETagSupportTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/etag/ETagSupportTest.kt#L67-L77 -->
+<!-- include: platform-web/src/test/kotlin/hu/gergoimre/platform/web/etag/ETagSupportTest.kt#L67-L77 -->
 ```kotlin
     @Test
     fun `a mismatched If-Match header throws ETagMismatchException with the version details`() {
@@ -166,9 +166,9 @@ Unit-level, directly against `ETagSupport` — the real test from
 ```
 
 Full-stack, against the real `SettingsController` above — the real test from
-[`SettingsControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt):
+[`SettingsControllerTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/SettingsControllerTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L66-L81 -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/SettingsControllerTest.kt#L66-L81 -->
 ```kotlin
     @Test
     fun `a write with a stale If-Match is rejected as a version conflict`() {
@@ -190,7 +190,7 @@ Full-stack, against the real `SettingsController` above — the real test from
 
 And the concurrency proof — two threads racing the same valid `If-Match`, exactly one wins:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/SettingsControllerTest.kt#L99-L132 -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/SettingsControllerTest.kt#L99-L132 -->
 ```kotlin
     @Test
     fun `two concurrent writes with the same valid If-Match - only one succeeds`() {

@@ -43,7 +43,7 @@ a non-Spring service. Depend on `platform-core` alone:
 
 ```kotlin
 dependencies {
-    implementation("com.g33ry.platform:platform-core:0.10.1")
+    implementation("hu.gergoimre.platform:platform-core:0.10.1")
 }
 ```
 
@@ -244,7 +244,7 @@ service caller, and that an unprovisioned-but-validly-signed token gets `401` wi
 
 multi-tenant's test is the direct proof of tenant isolation:
 
-<!-- include: examples/multi-tenant/src/test/kotlin/com/g33ry/platform/examples/multitenant/MultiTenantApplicationTest.kt#L30-L44 -->
+<!-- include: examples/multi-tenant/src/test/kotlin/hu/gergoimre/platform/examples/multitenant/MultiTenantApplicationTest.kt#L30-L44 -->
 ```kotlin
     @Test
     fun `an acme caller sees only acme's notes`() {
@@ -282,13 +282,13 @@ docker run -d --name single-tenant-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_
 Identical structure in both examples, importing each one's own package — the real file
 from single-tenant:
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ArchitectureTest.kt -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/ArchitectureTest.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.security.test.PlatformSecurityArchRules
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
+import hu.gergoimre.platform.security.test.PlatformSecurityArchRules
 import org.junit.jupiter.api.Test
 
 /** The pattern a consuming project follows: run the published rules over its own classes. */
@@ -296,7 +296,7 @@ class ArchitectureTest {
     private val classes =
         ClassFileImporter()
             .withImportOption(ImportOption.DoNotIncludeTests())
-            .importPackages("com.g33ry.platform.examples.singletenant")
+            .importPackages("hu.gergoimre.platform.examples.singletenant")
 
     @Test
     fun `no JWT type leaks outside an edge package`() {

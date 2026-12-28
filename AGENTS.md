@@ -30,7 +30,7 @@ updated — or state that none apply, and why — is not done.
 This is enforced mechanically, not left to convention: `scripts/check-docs-current.py`
 (wired into `./gradlew check` as `:checkDocsCurrent`, and into CI) asserts —
 
-- the version in `README.md`'s badge matches every `com.g33ry.platform:<artifact>:X.Y.Z`
+- the version in `README.md`'s badge matches every `hu.gergoimre.platform:<artifact>:X.Y.Z`
   dependency-coordinate mention across `docs/` and `README.md`, and no stale coordinate
   pin of this library survives a version bump;
 - every public top-level Kotlin type declared under a module's `src/main` is named at
@@ -58,7 +58,7 @@ captain's own document and is out of scope for this check and for library PRs ge
   plus `MoneyJacksonModule` (`Money` as `{"amount":"…","currency":"…"}`),
   the `AppPrincipal` argument resolver, the Idempotency-Key filter (`IdempotencyStore`,
   `JdbcIdempotencyStore`), ETag helper. Owns and runs its own `idempotency_keys` schema
-  migration (`com.g33ry.platform.web.schema`, DDL at
+  migration (`hu.gergoimre.platform.web.schema`, DDL at
   `platform-web/src/main/resources/platform/web/schema/`) via an optional embedded
   Flyway instance — see `docs/guides/schema-migrations.md` for
   `platform.web.schema.management` and the sharp edges below.
@@ -70,7 +70,7 @@ captain's own document and is out of scope for this check and for library PRs ge
   only, so a non-web (migrate-only) run boots; method security stays unconditional. Ships
   `PlatformSecurityArchRules` in its `testFixtures`. Owns and runs its own
   `roles`/`role_permissions`/`user_roles` schema migration
-  (`com.g33ry.platform.security.schema`, same design as `platform-web`'s, own
+  (`hu.gergoimre.platform.security.schema`, same design as `platform-web`'s, own
   `platform.security.schema.management` property and history table) via an optional
   embedded Flyway instance.
 - `platform-observability` — the `Clock` bean (`PlatformClockAutoConfiguration`, its own
@@ -97,7 +97,7 @@ captain's own document and is out of scope for this check and for library PRs ge
 - Full gate, same as CI: `./gradlew check` (compiles, detekt, ktlint via spotless, all
   tests), plus the CI-only steps listed in `.github/workflows/ci.yml`.
 - One module: `./gradlew :platform-core:check`.
-- One test class: `./gradlew :platform-core:test --tests "com.g33ry.platform.core.money.MoneyTest"`.
+- One test class: `./gradlew :platform-core:test --tests "hu.gergoimre.platform.core.money.MoneyTest"`.
 - Auto-fix formatting: `./gradlew spotlessApply`.
 - **This host is memory-constrained (5.4 GB RAM, no swap)**: `gradle.properties` caps
   daemon/Kotlin-compiler heap deliberately (see that file for the current numbers:

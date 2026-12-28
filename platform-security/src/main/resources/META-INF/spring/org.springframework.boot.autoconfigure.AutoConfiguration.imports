@@ -1,2 +1,2 @@
-com.g33ry.platform.security.PlatformSecurityAutoConfiguration
-com.g33ry.platform.security.schema.PlatformSecuritySchemaAutoConfiguration
+hu.gergoimre.platform.security.PlatformSecurityAutoConfiguration
+hu.gergoimre.platform.security.schema.PlatformSecuritySchemaAutoConfiguration

@@ -1,6 +1,6 @@
 # Idempotency
 
-Module: `platform-web` (`com.g33ry.platform.web.idempotency`).
+Module: `platform-web` (`hu.gergoimre.platform.web.idempotency`).
 
 ## Why
 
@@ -33,16 +33,16 @@ collides.
 
 ## How
 
-The real endpoint below is from [`examples/single-tenant`](../../examples/single-tenant) — it compiles as part of this repository's own build, and [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt) exercises every case on this page against it.
+The real endpoint below is from [`examples/single-tenant`](../../examples/single-tenant) — it compiles as part of this repository's own build, and [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt) exercises every case on this page against it.
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/OrdersController.kt -->
+<!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersController.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.core.error.ErrorType
-import com.g33ry.platform.core.error.PlatformException
-import com.g33ry.platform.security.authz.HasAuthority
-import com.g33ry.platform.web.idempotency.RequiresIdempotencyKey
+import hu.gergoimre.platform.core.error.ErrorType
+import hu.gergoimre.platform.core.error.PlatformException
+import hu.gergoimre.platform.security.authz.HasAuthority
+import hu.gergoimre.platform.web.idempotency.RequiresIdempotencyKey
 import io.micrometer.observation.annotation.Observed
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -235,9 +235,9 @@ scheduler instead, keep it off and call `IdempotencyKeyPurger(...).purgeExpired(
 ## Testing it
 
 Full-stack tests against the real `OrdersController` above, from
-[`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt):
+[`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L42-L71 -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt#L42-L71 -->
 ```kotlin
     private fun charge(
         orderId: String,
@@ -271,7 +271,7 @@ Full-stack tests against the real `OrdersController` above, from
     }
 ```
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/OrdersControllerTest.kt#L73-L83 -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt#L73-L83 -->
 ```kotlin
     @Test
     fun `the same key with a different body is rejected as a payload mismatch`() {

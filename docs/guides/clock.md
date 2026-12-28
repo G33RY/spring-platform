@@ -99,7 +99,7 @@ class MutableClock(private var delegate: Clock = Clock.systemUTC()) : Clock() {
 ```
 
 ```kotlin
-testImplementation(testFixtures("com.g33ry.platform:platform-observability:<version>"))
+testImplementation(testFixtures("hu.gergoimre.platform:platform-observability:<version>"))
 ```
 
 ```kotlin
@@ -159,8 +159,8 @@ after `fixedAt`/`advance` rather than asserting against real wall-clock time.
 - `withZone(zone)` returns a **new** `MutableClock` wrapping the delegate's zone change —
   it does not mutate the receiver.
 - The exemptions from the clock-discipline gates are by **package**, not by directory:
-  `ClockDisciplineTest` excludes `com.g33ry.platform.observability.time..` (where
-  `PlatformClockAutoConfiguration` lives) and `com.g33ry.platform.observability.test..`
+  `ClockDisciplineTest` excludes `hu.gergoimre.platform.observability.time..` (where
+  `PlatformClockAutoConfiguration` lives) and `hu.gergoimre.platform.observability.test..`
   (`MutableClock`'s default constructor argument and `reset()` legitimately construct a
   real system clock to start from). Neither gate scans test source at all: every
   `ClockDisciplineTest` imports with `DO_NOT_INCLUDE_TESTS`, and detekt's

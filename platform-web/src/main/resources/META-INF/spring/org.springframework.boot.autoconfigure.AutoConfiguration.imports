@@ -1,2 +1,2 @@
-com.g33ry.platform.web.PlatformWebAutoConfiguration
-com.g33ry.platform.web.schema.PlatformWebSchemaAutoConfiguration
+hu.gergoimre.platform.web.PlatformWebAutoConfiguration
+hu.gergoimre.platform.web.schema.PlatformWebSchemaAutoConfiguration

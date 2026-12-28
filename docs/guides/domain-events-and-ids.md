@@ -1,6 +1,6 @@
 # Domain events and ids
 
-Module: `platform-core` (`com.g33ry.platform.core.event`, `com.g33ry.platform.core.id`).
+Module: `platform-core` (`hu.gergoimre.platform.core.event`, `hu.gergoimre.platform.core.id`).
 
 ## Why
 
@@ -14,15 +14,15 @@ type without runtime cost.
 ### How
 
 A real, compiling implementation from
-[`examples/single-tenant`](../../examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/ChargeCompleted.kt)
+[`examples/single-tenant`](../../examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/ChargeCompleted.kt)
 — not wired to a publisher (this example has no broker/outbox), but a genuine
 `DomainEvent`:
 
-<!-- include: examples/single-tenant/src/main/kotlin/com/g33ry/platform/examples/singletenant/ChargeCompleted.kt -->
+<!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/ChargeCompleted.kt -->
 ```kotlin
-package com.g33ry.platform.examples.singletenant
+package hu.gergoimre.platform.examples.singletenant
 
-import com.g33ry.platform.core.event.DomainEvent
+import hu.gergoimre.platform.core.event.DomainEvent
 import java.time.Instant
 import java.util.UUID
 
@@ -68,9 +68,9 @@ call site, in *your* code, since `DomainEvent` itself has no constructor to inje
 
 Use [`MutableClock`](clock.md) to assert `occurredAt` deterministically — the real test
 from
-[`ChargeCompletedTest`](../../examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ChargeCompletedTest.kt):
+[`ChargeCompletedTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/ChargeCompletedTest.kt):
 
-<!-- include: examples/single-tenant/src/test/kotlin/com/g33ry/platform/examples/singletenant/ChargeCompletedTest.kt#L11-L19 -->
+<!-- include: examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/ChargeCompletedTest.kt#L11-L19 -->
 ```kotlin
     @Test
     fun `occurredAt comes from the injected clock`() {

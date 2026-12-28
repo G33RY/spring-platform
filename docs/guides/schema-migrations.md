@@ -143,9 +143,9 @@ do.
 
 ## Testing it
 
-The real test, from [`PlatformWebSchemaInitializerTest`](../../platform-web/src/test/kotlin/com/g33ry/platform/web/schema/PlatformWebSchemaInitializerTest.kt):
+The real test, from [`PlatformWebSchemaInitializerTest`](../../platform-web/src/test/kotlin/hu/gergoimre/platform/web/schema/PlatformWebSchemaInitializerTest.kt):
 
-<!-- include: platform-web/src/test/kotlin/com/g33ry/platform/web/schema/PlatformWebSchemaInitializerTest.kt#L35-L43 -->
+<!-- include: platform-web/src/test/kotlin/hu/gergoimre/platform/web/schema/PlatformWebSchemaInitializerTest.kt#L35-L43 -->
 ```kotlin
     @Test
     fun `validate on a fresh schema fails boot naming the property when a migration is pending`() {

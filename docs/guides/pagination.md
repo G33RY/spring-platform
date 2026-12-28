@@ -1,6 +1,6 @@
 # Keyset pagination (`Cursor` / `CursorCodec`)
 
-Module: `platform-core` (`com.g33ry.platform.core.paging`).
+Module: `platform-core` (`hu.gergoimre.platform.core.paging`).
 
 ## Why
 

@@ -1,5 +1,5 @@
 allprojects {
-    group = "com.g33ry.platform"
+    group = "hu.gergoimre.platform"
     version = providers.gradleProperty("releaseVersion").orNull ?: "0.0.0-SNAPSHOT"
 }
 

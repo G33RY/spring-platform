@@ -37,10 +37,10 @@ already has `GITHUB_TOKEN`).
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("com.g33ry.platform:platform-core:0.10.1")
-    implementation("com.g33ry.platform:platform-web:0.10.1")
-    implementation("com.g33ry.platform:platform-security:0.10.1")
-    implementation("com.g33ry.platform:platform-observability:0.10.1")
+    implementation("hu.gergoimre.platform:platform-core:0.10.1")
+    implementation("hu.gergoimre.platform:platform-web:0.10.1")
+    implementation("hu.gergoimre.platform:platform-security:0.10.1")
+    implementation("hu.gergoimre.platform:platform-observability:0.10.1")
 
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")

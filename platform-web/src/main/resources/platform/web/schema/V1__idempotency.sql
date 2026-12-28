@@ -1,5 +1,5 @@
--- Backs com.g33ry.platform.web.idempotency.JdbcIdempotencyStore.
--- Run automatically by com.g33ry.platform.web.schema.PlatformWebSchemaInitializer
+-- Backs hu.gergoimre.platform.web.idempotency.JdbcIdempotencyStore.
+-- Run automatically by hu.gergoimre.platform.web.schema.PlatformWebSchemaInitializer
 -- (see platform.web.schema.management in README) - nothing to copy.
 -- Schema files are immutable once released: a future change ships as V2__..., never an
 -- edit to this file.

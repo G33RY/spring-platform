@@ -17,10 +17,10 @@ Requires Java 25, Spring Boot 4.2.x and Kotlin 2.5 or newer. Add the modules you
 
 ```kotlin
 dependencies {
-    implementation("com.g33ry.platform:platform-core:0.10.1")
-    implementation("com.g33ry.platform:platform-web:0.10.1")
-    implementation("com.g33ry.platform:platform-security:0.10.1")
-    implementation("com.g33ry.platform:platform-observability:0.10.1")
+    implementation("hu.gergoimre.platform:platform-core:0.10.1")
+    implementation("hu.gergoimre.platform:platform-web:0.10.1")
+    implementation("hu.gergoimre.platform:platform-security:0.10.1")
+    implementation("hu.gergoimre.platform:platform-observability:0.10.1")
 }
 ```
 
@@ -131,7 +131,7 @@ test against a Testcontainers-managed one. Full walkthrough of both:
 
 ## Consume from GitHub Packages
 
-Every module publishes independently under group `com.g33ry.platform` on tagged
+Every module publishes independently under group `hu.gergoimre.platform` on tagged
 releases (`v*` — see [`.github/workflows/publish.yml`](.github/workflows/publish.yml)).
 There is no BOM: pin each module's version directly.
 
