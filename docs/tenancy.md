@@ -110,16 +110,18 @@ The trailing `true` makes this **transaction-local** (`set_config`'s equivalent 
 `SET LOCAL`, which cannot itself take a bind parameter). That has a direct
 consequence, and it is a hard rule, not hygiene:
 
+> [!WARNING]
 > **Every tenant-scoped database access must run inside an explicit transaction** —
 > `@Transactional(readOnly = true)` on a read is load-bearing here, not decoration.
 > Outside an explicit transaction, `set_config` and the query that follows it are two
 > separate implicit transactions, so Postgres discards the setting before the query
-> runs, and the query fails immediately (`unrecognized configuration parameter` the
-> first time nothing has ever set it on that connection, `invalid input syntax for
-> type uuid: ""` if a *previous* transaction on the same pooled connection had set and
-> then released it). Both are the correct, loud failure this design wants — a read
-> that forgets the annotation breaks at the first tenant-scoped statement, not
-> silently.
+> runs, and the query fails immediately.
+>
+> It fails with `unrecognized configuration parameter` the first time nothing has ever
+> set it on that connection, and with `invalid input syntax for type uuid: ""` if a
+> *previous* transaction on the same pooled connection had set and then released it.
+> Both are the correct, loud failure this design wants — a read that forgets the
+> annotation breaks at the first tenant-scoped statement, not silently.
 >
 > **Do not "fix" that failure by switching to `is_local => false` (session scope).**
 > Session scope does persist across statements — which is exactly why it is wrong: on

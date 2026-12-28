@@ -14,6 +14,7 @@ validation:
   anchors: warn
 
 hooks:
+  - scripts/mkdocs_github_alerts.py
   - scripts/mkdocs_github_links.py
 
 extra_css:

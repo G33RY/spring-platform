@@ -48,6 +48,10 @@ jobs:
       - name: Verify docs are current
         run: python3 scripts/check-docs-current.py
 
+      # The site shows GitHub alerts (> [!NOTE] ...) as boxes; see scripts/mkdocs_github_alerts.py.
+      - name: Test the docs callout hook
+        run: python3 scripts/test_mkdocs_github_alerts.py
+
       # Publishes exactly what publish.yml would upload, signed with a throwaway key made
       # for this run, into build/staging-repo, and checks it against Central's
       # requirements. The version is the one examples/invoicing consumes.

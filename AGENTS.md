@@ -139,6 +139,11 @@ captain's own document and is out of scope for this check and for library PRs ge
   `python3 scripts/verify_doc_includes.py` (also run in CI) fails if the fenced content
   drifts from the cited source — when you change a file a doc excerpt cites, either the
   excerpt or the line-range in its marker needs updating too.
+- **Doc callouts**: write notes and warnings in `docs/` as top-level GitHub alerts
+  (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`); the
+  `scripts/mkdocs_github_alerts.py` hook shows them as boxes on the site (test:
+  `python3 scripts/test_mkdocs_github_alerts.py`). Never put one inside a list or table,
+  or around an include-marked code sample: the marker must sit directly before its fence.
 
 ## The clock rule
 
