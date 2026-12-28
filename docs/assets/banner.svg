@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">spring-platform</title>
+  <desc id="desc">The foundation for production Kotlin and Spring Boot backends: four layered modules, core, observability, web and security.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1026"/>
+      <stop offset="0.55" stop-color="#151A3F"/>
+      <stop offset="1" stop-color="#231A4F"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#FFFFFF" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="glow" cx="0.78" cy="0.55" r="0.45">
+      <stop offset="0" stop-color="#7F52FF" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#7F52FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8BD35A"/><stop offset="1" stop-color="#4E9A2A"/>
+    </linearGradient>
+    <linearGradient id="obs" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4FD1C5"/><stop offset="1" stop-color="#1F8A84"/>
+    </linearGradient>
+    <linearGradient id="web" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A585FF"/><stop offset="1" stop-color="#6A3DF0"/>
+    </linearGradient>
+    <linearGradient id="sec" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFB25B"/><stop offset="1" stop-color="#E8590C"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="320" fill="url(#bg)"/>
+  <rect width="1280" height="320" fill="url(#grid)"/>
+  <rect width="1280" height="320" fill="url(#glow)"/>
+
+  <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="72" y="146" font-size="66" font-weight="800" fill="#FFFFFF" letter-spacing="-1.5">spring-platform</text>
+    <text x="74" y="196" font-size="24" fill="#C3C9E8">The foundation for production Kotlin + Spring Boot backends</text>
+    <g font-size="15" font-weight="600" letter-spacing="0.3">
+      <rect x="74" y="226" width="78" height="30" rx="15" fill="#7F52FF" fill-opacity="0.18" stroke="#A585FF" stroke-opacity="0.6"/>
+      <text x="113" y="246" text-anchor="middle" fill="#D9CCFF">Kotlin</text>
+      <rect x="162" y="226" width="132" height="30" rx="15" fill="#6DB33F" fill-opacity="0.18" stroke="#8BD35A" stroke-opacity="0.6"/>
+      <text x="228" y="246" text-anchor="middle" fill="#D4F2C0">Spring Boot 4</text>
+      <rect x="304" y="226" width="96" height="30" rx="15" fill="#4FD1C5" fill-opacity="0.15" stroke="#4FD1C5" stroke-opacity="0.6"/>
+      <text x="352" y="246" text-anchor="middle" fill="#C8F4EF">Java 21+</text>
+      <rect x="410" y="226" width="124" height="30" rx="15" fill="#FFB25B" fill-opacity="0.15" stroke="#FFB25B" stroke-opacity="0.6"/>
+      <text x="472" y="246" text-anchor="middle" fill="#FFE2C2">Maven Central</text>
+    </g>
+  </g>
+
+  <!-- Four stacked modules, drawn bottom (the foundation) to top. -->
+  <g stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1">
+    <g>
+      <polygon points="890,248 1000,292 1000,306 890,262" fill="#2E6B19"/>
+      <polygon points="1000,292 1110,248 1110,262 1000,306" fill="#3D8521"/>
+      <polygon points="890,248 1000,204 1110,248 1000,292" fill="url(#core)" fill-opacity="0.92"/>
+    </g>
+    <g>
+      <polygon points="890,202 1000,246 1000,260 890,216" fill="#135A56"/>
+      <polygon points="1000,246 1110,202 1110,216 1000,260" fill="#1A716C"/>
+      <polygon points="890,202 1000,158 1110,202 1000,246" fill="url(#obs)" fill-opacity="0.9"/>
+    </g>
+    <g>
+      <polygon points="890,156 1000,200 1000,214 890,170" fill="#4223A8"/>
+      <polygon points="1000,200 1110,156 1110,170 1000,214" fill="#5330C8"/>
+      <polygon points="890,156 1000,112 1110,156 1000,200" fill="url(#web)" fill-opacity="0.9"/>
+    </g>
+    <g>
+      <polygon points="890,110 1000,154 1000,168 890,124" fill="#A63F08"/>
+      <polygon points="1000,154 1110,110 1110,124 1000,168" fill="#C94C0A"/>
+      <polygon points="890,110 1000,66 1110,110 1000,154" fill="url(#sec)" fill-opacity="0.92"/>
+    </g>
+  </g>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#E4E7F5">
+    <g stroke="#FFFFFF" stroke-opacity="0.35">
+      <line x1="1110" y1="117" x2="1138" y2="117"/>
+      <line x1="1110" y1="163" x2="1138" y2="163"/>
+      <line x1="1110" y1="209" x2="1138" y2="209"/>
+      <line x1="1110" y1="255" x2="1138" y2="255"/>
+    </g>
+    <text x="1146" y="122">security</text>
+    <text x="1146" y="168">web</text>
+    <text x="1146" y="214">observability</text>
+    <text x="1146" y="260">core</text>
+  </g>
+</svg>
