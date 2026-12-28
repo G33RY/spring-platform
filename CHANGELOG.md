@@ -38,6 +38,9 @@ once the first tagged release ships.
 
 ### Fixed
 
+- A `401` from platform-security's filter chain carries `WWW-Authenticate: Bearer`, as
+  RFC 6750 asks. It has no `error` parameter, so a missing token, a bad one and a caller
+  who is not provisioned still look the same.
 - **Security, breaking**: `CursorCodec` refuses a current or previous key shorter than 32
   bytes with an `IllegalArgumentException` naming the key and its length. Before, any
   length was accepted: short keys made cursors easier to forge, and an empty key failed

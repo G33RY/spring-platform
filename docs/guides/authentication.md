@@ -406,6 +406,7 @@ every other error:
 ```json
 HTTP/1.1 401 Unauthorized
 Content-Type: application/problem+json
+WWW-Authenticate: Bearer
 { "code": "auth.unauthorized", "detail": "Unauthorized", "timestamp": "..." }
 ```
 
@@ -416,7 +417,9 @@ Content-Type: application/problem+json
 ```
 
 `401` covers: no token, invalid signature/issuer/audience, and "authenticated but not
-provisioned." `403` covers: valid, provisioned, but missing the required authority (see
+provisioned." Every 401 from the filter chain carries the challenge RFC 6750 asks for,
+`WWW-Authenticate: Bearer`, with no `error` parameter, so the three cases still look the
+same to a caller. `403` covers: valid, provisioned, but missing the required authority (see
 [Authorization](authorization.md)).
 
 ## Testing it

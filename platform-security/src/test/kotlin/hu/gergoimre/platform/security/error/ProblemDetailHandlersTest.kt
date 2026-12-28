@@ -55,6 +55,16 @@ class ProblemDetailHandlersTest {
     }
 
     @Test
+    fun `the 401 entry point challenges for a bearer token, with no error details`() {
+        val response = MockHttpServletResponse()
+
+        ProblemDetailAuthEntryPoint(problems, objectMapper)
+            .commence(MockHttpServletRequest(), response, BadCredentialsException("bad token"))
+
+        assertThat(response.getHeaders("WWW-Authenticate")).containsExactly("Bearer")
+    }
+
+    @Test
     fun `the 403 handler writes a localized UTF-8 problem`() {
         val response = MockHttpServletResponse()
 

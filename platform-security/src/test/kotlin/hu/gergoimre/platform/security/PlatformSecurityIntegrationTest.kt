@@ -25,6 +25,7 @@ import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
@@ -109,6 +110,18 @@ class PlatformSecurityIntegrationTest {
     @Test
     fun `a request with no token is rejected`() {
         mockMvc.perform(get("/api/open")).andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `a 401 challenges for a bearer token the same way with no token and with a bad one`() {
+        mockMvc
+            .perform(get("/api/open"))
+            .andExpect(status().isUnauthorized)
+            .andExpect(header().stringValues(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+        mockMvc
+            .perform(get("/api/open").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
+            .andExpect(status().isUnauthorized)
+            .andExpect(header().stringValues(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
     }
 
     @Test
