@@ -262,7 +262,7 @@ store.begin(
 ```kotlin
 assertThat(Money(BigDecimal("1.10"), CurrencyCode.USD)).isEqualTo(Money(BigDecimal("1.1"), CurrencyCode.USD))
 
-val codec = CursorCodec(currentKey = "test-key".toByteArray())
+val codec = CursorCodec(currentKey = ByteArray(32) { it.toByte() }) // any 32+ bytes in a test
 val cursor = codec.encode(mapOf("id" to "42"))
 assertThat(codec.decode(cursor)).isEqualTo(mapOf("id" to "42"))
 ```

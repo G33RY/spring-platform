@@ -164,7 +164,7 @@ private class ExceptionThrowingController {
 
     @GetMapping("/cursor")
     fun cursor(): String {
-        CursorCodec("signing-key".toByteArray()).decode(Cursor("tampered"))
+        CursorCodec(ByteArray(32)).decode(Cursor("tampered"))
         return "unreachable"
     }
 }

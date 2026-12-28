@@ -6,8 +6,8 @@ import org.junit.jupiter.api.Test
 import java.nio.charset.StandardCharsets.UTF_8
 
 class CursorCodecTest {
-    private val key = "current-signing-key".toByteArray(UTF_8)
-    private val previousKey = "retired-signing-key".toByteArray(UTF_8)
+    private val key = "current-signing-key-of-32-bytes!".toByteArray(UTF_8)
+    private val previousKey = "retired-signing-key-of-32-bytes!".toByteArray(UTF_8)
     private val codec = CursorCodec(currentKey = key)
 
     @Test
@@ -60,7 +60,7 @@ class CursorCodecTest {
     @Test
     fun `decoding with a codec that does not know the signing key fails`() {
         val cursor = codec.encode(mapOf("id" to "1"))
-        val strangerCodec = CursorCodec(currentKey = "some-other-key".toByteArray(UTF_8))
+        val strangerCodec = CursorCodec(currentKey = "some-other-signing-key-32-bytes!".toByteArray(UTF_8))
 
         assertThatThrownBy { strangerCodec.decode(cursor) }.isInstanceOf(InvalidCursorException::class.java)
     }
@@ -93,5 +93,35 @@ class CursorCodecTest {
         val afterFullRotation = CursorCodec(currentKey = key)
 
         assertThatThrownBy { afterFullRotation.decode(cursor) }.isInstanceOf(InvalidCursorException::class.java)
+    }
+
+    @Test
+    fun `a 32-byte key is accepted`() {
+        val codec = CursorCodec(currentKey = ByteArray(32) { 7 }, previousKeys = listOf(ByteArray(32) { 9 }))
+
+        assertThat(codec.decode(codec.encode(mapOf("id" to "1")))).containsEntry("id", "1")
+    }
+
+    @Test
+    fun `a current key shorter than 32 bytes is refused, naming its length`() {
+        assertThatThrownBy { CursorCodec(currentKey = ByteArray(31)) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("at least 32 bytes")
+            .hasMessageContaining("31")
+    }
+
+    @Test
+    fun `an empty current key is refused`() {
+        assertThatThrownBy { CursorCodec(currentKey = ByteArray(0)) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("at least 32 bytes")
+    }
+
+    @Test
+    fun `a previous key shorter than 32 bytes is refused`() {
+        assertThatThrownBy { CursorCodec(currentKey = key, previousKeys = listOf(key, ByteArray(16))) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("at least 32 bytes")
+            .hasMessageContaining("16")
     }
 }

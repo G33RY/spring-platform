@@ -33,13 +33,19 @@ Treat `Cursor` as opaque.
 ## Configuration
 
 `CursorCodec` is constructed directly, not auto-configured — supply your own signing
-key (a `ByteArray`, e.g. from a secret manager or configuration property you control):
+key (a `ByteArray`, e.g. from a secret manager or configuration property you control).
+Every key, current and previous, must be **at least 32 bytes** of random data; a shorter
+or empty one throws `IllegalArgumentException` when the codec is built, naming the key
+and its length. Generate one with `openssl rand -base64 32` and decode it:
 
 ```kotlin
 @Bean
 fun cursorCodec(@Value("\${app.pagination.signing-key}") key: String): CursorCodec =
-    CursorCodec(currentKey = key.toByteArray(Charsets.UTF_8))
+    CursorCodec(currentKey = Base64.getDecoder().decode(key))
 ```
+
+[`examples/invoicing`](../../examples/invoicing) does the same with key rotation and a
+startup error that names its own property.
 
 ### Key rotation
 
@@ -71,6 +77,12 @@ a raw exception type:
 Because `InvalidCursorException` is a `PlatformException`, [`FrameworkExceptionHandler`](errors-and-problems.md)
 renders it as `400` automatically — no special handling needed in your controller.
 
+**A cursor is bound to nothing but the key.** It carries no caller, no endpoint and no
+expiry: a client can share it, replay it as often as it likes, and send it to any
+endpoint whose codec uses the same key. The signature only proves your server issued
+it. If a cursor must be tied to a user, a query or a time, put that in the values you
+encode and check it after `decode` (or use a different key per endpoint).
+
 There is **no expiry mechanism** in `CursorCodec` itself — "malformed or expired" in its
 KDoc is describing how you might use `InvalidCursorException` for a cursor your own code
 has separately decided is too old (e.g. by embedding a timestamp in the payload and
@@ -79,7 +91,7 @@ checking it yourself), not a feature the codec implements.
 ## Testing it
 
 ```kotlin
-val codec = CursorCodec(currentKey = "test-key".toByteArray())
+val codec = CursorCodec(currentKey = ByteArray(32) { it.toByte() }) // any 32+ bytes in a test
 val cursor = codec.encode(mapOf("id" to "42"))
 assertThat(codec.decode(cursor)).isEqualTo(mapOf("id" to "42"))
 

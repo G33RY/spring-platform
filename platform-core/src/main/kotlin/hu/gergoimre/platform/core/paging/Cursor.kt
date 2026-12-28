@@ -12,6 +12,7 @@ import javax.crypto.spec.SecretKeySpec
 
 private const val ALGORITHM = "HmacSHA256"
 private const val HTTP_BAD_REQUEST = 400
+private const val MIN_KEY_BYTES = 32
 private val ENCODER: Base64.Encoder = Base64.getUrlEncoder().withoutPadding()
 private val DECODER: Base64.Decoder = Base64.getUrlDecoder()
 
@@ -59,11 +60,29 @@ class InvalidCursorException(
  * old one into `previousKeys`) without invalidating cursors already handed out to
  * clients. [encode] always signs with [currentKey] only — once every in-flight cursor
  * has had time to expire, drop the retired key from `previousKeys`.
+ *
+ * Every key must be at least 32 bytes (HMAC-SHA256's own output size), random, and
+ * secret; a shorter one is an [IllegalArgumentException] here, at construction.
+ *
+ * A cursor carries no caller, endpoint or expiry: any client holding one can replay it,
+ * on any endpoint that uses the same key, for as long as the key is known. Put what must
+ * be bound into [encode]'s values and check it after [decode].
  */
 class CursorCodec(
     private val currentKey: ByteArray,
     private val previousKeys: List<ByteArray> = emptyList(),
 ) {
+    init {
+        require(currentKey.size >= MIN_KEY_BYTES) {
+            "CursorCodec currentKey must be at least $MIN_KEY_BYTES bytes, got ${currentKey.size}"
+        }
+        previousKeys.forEachIndexed { index, key ->
+            require(key.size >= MIN_KEY_BYTES) {
+                "CursorCodec previousKeys[$index] must be at least $MIN_KEY_BYTES bytes, got ${key.size}"
+            }
+        }
+    }
+
     /** Signs [values] with [currentKey] into an opaque [Cursor]. */
     fun encode(values: Map<String, String>): Cursor {
         val payload = serialize(values)

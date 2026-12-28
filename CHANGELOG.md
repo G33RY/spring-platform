@@ -38,6 +38,11 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security, breaking**: `CursorCodec` refuses a current or previous key shorter than 32
+  bytes with an `IllegalArgumentException` naming the key and its length. Before, any
+  length was accepted: short keys made cursors easier to forge, and an empty key failed
+  only on first use, as a `500`. The pagination guide now also says a cursor is bound to
+  nothing but the key: no caller, endpoint or expiry.
 - Documentation: Actuator's allow-listed endpoints (`prometheus` included) are public on
   the application's own port unless `management.server.port` is set; how to lock the
   origin to Cloudflare; that `principal.subject` in every log line is usually an email
