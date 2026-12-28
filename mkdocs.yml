@@ -97,6 +97,7 @@ nav:
           - Local development: guides/auth-local.md
       - Permissions:
           - Protect endpoints with permissions: guides/authorization.md
+          - Configure the filter chains: guides/security-chains.md
       - Requests:
           - Page through results: guides/pagination.md
           - Make a POST safe to retry: guides/idempotency.md

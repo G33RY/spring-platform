@@ -32,7 +32,7 @@ for every `platform.security.access.*` property.
 > reads — but the Access edge does: it validates the cookie and adds the header to every
 > request that carries it, including one a foreign page makes the browser send. That is
 > why the API chain runs a same-origin check by default on this edge (see
-> [Authorization](authorization.md#cross-site-requests)).
+> [Configure the filter chains](security-chains.md#cross-site-requests)).
 
 ## Make Cloudflare the only way in
 
@@ -77,5 +77,5 @@ doesn't know, all get the same `401` (`auth.unauthorized`): see
   this edge calls, and test it.
 - [Cloudflare Access + Google mobile](auth-composite.md): add a mobile app on the same
   deployment.
-- [Authorization: cross-site requests](authorization.md#cross-site-requests): the same-origin
+- [Configure the filter chains](security-chains.md#cross-site-requests): the same-origin
   check this edge turns on.

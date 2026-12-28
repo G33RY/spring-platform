@@ -75,5 +75,5 @@ your `PrincipalDirectory` doesn't know all get the same `401` (`auth.unauthorize
   this edge calls, and test it.
 - [Replace an auto-configured bean](overriding-beans.md): supply your own
   `principalConverter`.
-- [Authorization: API paths and an SPA chain](authorization.md#api-paths-and-an-spa-chain):
+- [Configure the filter chains](security-chains.md#api-paths-and-an-spa-chain):
   serve the SPA from the same application.

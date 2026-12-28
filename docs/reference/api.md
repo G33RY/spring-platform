@@ -420,7 +420,7 @@ The API chain's cross-site check, added after the CORS filter when
 `trustedOrigins` is `platform.security.cors.allowed-origins` as the API chain's
 `CorsConfiguration` parsed it (one origin per element): when it holds a usable origin, it
 is also the only reference for a request without `Sec-Fetch-Site`, never the `Host` header.
-See [Authorization](../guides/authorization.md#cross-site-requests).
+See [Configure the filter chains](../guides/security-chains.md#cross-site-requests).
 
 ### `hu.gergoimre.platform.security.edge`
 

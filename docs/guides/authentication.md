@@ -228,7 +228,7 @@ setup: [`examples/single-tenant`](../../examples/single-tenant) — see
   unknown caller"; check your own logs/directory instead.
 - CORS is API-chain-wide, not per-endpoint — see
   [`platform.security.cors.*`](../reference/configuration.md#platformsecurity-platform-security)
-  and [Authorization](authorization.md#cors) for the full property table.
+  and [Configure the filter chains](security-chains.md#cors) for the full property table.
 - The local edge's committed key is checked into source control on purpose (it protects
   nothing) — never point `platform.security.edge=local` at a real deployment; the
   profile guard exists specifically to make that mistake loud.

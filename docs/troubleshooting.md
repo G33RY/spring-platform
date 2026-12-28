@@ -45,7 +45,7 @@ platform-security.
 application's own `SecurityFilterChain` beans matches every request: there is none, or
 each has its own `securityMatcher(...)`.
 **Fix**: declare a chain without `securityMatcher(...)` for the remaining paths (see
-[Authorization](guides/authorization.md#api-paths-and-an-spa-chain)), or remove
+[Configure the filter chains](guides/security-chains.md#api-paths-and-an-spa-chain)), or remove
 `path-patterns` so the API chain covers every request.
 
 ### `platform.security.access.team-domain is required when platform.security.edge=cloudflare`

@@ -201,7 +201,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/greeting
 | `401` on every request, even with a token | Your directory returns `null` for this caller | Confirm the email/client id matches what your directory provisions. |
 | Boot fails: `platform-web schema has 1 pending migration(s)... ` | `platform.web.schema.management` defaulted to `validate` against a fresh database | Set `management: migrate` for first boot (or run it as a separate migrate-as-job step). |
 | `Idempotency-Key` header seemingly ignored | No `IdempotencyStore` bean (the default `JdbcIdempotencyStore` needs a `JdbcTemplate`, i.e. `spring.datasource.*` configured), or `platform.web.idempotency.enabled=false` | The filter registers only when an `IdempotencyStore` bean exists and idempotency is enabled (default `true`) — check for the `idempotencyKeyFilter` bean. |
-| `/actuator/health` returns `401` | `platform.security.management.permitted-endpoints` was set to an empty list | An empty list denies *everything*, including the default probes — see [Authorization](guides/authorization.md#management-port). |
+| `/actuator/health` returns `401` | `platform.security.management.permitted-endpoints` was set to an empty list | An empty list denies *everything*, including the default probes — see [Configure the filter chains](guides/security-chains.md#management-port). |
 
 More in [Troubleshooting](troubleshooting.md) and [FAQ](faq.md).
 
