@@ -249,7 +249,7 @@ in-progress/expired-row scenario:
 
 ```kotlin
 store.begin(
-    IdempotencyScope(key = "key-4", principalSubject = "anonymous", endpoint = "com.acme.OrdersController#charge"),
+    IdempotencyScope(key = "key-4", principalSubject = "human:alice@example.com", endpoint = "com.acme.OrdersController#charge"),
     requestHash = "some-hash",
     now = clock.instant(),
     ttl = Duration.ofHours(24),

@@ -13,6 +13,16 @@ enum class IdempotencyError(
         400,
         "The Idempotency-Key header is required for this request",
     ),
+    KEY_TOO_LONG(
+        "request.idempotency_key_too_long",
+        400,
+        "The Idempotency-Key header must be at most 255 characters",
+    ),
+    PAYLOAD_TOO_LARGE(
+        "request.idempotency_payload_too_large",
+        413,
+        "The request body is larger than this server accepts for an Idempotency-Key request",
+    ),
     IN_PROGRESS(
         "request.idempotency_in_progress",
         409,

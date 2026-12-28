@@ -27,6 +27,7 @@ Source: `PlatformWebProperties`.
 | --- | --- | --- | --- |
 | `platform.web.idempotency.enabled` | `Boolean` | `true` | Registers the `Idempotency-Key` filter. `false` disables the filter bean entirely (no dedupe/replay at all, even on `@RequiresIdempotencyKey` endpoints). |
 | `platform.web.idempotency.ttl` | `Duration` | `PT24H` (24 hours) | How long a completed idempotency record may still be replayed/matched before a retry with the same key starts fresh. Spring's standard `Duration` syntax (`PT24H`, `24h`, `86400s`, ...). |
+| `platform.web.idempotency.max-body-size` | `DataSize` | `1MB` | The largest body a keyed, non-multipart request may carry; a larger one is answered `413` (`request.idempotency_payload_too_large`) before it is read into memory. Must be positive. Spring's `DataSize` syntax (`512KB`, `1MB`, ...). |
 | `platform.web.idempotency.purge.enabled` | `Boolean` | `false` | Registers `IdempotencyKeyPurger`, which deletes expired `idempotency_keys` rows on a schedule. Off: an expired row is deleted only when its exact scope is used again. Backed by the `Purge` nested properties class. See [Idempotency](../guides/idempotency.md#purging-expired-keys). |
 | `platform.web.idempotency.purge.retention` | `Duration` | `0s` | How long a row is kept after `expires_at` before the purge deletes it. Must not be negative. |
 | `platform.web.idempotency.purge.interval` | `Duration` | `1h` | Delay between the end of one purge run and the start of the next; the first run starts with the application. Must be positive. |

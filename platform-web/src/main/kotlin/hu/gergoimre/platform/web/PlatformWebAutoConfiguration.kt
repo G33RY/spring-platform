@@ -145,5 +145,5 @@ class PlatformWebAutoConfiguration {
         properties: PlatformWebProperties,
         problems: Problems,
         objectMapper: JsonMapper,
-    ): Filter = IdempotencyKeyFilter(store, handlerMapping, clock, properties.idempotency.ttl, problems, objectMapper)
+    ): Filter = IdempotencyKeyFilter(store, handlerMapping, clock, properties.idempotency, problems, objectMapper)
 }

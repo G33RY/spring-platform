@@ -356,7 +356,7 @@ sealed interface IdempotencyBeginResult {
     data object InProgress : IdempotencyBeginResult
     data class Completed(val requestHash: String, val response: StoredResponse) : IdempotencyBeginResult
 }
-enum class IdempotencyError : ErrorType { KEY_REQUIRED, IN_PROGRESS, PAYLOAD_MISMATCH } // the filter's 400/409/422 problems
+enum class IdempotencyError : ErrorType { KEY_REQUIRED, KEY_TOO_LONG, PAYLOAD_TOO_LARGE, IN_PROGRESS, PAYLOAD_MISMATCH } // the filter's 400/400/413/409/422 problems
 class IdempotencyKeyPurger(jdbcTemplate: JdbcTemplate, clock: Clock, retention: Duration, interval: Duration) : SmartLifecycle {
     fun purgeExpired(): Int // one run now: deletes rows expired for `retention`, returns the count
 }

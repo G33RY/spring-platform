@@ -2,6 +2,7 @@ package hu.gergoimre.platform.web
 
 import hu.gergoimre.platform.web.schema.SchemaManagement
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.util.unit.DataSize
 import java.time.Duration
 
 /** Typed configuration for platform-web, under `platform.web.*`. */
@@ -16,10 +17,21 @@ data class PlatformWebProperties(
         val enabled: Boolean = true,
         /** How long a completed idempotency record is kept before it may be reused for a new request. */
         val ttl: Duration = Duration.ofHours(DEFAULT_TTL_HOURS),
+        /**
+         * The largest request body a keyed, non-multipart request may carry; a larger one
+         * is answered `413` before it is read into memory. Multipart parts are streamed and
+         * bounded by `spring.servlet.multipart.*` instead.
+         */
+        val maxBodySize: DataSize = DataSize.ofMegabytes(DEFAULT_MAX_BODY_MEGABYTES),
         val purge: Purge = Purge(),
     ) {
+        init {
+            require(maxBodySize.toBytes() > 0) { "platform.web.idempotency.max-body-size must be positive" }
+        }
+
         private companion object {
             const val DEFAULT_TTL_HOURS = 24L
+            const val DEFAULT_MAX_BODY_MEGABYTES = 1L
         }
     }
 

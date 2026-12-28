@@ -1,14 +1,19 @@
 package hu.gergoimre.platform.web.idempotency
 
+import hu.gergoimre.platform.core.security.AppPrincipal
+import hu.gergoimre.platform.core.security.PrincipalKind
 import hu.gergoimre.platform.observability.test.MutableClock
+import hu.gergoimre.platform.web.PlatformWebProperties
 import hu.gergoimre.platform.web.error.ProblemDetailLocalizer
 import hu.gergoimre.platform.web.error.Problems
 import io.micrometer.tracing.Tracer
 import io.mockk.every
 import io.mockk.mockk
 import jakarta.servlet.FilterChain
+import jakarta.servlet.ServletInputStream
 import jakarta.servlet.http.HttpServletResponse
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.postgresql.Driver
@@ -17,6 +22,9 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.SimpleDriverDataSource
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
+import org.springframework.security.authentication.TestingAuthenticationToken
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.util.unit.DataSize
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -82,6 +90,156 @@ class IdempotencyKeyFilterTest {
 
         clock = MutableClock()
         clock.fixedAt(Instant.parse("2026-08-28T12:00:00Z"))
+        signIn(ALICE)
+    }
+
+    @AfterEach
+    fun signOut() {
+        SecurityContextHolder.clearContext()
+    }
+
+    @Test
+    fun `the same key on another path with the same body returns 422`() {
+        val filter = newFilter()
+        filter.doFilter(chargeRequest("key-path"), MockHttpServletResponse(), controllerChain())
+
+        val response = MockHttpServletResponse()
+        val otherOrder = chargeRequest("key-path").apply { requestURI = "/orders/2/charge" }
+        filter.doFilter(otherOrder, response, FilterChain { _, _ -> error("must not process") })
+
+        assertThat(response.status).isEqualTo(422)
+        assertThat(response.contentAsString).contains("request.idempotency_payload_mismatch")
+    }
+
+    @Test
+    fun `the same key with another query string returns 422`() {
+        val filter = newFilter()
+        val first = chargeRequest("key-query").apply { queryString = "amount=1" }
+        filter.doFilter(first, MockHttpServletResponse(), controllerChain())
+
+        val response = MockHttpServletResponse()
+        val otherQuery = chargeRequest("key-query").apply { queryString = "amount=2" }
+        filter.doFilter(otherQuery, response, FilterChain { _, _ -> error("must not process") })
+
+        assertThat(response.status).isEqualTo(422)
+    }
+
+    @Test
+    fun `a keyed body above the configured maximum returns 413 without reaching the controller`() {
+        val response = MockHttpServletResponse()
+
+        newFilter(maxBodySize = DataSize.ofBytes(8)).doFilter(
+            chargeRequest("key-big", body = "x".repeat(9)),
+            response,
+            FilterChain { _, _ -> error("must not process") },
+        )
+
+        assertThat(response.status).isEqualTo(413)
+        assertThat(response.contentAsString).contains("request.idempotency_payload_too_large")
+    }
+
+    @Test
+    fun `a keyed body declared above the maximum returns 413 before it is read`() {
+        val request =
+            object : MockHttpServletRequest("POST", "/orders/1/charge") {
+                override fun getContentLengthLong(): Long = 1_000_000_000L
+
+                override fun getInputStream(): ServletInputStream = error("the body must not be read")
+            }.apply { addHeader("Idempotency-Key", "key-declared") }
+        val response = MockHttpServletResponse()
+
+        newFilter(maxBodySize = DataSize.ofBytes(8)).doFilter(request, response, FilterChain { _, _ -> error("x") })
+
+        assertThat(response.status).isEqualTo(413)
+    }
+
+    @Test
+    fun `a keyed body of exactly the maximum is processed and replayed`() {
+        val filter = newFilter(maxBodySize = DataSize.ofBytes(8))
+        filter.doFilter(chargeRequest("key-edge", body = "x".repeat(8)), MockHttpServletResponse(), controllerChain())
+
+        val replay = MockHttpServletResponse()
+        filter.doFilter(chargeRequest("key-edge", body = "x".repeat(8)), replay, FilterChain { _, _ -> error("x") })
+
+        assertThat(replay.getHeader("Idempotent-Replayed")).isEqualTo("true")
+    }
+
+    @Test
+    fun `a key longer than 255 characters returns 400`() {
+        val response = MockHttpServletResponse()
+
+        newFilter().doFilter(chargeRequest("k".repeat(256)), response, FilterChain { _, _ -> error("x") })
+
+        assertThat(response.status).isEqualTo(400)
+        assertThat(response.contentAsString).contains("request.idempotency_key_too_long")
+    }
+
+    @Test
+    fun `a key of 255 characters is accepted`() {
+        val response = MockHttpServletResponse()
+
+        newFilter().doFilter(chargeRequest("k".repeat(255)), response, controllerChain())
+
+        assertThat(response.status).isEqualTo(200)
+    }
+
+    @Test
+    fun `an unauthenticated request is never stored or replayed`() {
+        SecurityContextHolder.clearContext()
+        val filter = newFilter()
+        var processed = 0
+        val countingChain =
+            FilterChain { req, resp ->
+                processed++
+                controllerChain().doFilter(req, resp)
+            }
+
+        filter.doFilter(noteRequest("key-anon"), MockHttpServletResponse(), countingChain)
+        val second = MockHttpServletResponse()
+        filter.doFilter(noteRequest("key-anon"), second, countingChain)
+
+        assertThat(processed).isEqualTo(2)
+        assertThat(second.getHeader("Idempotent-Replayed")).isNull()
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM idempotency_keys", Long::class.java)).isZero()
+    }
+
+    @Test
+    fun `a human and a service with the same subject never share a key`() {
+        val filter = newFilter()
+        filter.doFilter(chargeRequest("key-kind"), MockHttpServletResponse(), controllerChain("""{"for":"human"}"""))
+
+        signIn(AppPrincipal(subject = ALICE.subject, kind = PrincipalKind.SERVICE))
+        val response = MockHttpServletResponse()
+        filter.doFilter(chargeRequest("key-kind"), response, controllerChain("""{"for":"service"}"""))
+
+        assertThat(response.getHeader("Idempotent-Replayed")).isNull()
+        assertThat(response.contentAsString).isEqualTo("""{"for":"service"}""")
+    }
+
+    @Test
+    fun `a replay repeats only headers that describe the result, never security or CORS headers`() {
+        val filter = newFilter()
+        val chain =
+            FilterChain { _, resp ->
+                val response = resp as HttpServletResponse
+                response.status = 201
+                response.contentType = "application/json"
+                response.setHeader("Location", "/orders/1/charges/7")
+                response.setHeader("Access-Control-Allow-Origin", "https://app.example.com")
+                response.setHeader("Vary", "Origin")
+                response.setHeader("Cache-Control", "no-store")
+                response.setHeader("X-Frame-Options", "DENY")
+                response.setHeader("Content-Security-Policy", "default-src 'none'")
+                response.setHeader("Strict-Transport-Security", "max-age=31536000")
+                response.setHeader("X-Internal-Debug", "node-7")
+                response.outputStream.write("{}".toByteArray())
+            }
+        filter.doFilter(chargeRequest("key-headers"), MockHttpServletResponse(), chain)
+
+        val replay = MockHttpServletResponse()
+        filter.doFilter(chargeRequest("key-headers"), replay, FilterChain { _, _ -> error("must not reprocess") })
+
+        assertThat(replay.headerNames).containsExactlyInAnyOrder("Location", "Content-Type", "Idempotent-Replayed")
     }
 
     @Test
@@ -127,7 +285,7 @@ class IdempotencyKeyFilterTest {
     @Test
     fun `a concurrent request with a key already in progress returns 409`() {
         val endpoint = "${OrdersTestController::class.java.name}#charge"
-        val scope = IdempotencyScope("key-4", "anonymous", endpoint)
+        val scope = IdempotencyScope("key-4", "human:alice@example.com", endpoint)
         store.begin(scope, "some-hash", clock.instant(), Duration.ofHours(HOURS_24))
 
         val response = MockHttpServletResponse()
@@ -208,7 +366,7 @@ class IdempotencyKeyFilterTest {
     @Test
     fun `an expired in-progress row does not block a retry with the same key`() {
         val endpoint = "${OrdersTestController::class.java.name}#charge"
-        val scope = IdempotencyScope("key-6", "anonymous", endpoint)
+        val scope = IdempotencyScope("key-6", "human:alice@example.com", endpoint)
         store.begin(scope, "some-hash", clock.instant(), Duration.ofHours(HOURS_24))
         clock.advance(Duration.ofHours(HOURS_24).plusSeconds(1))
 
@@ -269,6 +427,16 @@ class IdempotencyKeyFilterTest {
         assertThat(response2.getHeader("Idempotent-Replayed")).isEqualTo("true")
     }
 
+    private fun signIn(principal: AppPrincipal) {
+        SecurityContextHolder.getContext().authentication = TestingAuthenticationToken(principal, null)
+    }
+
+    private fun noteRequest(idempotencyKey: String): MockHttpServletRequest =
+        MockHttpServletRequest("POST", "/orders/1/note").apply {
+            addHeader("Idempotency-Key", idempotencyKey)
+            setContent("{}".toByteArray())
+        }
+
     private fun chargeRequest(
         idempotencyKey: String,
         body: String = "{}",
@@ -287,14 +455,18 @@ class IdempotencyKeyFilterTest {
             response.outputStream.write(body.toByteArray())
         }
 
-    private fun newFilter(localizer: ProblemDetailLocalizer = ProblemDetailLocalizer.DEFAULT): IdempotencyKeyFilter {
+    private fun newFilter(
+        localizer: ProblemDetailLocalizer = ProblemDetailLocalizer.DEFAULT,
+        maxBodySize: DataSize = DataSize.ofMegabytes(1),
+    ): IdempotencyKeyFilter {
         val tracerProvider = mockk<ObjectProvider<Tracer>>()
         every { tracerProvider.ifAvailable } returns null
         val problems = Problems(clock, tracerProvider, localizer)
         // A bare JsonMapper() suffices: Jackson 3's databind has java.time support
         // (needed for the Instant "timestamp" property Problems.of sets) built in.
         val objectMapper = JsonMapper()
-        return IdempotencyKeyFilter(store, handlerMapping, clock, Duration.ofHours(HOURS_24), problems, objectMapper)
+        val settings = PlatformWebProperties.Idempotency(ttl = Duration.ofHours(HOURS_24), maxBodySize = maxBodySize)
+        return IdempotencyKeyFilter(store, handlerMapping, clock, settings, problems, objectMapper)
     }
 
     private fun readSchemaDdl(): List<String> =
@@ -308,6 +480,7 @@ class IdempotencyKeyFilterTest {
 
     private companion object {
         const val HOURS_24 = 24L
+        val ALICE = AppPrincipal(subject = "alice@example.com", kind = PrincipalKind.HUMAN)
 
         @Container
         @JvmStatic

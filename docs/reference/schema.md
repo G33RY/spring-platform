@@ -37,11 +37,11 @@ CREATE INDEX idx_idempotency_expires_at ON idempotency_keys (expires_at);
 | --- | --- | --- |
 | `id` | `begin` (insert) | Row identity, `UUID.randomUUID()`. |
 | `idempotency_key` | `begin` | The client-supplied `Idempotency-Key` header value. |
-| `principal_subject` | `begin` | The caller's `AppPrincipal.subject`, or the literal string `anonymous` when unauthenticated. Part of the dedupe scope. |
+| `principal_subject` | `begin` | The caller as `kind:subject`, e.g. `human:alice@example.com` or `service:reporting`. Part of the dedupe scope. Unauthenticated requests are never stored. |
 | `endpoint` | `begin` | `"${handlerClass}#${handlerMethod}"` — the resolved controller method. Part of the dedupe scope. |
-| `request_hash` | `begin` | Base64 SHA-256 of the raw request body bytes — used to detect a payload mismatch under the same key. |
+| `request_hash` | `begin` | Base64 SHA-256 of the request's method, path, query string and body — used to detect a different request under the same key. |
 | `status` | `begin` (`IN_PROGRESS`), `complete` (`COMPLETED`) | Claim state. |
-| `response_status`, `response_content_type`, `response_body`, `response_headers` | `complete` | The stored response, replayed byte-for-byte on a matching retry. `response_headers` excludes hop-by-hop/connection headers (see the [idempotency guide](../guides/idempotency.md#replay)). |
+| `response_status`, `response_content_type`, `response_body`, `response_headers` | `complete` | The stored response, replayed byte-for-byte on a matching retry. `response_headers` holds only the headers a replay repeats (see the [idempotency guide](../guides/idempotency.md#replay)). |
 | `created_at` | `begin` | Insert time, from the injected `Clock`. |
 | `completed_at` | `complete` | Completion time. |
 | `expires_at` | `begin` | `created_at + ttl` (`platform.web.idempotency.ttl`, default 24h). |

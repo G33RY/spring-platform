@@ -1,5 +1,8 @@
 package hu.gergoimre.platform.web.idempotency
 
+import hu.gergoimre.platform.core.security.AppPrincipal
+import hu.gergoimre.platform.core.security.PrincipalKind
+import jakarta.servlet.Filter
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.SpringBootConfiguration
@@ -9,9 +12,13 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
+import org.springframework.core.Ordered
 import org.springframework.http.MediaType
+import org.springframework.security.authentication.TestingAuthenticationToken
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -52,6 +59,38 @@ class IdempotencyMultipartIntegrationTest {
 
         assertThat(mismatch.statusCode()).isEqualTo(422)
         assertThat(mismatch.body()).contains("request.idempotency_payload_mismatch")
+    }
+
+    @Test
+    fun `keyed form posts reach the controller with their fields and retain payload mismatch detection`() {
+        val first = postForm("form-key", "amount=5&note=first")
+
+        assertThat(first.statusCode()).isEqualTo(200)
+        assertThat(first.body()).isEqualTo("form:5:first")
+
+        val replay = postForm("form-key", "amount=5&note=first")
+
+        assertThat(replay.statusCode()).isEqualTo(200)
+        assertThat(replay.headers().firstValue("Idempotent-Replayed")).hasValue("true")
+        assertThat(replay.body()).isEqualTo(first.body())
+
+        val mismatch = postForm("form-key", "amount=6&note=first")
+
+        assertThat(mismatch.statusCode()).isEqualTo(422)
+    }
+
+    private fun postForm(
+        key: String,
+        form: String,
+    ): HttpResponse<String> {
+        val request =
+            HttpRequest
+                .newBuilder(URI("http://localhost:$port/form"))
+                .header("Content-Type", MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+                .header("Idempotency-Key", key)
+                .POST(HttpRequest.BodyPublishers.ofString(form))
+                .build()
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
     }
 
     private fun upload(
@@ -140,6 +179,21 @@ private class MultipartTestConfiguration {
 
     @Bean
     fun idempotencyStore(): IdempotencyStore = InMemoryIdempotencyStore()
+
+    /** Idempotency applies to signed-in callers only; this test app has no security, so it signs one in. */
+    @Bean
+    fun signInTestCaller(): FilterRegistrationBean<Filter> =
+        FilterRegistrationBean<Filter>(
+            Filter { request, response, chain ->
+                val caller = AppPrincipal(subject = "tester@example.com", kind = PrincipalKind.HUMAN)
+                SecurityContextHolder.getContext().authentication = TestingAuthenticationToken(caller, null)
+                try {
+                    chain.doFilter(request, response)
+                } finally {
+                    SecurityContextHolder.clearContext()
+                }
+            },
+        ).apply { order = Ordered.HIGHEST_PRECEDENCE }
 }
 
 @RestController
@@ -150,6 +204,13 @@ private class MultipartTestController {
         @RequestParam("category") category: String,
         @RequestParam("file") file: MultipartFile,
     ): String = "$category:${file.originalFilename}:${file.bytes.toString(StandardCharsets.UTF_8)}"
+
+    @PostMapping("/form", consumes = [MediaType.APPLICATION_FORM_URLENCODED_VALUE])
+    @RequiresIdempotencyKey
+    fun form(
+        @RequestParam("amount") amount: String,
+        @RequestParam("note") note: String,
+    ): String = "form:$amount:$note"
 }
 
 private class InMemoryIdempotencyStore : IdempotencyStore {

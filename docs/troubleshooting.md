@@ -123,6 +123,24 @@ management port fully closed. Otherwise list the endpoint ids you want open.
 header.
 **Fix**: send the header. See [Idempotency](guides/idempotency.md).
 
+### `400 Bad Request`, `code: request.idempotency_key_too_long`
+
+**Cause**: the `Idempotency-Key` header is longer than 255 characters.
+**Fix**: use a short random key, such as a UUID.
+
+### `413 Content Too Large`, `code: request.idempotency_payload_too_large`
+
+**Cause**: a request with an `Idempotency-Key` carried a body larger than
+`platform.web.idempotency.max-body-size` (default `1MB`).
+**Fix**: send a smaller body, or raise the limit for your application.
+
+### A retried request with an `Idempotency-Key` ran twice
+
+**Cause**: the caller was not signed in. Without an `AppPrincipal` there is no one to
+scope the key to, so the filter neither stores nor replays the request.
+**Fix**: keep idempotent endpoints behind authentication, or deduplicate unauthenticated
+requests in your own code.
+
 ### `409 Conflict`, `code: request.idempotency_in_progress`
 
 **Cause**: a concurrent request with the same `(Idempotency-Key, caller, endpoint)`
@@ -131,9 +149,9 @@ scope is still processing.
 
 ### `422 Unprocessable Entity`, `code: request.idempotency_payload_mismatch`
 
-**Cause**: the same `Idempotency-Key` was reused with a **different** request body (byte
-comparison, not semantic JSON equality — differently-ordered-but-equivalent JSON still
-triggers this).
+**Cause**: the same `Idempotency-Key` was reused with a **different** request: another
+method, path or query string, or another body (byte comparison, not semantic JSON
+equality — differently-ordered-but-equivalent JSON still triggers this).
 **Fix**: the client must generate a fresh `Idempotency-Key` for a genuinely different
 request; reusing a key implies "this is the same request as before."
 

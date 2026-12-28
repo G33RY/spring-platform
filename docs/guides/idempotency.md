@@ -27,9 +27,18 @@ flowchart TD
     F -- "Completed, different hash" --> L[422 request.idempotency_payload_mismatch]
 ```
 
-The dedupe key is a triple: **`(Idempotency-Key header, caller's AppPrincipal.subject or "anonymous", resolved endpoint)`**
-— the same key from two different callers, or against two different endpoints, never
-collides.
+The dedupe key is a triple: **`(Idempotency-Key header, the caller as kind:subject, resolved endpoint)`**
+— the same key from two different callers (a human and a service client with the same
+subject included), or against two different endpoints, never collides. Within that
+scope the request is fingerprinted by its **method, path, query string and body**, so
+reusing a key for a different request is a `422`, never a replay of another request's
+response.
+
+**Only signed-in callers are deduplicated.** A request with no `AppPrincipal` (an
+endpoint you opened with `platform.security.api.public-paths`, say) has no one to scope
+a key to, so the filter lets it through without storing or replaying anything. An
+endpoint marked `@RequiresIdempotencyKey` still answers `400` when the header is
+missing.
 
 ## How
 
@@ -134,6 +143,7 @@ class.
 | --- | --- | --- | --- |
 | `platform.web.idempotency.enabled` | `Boolean` | `true` | `false` disables the filter bean entirely. |
 | `platform.web.idempotency.ttl` | `Duration` | `PT24H` | How long a completed record may still be matched. |
+| `platform.web.idempotency.max-body-size` | `DataSize` | `1MB` | The largest body a keyed, non-multipart request may carry. A larger one is a `413` before it is read into memory. Multipart parts are streamed and bounded by `spring.servlet.multipart.*`, form posts by the container's form limit (Tomcat `server.tomcat.max-http-form-post-size`). |
 | `platform.web.idempotency.purge.enabled` | `Boolean` | `false` | Turns on the scheduled purge of expired rows (see [Purging expired keys](#purging-expired-keys)). |
 | `platform.web.idempotency.purge.retention` | `Duration` | `0s` | How long a row is kept after it expires. |
 | `platform.web.idempotency.purge.interval` | `Duration` | `1h` | Delay between purge runs. |
@@ -152,31 +162,36 @@ filter and starts without it. Confirm activation by checking for the
 | Situation | Response | Notes |
 | --- | --- | --- |
 | Header missing, endpoint requires one | `400`, `code=request.idempotency_key_required` | |
+| Header longer than 255 characters | `400`, `code=request.idempotency_key_too_long` | Nothing is stored. A UUID is 36. |
+| Non-multipart body larger than `max-body-size` | `413`, `code=request.idempotency_payload_too_large` | Checked against `Content-Length` first, then while reading, so a body with no declared length is cut off at the limit too. Nothing is stored. |
 | Same key, concurrent in-flight request | `409`, `code=request.idempotency_in_progress` | Insert-first against a DB unique constraint — the race loser reads back `InProgress`. |
-| Same key, **different** request body | `422`, `code=request.idempotency_payload_mismatch` | Non-multipart bodies use a SHA-256 hash of the raw bytes. Multipart bodies hash each parsed part's name, filename, media type, size, and bytes. |
+| Same key, **different** request (method, path, query string or body) | `422`, `code=request.idempotency_payload_mismatch` | One SHA-256 hash covers the method, path and query string, then the body: the raw bytes for most bodies, each parsed part's name, filename, media type, size and bytes for multipart, and the parsed fields for a form post. |
 
-The three problems above are `IdempotencyError` constants, so a `ProblemDetailLocalizer`
+The problems above are `IdempotencyError` constants, so a `ProblemDetailLocalizer`
 translates their `detail` like any other error's (see
 [Errors and Problems](errors-and-problems.md#localizing-detail)).
 
 | Situation | Response | Notes |
 | --- | --- | --- |
-| Same key, same body, prior attempt completed | Original response replayed | Status, headers (minus hop-by-hop ones), content type, and body byte-for-byte; adds `Idempotent-Replayed: true`. The handler method does **not** run again. |
+| Same key, same request, prior attempt completed | Original response replayed | Status, the headers that describe the result (see [Replay](#replay)), content type, and body byte-for-byte; adds `Idempotent-Replayed: true`. The handler method does **not** run again. |
 | Handler returns `< 500` | Response cached as `COMPLETED` | Including 4xx client errors from your own handler — a `404` gets replayed too. |
 | Handler returns `>= 500`, or throws | Key **released**, not poisoned | A retry with the same key reprocesses from scratch — a transient failure never permanently locks the key. |
 
 ### Replay
 
-Every response header is replayed **except** the hop-by-hop/connection-specific set:
-`connection`, `keep-alive`, `transfer-encoding`, `content-length`, `content-type`
-(handled separately), `date`, `set-cookie`, `upgrade`, `proxy-authenticate`,
-`proxy-authorization`, `te`, `trailer`. A `Set-Cookie` from the original response is
-never replayed; `Location`/`ETag` are.
+A replay repeats only the headers that describe the result itself: `Location`, `ETag`,
+`Last-Modified`, `Content-Location`, `Content-Language`, `Content-Disposition`, `Link`
+and `Retry-After`, plus the content type. Everything else, such as security headers,
+CORS headers, `Cache-Control`, `Vary`, `Set-Cookie` and your own custom headers, is not
+stored: the filters that wrote it the first time write it fresh for the retry, and
+repeating it would duplicate it (two `Access-Control-Allow-Origin` values break CORS)
+or hand it to a request it was not meant for. Return anything a client needs on a
+replay in the body or one of the headers above.
 
 ### TTL and eviction
 
 Default TTL is 24 hours. Eviction is **purely lazy and scoped**: every `begin` call
-first deletes expired rows for that exact `(key, subject, endpoint)` triple — never a
+first deletes expired rows for that exact `(key, caller, endpoint)` triple — never a
 table-wide sweep. A key nobody retries after it expires stays in the table until the
 opt-in [scheduled purge](#purging-expired-keys) deletes it.
 
@@ -296,15 +311,18 @@ the full file. For controlling *time* across a test (TTL expiry, key rotation), 
   including ones you might not have intended to require the header for. Prefer
   method-level for anything but a controller that is entirely idempotent-write
   endpoints.
-- For non-multipart requests, the payload-mismatch check is a byte-for-byte SHA-256
+- For most requests, the payload-mismatch check is a byte-for-byte SHA-256
   hash, not semantic JSON equality — `{"a":1,"b":2}` and `{"b":2,"a":1}` hash
   differently and trigger `422` even though they're the "same" request logically.
 - Multipart requests are parsed by the servlet container before hashing. The filter
   streams each part's name, filename, media type, size, and bytes into the hash, so a
   retry may use a different multipart boundary without becoming a payload mismatch.
-- For non-multipart requests, the filter reads the body fully and wraps it in a custom
-  `CachedBodyHttpServletRequest` so `@RequestBody` deserialization downstream still
-  works. Multipart requests continue downstream as the original, already-parsed
+- For a request that is neither multipart nor a form post, the filter reads the body (up
+  to `max-body-size`) and wraps it in a custom `CachedBodyHttpServletRequest` so
+  `@RequestBody` deserialization downstream still works. A form post
+  (`application/x-www-form-urlencoded`) is hashed from the fields the container parsed
+  and continues as the original request, so `@RequestParam` still sees them. Multipart
+  requests continue downstream as the original, already-parsed
   request, allowing `@RequestPart` and `MultipartFile` resolution to work normally.
   If the container cannot parse the multipart body (size limits exceeded, malformed
   body), the filter skips idempotency handling for that request and lets Spring's

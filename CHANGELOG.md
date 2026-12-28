@@ -10,6 +10,31 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security, breaking**: the `Idempotency-Key` filter fingerprints the whole request:
+  method, path and query string as well as the body. Before, reusing a key on another
+  URL with the same body (`POST /accounts/2/pay` after `/accounts/1/pay`) replayed the
+  first response, and the second request never ran. It is now a `422`.
+- **Security**: a keyed, non-multipart request body larger than the new
+  `platform.web.idempotency.max-body-size` (default `1MB`) is answered `413`
+  (`request.idempotency_payload_too_large`) before it is read. Before, the filter read
+  any body fully into memory, so one large request could exhaust the heap.
+- **Security, breaking**: requests without an `AppPrincipal` are no longer stored or
+  replayed, and a stored key is scoped to the caller as `kind:subject` (a human and a
+  service client with the same subject no longer share keys). Before, every
+  unauthenticated caller shared the scope `anonymous`, so one could receive another's
+  stored response. Rows stored by an earlier version no longer match and simply expire.
+- **Security, breaking**: a replay repeats only the headers that describe the result
+  (`Location`, `ETag`, `Last-Modified`, `Content-Location`, `Content-Language`,
+  `Content-Disposition`, `Link`, `Retry-After`) plus the content type. Before, it
+  repeated every header except a short denylist, duplicating CORS and security headers
+  that the retry's own filters write again.
+- An `Idempotency-Key` longer than 255 characters is a `400`
+  (`request.idempotency_key_too_long`). Before, it reached the database's unique index,
+  which rejects very long values with a `500`.
+- A keyed `application/x-www-form-urlencoded` post reaches the controller with its
+  fields. Before, the filter consumed the body, so `@RequestParam` found nothing.
+- `IdempotencyKeyFilter` takes its TTL and the new body limit as one
+  `PlatformWebProperties.Idempotency` argument.
 - The `composite` edge answers an encrypted (JWE) or unsigned token with `401`. Before,
   an encrypted token threw a `NullPointerException` out of the filter chain (a `500`,
   no sign-in needed), and an unsigned one was passed to a per-issuer decoder before
