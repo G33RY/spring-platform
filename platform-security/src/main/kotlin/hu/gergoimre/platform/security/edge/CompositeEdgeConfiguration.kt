@@ -20,6 +20,7 @@ private const val ACCESS_JWT_HEADER = "Cf-Access-Jwt-Assertion"
 private const val GOOGLE_CERTS_URI = "https://www.googleapis.com/oauth2/v3/certs"
 private const val ISS_CLAIM = "iss"
 private const val AUD_CLAIM = "aud"
+private const val EMAIL_VERIFIED_CLAIM = "email_verified"
 private val GOOGLE_ISSUERS = setOf("https://accounts.google.com", "accounts.google.com")
 
 /**
@@ -92,12 +93,18 @@ private fun googleJwtDecoder(
     return decoder
 }
 
-/** Google's discovery document accepts either issuer form; both are checked. */
+/**
+ * Google's discovery document accepts either issuer form; both are checked. `email` is
+ * the identity key, so it must be one Google has verified: anyone can create a Google
+ * account showing an address they do not own, with `email_verified` false. Google
+ * sometimes sends the claim as the string `"true"`, which counts too.
+ */
 internal fun googleIdentityValidator(
     audiences: Set<String>,
     clock: Clock,
 ): OAuth2TokenValidator<Jwt> {
     val issuerValidator = JwtClaimValidator<String>(ISS_CLAIM) { it in GOOGLE_ISSUERS }
     val audienceValidator = JwtClaimValidator<List<String>>(AUD_CLAIM) { aud -> aud.orEmpty().any { it in audiences } }
-    return edgeTokenValidator(clock, issuerValidator, audienceValidator)
+    val emailVerifiedValidator = JwtClaimValidator<Any>(EMAIL_VERIFIED_CLAIM) { it == true || it == "true" }
+    return edgeTokenValidator(clock, issuerValidator, audienceValidator, emailVerifiedValidator)
 }

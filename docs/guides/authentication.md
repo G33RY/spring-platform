@@ -193,7 +193,10 @@ On each request:
    `accounts.google.com` (Google accepts either form), audience must be one of
    `platform.security.google.audiences` (see below), signature is verified against
    Google's published keys (`https://www.googleapis.com/oauth2/v3/certs`, fetched and
-   cached by the library — no manual key rotation), and expiry is checked. Routing
+   cached by the library — no manual key rotation), expiry is checked, and
+   `email_verified` must be `true` (anyone can create a Google account showing an
+   address they do not own; Google then sends `email_verified: false`, and such a token
+   is rejected with a 401). Routing
    between the two decoders is by the token's own (unverified) `iss` claim — a routing
    hint only, since the selected decoder still performs full signature/issuer/audience/
    expiry verification; a forged issuer can only route to a decoder that then rejects

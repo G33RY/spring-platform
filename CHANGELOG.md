@@ -10,6 +10,11 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security**: the `composite` edge now rejects a Google identity token unless its
+  `email_verified` claim is `true` (or the string `"true"`). Before, a token for an
+  address the caller had not verified was accepted, and since `email` is the identity
+  key, anyone could create a Google account showing someone else's address and sign in
+  as that person.
 - Token expiry (`exp`/`nbf`) is now checked against the injected `Clock` on the `local`,
   `cloudflare` and `composite` edges, the same clock `LocalTokenMinter` stamps tokens
   with. Before, it used the system clock, so any test that froze time with `MutableClock`

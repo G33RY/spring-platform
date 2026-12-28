@@ -21,6 +21,7 @@ import java.util.Date
 private const val DEV_JWK_PATH = "platform/security/dev/local-edge.jwk.json"
 private const val CLIENT_A = "web-client.apps.googleusercontent.com"
 private const val CLIENT_B = "mobile-client.apps.googleusercontent.com"
+private const val SUBJECT = "alice@example.com"
 
 /**
  * Exercises [googleIdentityValidator] against a decoder built exactly like
@@ -106,6 +107,34 @@ class GoogleIdentityValidatorTest {
     }
 
     @Test
+    fun `rejects a token whose email Google has not verified`() {
+        val token = sign(trustedKey, emailVerified = false)
+
+        assertThatThrownBy { decoder.decode(token) }.isInstanceOf(BadJwtException::class.java)
+    }
+
+    @Test
+    fun `rejects a token that does not say whether its email is verified`() {
+        val token = sign(trustedKey, emailVerified = null)
+
+        assertThatThrownBy { decoder.decode(token) }.isInstanceOf(BadJwtException::class.java)
+    }
+
+    @Test
+    fun `accepts email_verified sent as the string true, as Google sometimes does`() {
+        val token = sign(trustedKey, emailVerified = "true")
+
+        assertThat(decoder.decode(token).subject).isEqualTo("alice@example.com")
+    }
+
+    @Test
+    fun `rejects email_verified sent as the string false`() {
+        val token = sign(trustedKey, emailVerified = "false")
+
+        assertThatThrownBy { decoder.decode(token) }.isInstanceOf(BadJwtException::class.java)
+    }
+
+    @Test
     fun `rejects a token with a bad signature`() {
         val token = sign(untrustedKey, issuer = "https://accounts.google.com", audience = CLIENT_A)
 
@@ -114,19 +143,20 @@ class GoogleIdentityValidatorTest {
 
     private fun sign(
         key: RSAKey,
-        issuer: String,
-        audience: String,
-        subject: String = "alice@example.com",
+        issuer: String = "https://accounts.google.com",
+        audience: String = CLIENT_A,
         issuedAt: Instant = Instant.now(),
         expiresAt: Instant = issuedAt.plusSeconds(3600),
+        emailVerified: Any? = true,
     ): String {
         val claims =
             JWTClaimsSet
                 .Builder()
                 .issuer(issuer)
                 .audience(audience)
-                .subject(subject)
-                .claim("email", subject)
+                .subject(SUBJECT)
+                .claim("email", SUBJECT)
+                .claim("email_verified", emailVerified)
                 .issueTime(Date.from(issuedAt))
                 .expirationTime(Date.from(expiresAt))
                 .build()
