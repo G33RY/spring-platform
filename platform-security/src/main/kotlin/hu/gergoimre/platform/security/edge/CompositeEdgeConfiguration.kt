@@ -7,15 +7,14 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.convert.converter.Converter
 import org.springframework.security.authentication.AbstractAuthenticationToken
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2TokenValidator
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtClaimValidator
 import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.security.oauth2.jwt.JwtValidators
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver
+import java.time.Clock
 
 private const val ACCESS_JWT_HEADER = "Cf-Access-Jwt-Assertion"
 private const val GOOGLE_CERTS_URI = "https://www.googleapis.com/oauth2/v3/certs"
@@ -44,6 +43,7 @@ private val GOOGLE_ISSUERS = setOf("https://accounts.google.com", "accounts.goog
 )
 class CompositeEdgeConfiguration(
     private val properties: PlatformSecurityProperties,
+    private val clock: Clock,
 ) {
     @Bean
     fun bearerTokenResolver(): BearerTokenResolver {
@@ -63,14 +63,14 @@ class CompositeEdgeConfiguration(
      */
     @Bean
     fun jwtDecoder(): JwtDecoder {
-        val googleDecoder = googleJwtDecoder(properties.google.audiences)
+        val googleDecoder = googleJwtDecoder(properties.google.audiences, clock)
         val decodersByIssuer = GOOGLE_ISSUERS.associateWith { googleDecoder }
 
         val teamDomain = properties.access.teamDomain ?: return CompositeJwtDecoder(decodersByIssuer)
         requireNotNull(properties.access.audTag) {
             "platform.security.access.aud-tag is required when platform.security.access.team-domain is set"
         }
-        val cloudflareDecoder = CloudflareAccessConfiguration(properties).jwtDecoder()
+        val cloudflareDecoder = CloudflareAccessConfiguration(properties, clock).jwtDecoder()
         val cloudflareIssuer = "https://$teamDomain"
         return CompositeJwtDecoder(decodersByIssuer + (cloudflareIssuer to cloudflareDecoder))
     }
@@ -80,18 +80,24 @@ class CompositeEdgeConfiguration(
         CloudflareAccessPrincipalConverter(directory)
 }
 
-private fun googleJwtDecoder(audiences: List<String>): JwtDecoder {
+private fun googleJwtDecoder(
+    audiences: List<String>,
+    clock: Clock,
+): JwtDecoder {
     require(audiences.isNotEmpty()) {
         "platform.security.google.audiences must be non-empty when platform.security.edge=composite"
     }
     val decoder = NimbusJwtDecoder.withJwkSetUri(GOOGLE_CERTS_URI).build()
-    decoder.setJwtValidator(googleIdentityValidator(audiences.toSet()))
+    decoder.setJwtValidator(googleIdentityValidator(audiences.toSet(), clock))
     return decoder
 }
 
 /** Google's discovery document accepts either issuer form; both are checked. */
-internal fun googleIdentityValidator(audiences: Set<String>): OAuth2TokenValidator<Jwt> {
+internal fun googleIdentityValidator(
+    audiences: Set<String>,
+    clock: Clock,
+): OAuth2TokenValidator<Jwt> {
     val issuerValidator = JwtClaimValidator<String>(ISS_CLAIM) { it in GOOGLE_ISSUERS }
     val audienceValidator = JwtClaimValidator<List<String>>(AUD_CLAIM) { aud -> aud.orEmpty().any { it in audiences } }
-    return DelegatingOAuth2TokenValidator(JwtValidators.createDefault(), issuerValidator, audienceValidator)
+    return edgeTokenValidator(clock, issuerValidator, audienceValidator)
 }

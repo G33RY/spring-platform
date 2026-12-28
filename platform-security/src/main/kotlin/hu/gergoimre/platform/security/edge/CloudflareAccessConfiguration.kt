@@ -7,14 +7,13 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.convert.converter.Converter
 import org.springframework.security.authentication.AbstractAuthenticationToken
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
-import org.springframework.security.oauth2.core.OAuth2TokenValidator
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtClaimValidator
 import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.security.oauth2.jwt.JwtValidators
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver
+import java.time.Clock
 
 private const val ACCESS_JWT_HEADER = "Cf-Access-Jwt-Assertion"
 private const val AUD_CLAIM = "aud"
@@ -34,6 +33,7 @@ private const val AUD_CLAIM = "aud"
 )
 class CloudflareAccessConfiguration(
     private val properties: PlatformSecurityProperties,
+    private val clock: Clock,
 ) {
     /**
      * Access does not use `Authorization: Bearer`. It puts the signed assertion in the
@@ -64,9 +64,7 @@ class CloudflareAccessConfiguration(
         val decoder = NimbusJwtDecoder.withJwkSetUri("$issuer/cdn-cgi/access/certs").build()
         val audValidator =
             JwtClaimValidator<List<String>>(AUD_CLAIM) { audTag in it.orEmpty() }
-        val validator: OAuth2TokenValidator<Jwt> =
-            DelegatingOAuth2TokenValidator(JwtValidators.createDefaultWithIssuer(issuer), audValidator)
-        decoder.setJwtValidator(validator)
+        decoder.setJwtValidator(edgeTokenValidator(clock, JwtIssuerValidator(issuer), audValidator))
         return decoder
     }
 

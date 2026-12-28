@@ -49,6 +49,13 @@ A plain unit test that only needs one fixed instant can just pass `Clock.fixed(.
 directly — reach for `MutableClock` when a test needs to advance time across a sequence
 of operations. See [Clock discipline](guides/clock.md).
 
+Freezing time does not lock you out of your own endpoints: the `local`, `cloudflare` and
+`composite` edges judge token expiry by the same injected `Clock` that
+`LocalTokenMinter` stamps tokens with, so a token minted while the clock is frozen at
+any instant is accepted, and expires when you `advance` past its lifetime. (The `oidc`
+edge's decoder is built by Spring Boot from `issuer-uri` and uses the system clock; tests
+run on the `local` edge anyway.)
+
 ## Integration tests with Testcontainers
 
 The pattern both worked examples use — a real Postgres per test class, dynamic

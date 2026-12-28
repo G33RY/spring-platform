@@ -7,12 +7,14 @@ import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
+import hu.gergoimre.platform.observability.test.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.core.io.ClassPathResource
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
+import java.time.Clock
 import java.time.Instant
 import java.util.Date
 
@@ -33,7 +35,7 @@ class GoogleIdentityValidatorTest {
 
     private val decoder =
         NimbusJwtDecoder.withPublicKey(trustedKey.toRSAPublicKey()).build().apply {
-            setJwtValidator(googleIdentityValidator(setOf(CLIENT_A, CLIENT_B)))
+            setJwtValidator(googleIdentityValidator(setOf(CLIENT_A, CLIENT_B), Clock.systemUTC()))
         }
 
     @Test
@@ -85,6 +87,25 @@ class GoogleIdentityValidatorTest {
     }
 
     @Test
+    fun `judges expiry by the injected clock, not the system clock`() {
+        val frozen = MutableClock().apply { fixedAt(Instant.parse("2020-01-01T00:00:00Z")) }
+        val frozenDecoder =
+            NimbusJwtDecoder.withPublicKey(trustedKey.toRSAPublicKey()).build().apply {
+                setJwtValidator(googleIdentityValidator(setOf(CLIENT_A), frozen))
+            }
+        val token =
+            sign(
+                trustedKey,
+                issuer = "https://accounts.google.com",
+                audience = CLIENT_A,
+                issuedAt = Instant.parse("2020-01-01T00:00:00Z"),
+                expiresAt = Instant.parse("2020-01-01T01:00:00Z"),
+            )
+
+        assertThat(frozenDecoder.decode(token).subject).isEqualTo("alice@example.com")
+    }
+
+    @Test
     fun `rejects a token with a bad signature`() {
         val token = sign(untrustedKey, issuer = "https://accounts.google.com", audience = CLIENT_A)
 
@@ -96,7 +117,8 @@ class GoogleIdentityValidatorTest {
         issuer: String,
         audience: String,
         subject: String = "alice@example.com",
-        expiresAt: Instant = Instant.now().plusSeconds(3600),
+        issuedAt: Instant = Instant.now(),
+        expiresAt: Instant = issuedAt.plusSeconds(3600),
     ): String {
         val claims =
             JWTClaimsSet
@@ -105,7 +127,7 @@ class GoogleIdentityValidatorTest {
                 .audience(audience)
                 .subject(subject)
                 .claim("email", subject)
-                .issueTime(Date.from(Instant.now()))
+                .issueTime(Date.from(issuedAt))
                 .expirationTime(Date.from(expiresAt))
                 .build()
         val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build()

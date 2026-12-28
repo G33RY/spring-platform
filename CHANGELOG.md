@@ -8,6 +8,15 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+### Fixed
+
+- Token expiry (`exp`/`nbf`) is now checked against the injected `Clock` on the `local`,
+  `cloudflare` and `composite` edges, the same clock `LocalTokenMinter` stamps tokens
+  with. Before, it used the system clock, so any test that froze time with `MutableClock`
+  got `401` for every authenticated request. Production behaviour is unchanged.
+  `CloudflareAccessConfiguration` and `CompositeEdgeConfiguration` now take the `Clock`
+  as a second constructor argument.
+
 ## [0.10.1] - 2026-12-28
 
 ### Fixed

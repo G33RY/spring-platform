@@ -9,12 +9,10 @@ import org.springframework.context.annotation.Profile
 import org.springframework.core.convert.converter.Converter
 import org.springframework.core.io.ClassPathResource
 import org.springframework.security.authentication.AbstractAuthenticationToken
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
-import org.springframework.security.oauth2.core.OAuth2TokenValidator
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtClaimValidator
 import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.security.oauth2.jwt.JwtValidators
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver
@@ -58,9 +56,7 @@ class LocalEdgeConfiguration(
         val decoder = NimbusJwtDecoder.withPublicKey(jwk.toRSAPublicKey()).build()
         val audience = properties.local.audience
         val audValidator = JwtClaimValidator<List<String>>(AUD_CLAIM) { audience in it.orEmpty() }
-        val issuerValidator = JwtValidators.createDefaultWithIssuer(properties.local.issuer)
-        val validator: OAuth2TokenValidator<Jwt> = DelegatingOAuth2TokenValidator(issuerValidator, audValidator)
-        decoder.setJwtValidator(validator)
+        decoder.setJwtValidator(edgeTokenValidator(clock, JwtIssuerValidator(properties.local.issuer), audValidator))
         return decoder
     }
 
