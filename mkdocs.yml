@@ -115,6 +115,7 @@ nav:
   - Reference:
       - Configuration: reference/configuration.md
       - API: reference/api.md
+      - Error responses: reference/error-responses.md
       - Schema: reference/schema.md
       - Error messages (troubleshooting): troubleshooting.md
       - KDoc (generated): https://g33ry.github.io/spring-platform/api/

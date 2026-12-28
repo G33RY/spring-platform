@@ -1,31 +1,30 @@
-# Idempotency
+# Make a POST safe to retry
 
 Module: `platform-web` (`hu.gergoimre.platform.web.idempotency`).
 
-## Why
+A client that retries a `POST` after a timeout can double-charge a card or create a
+duplicate order. spring-platform handles the
+[IETF `draft-ietf-httpapi-idempotency-key-header`](https://www.ietf.org/archive/id/draft-ietf-httpapi-idempotency-key-header-latest.html)
+`Idempotency-Key` in one servlet filter, so no write handler reimplements dedupe-and-replay.
 
-A client retries a `POST` after a timeout — did the first request actually succeed? Without
-idempotency handling, a retry can double-charge a card or create a duplicate order. Rather
-than every write handler reimplementing dedupe-and-replay, spring-platform makes
-`Idempotency-Key` handling ([IETF `draft-ietf-httpapi-idempotency-key-header`](https://www.ietf.org/archive/id/draft-ietf-httpapi-idempotency-key-header-latest.html) shape) a
-cross-cutting servlet filter.
+Here you'll require a key, see what each retry gets back, and purge expired keys.
 
 ## Concepts
 
 ```mermaid
 flowchart TD
     A[Request arrives] --> B{Idempotency-Key header present?}
-    B -- no --> C{"@RequiresIdempotencyKey?"}
-    C -- yes --> D[400 request.idempotency_key_required]
-    C -- no --> E[proceed normally, no dedupe]
-    B -- yes --> F[store.begin scope, requestHash, ttl]
-    F -- Began --> G[run handler, capture response]
-    G -- status < 500 --> H[store.complete: cache response]
-    G -- status >= 500 or throws --> I[store.release: key stays retryable]
-    F -- InProgress --> J[409 request.idempotency_in_progress]
-    F -- "Completed, same hash" --> K[replay stored response, Idempotent-Replayed: true]
-    F -- "Completed, different hash" --> L[422 request.idempotency_payload_mismatch]
+    B -- no --> C["400 request.idempotency_key_required if @RequiresIdempotencyKey, else proceed with no dedupe"]
+    B -- yes --> D[store.begin scope, requestHash, ttl]
+    D --> E[act on the result: see the table below]
 ```
+
+| `store.begin` returns | What happens |
+| --- | --- |
+| `Began` | The handler runs and its response is captured. Status `< 500` (a `404` from your handler included): `store.complete` caches the response as `COMPLETED`. Status `>= 500`, or it throws: `store.release`, so a retry with the same key reprocesses from scratch and a transient failure never locks the key. |
+| `InProgress` | `409 request.idempotency_in_progress` |
+| `Completed`, same hash | The stored response is replayed: status, the headers that describe the result (see [Replay](#replay)), content type, and body byte-for-byte, plus `Idempotent-Replayed: true`. The handler method does **not** run again. |
+| `Completed`, different hash | `422 request.idempotency_payload_mismatch` |
 
 The dedupe key is a triple: **`(Idempotency-Key header, the caller as kind:subject, resolved endpoint)`**
 — the same key from two different callers (a human and a service client with the same
@@ -34,15 +33,19 @@ scope the request is fingerprinted by its **method, path, query string and body*
 reusing a key for a different request is a `422`, never a replay of another request's
 response.
 
-**Only signed-in callers are deduplicated.** A request with no `AppPrincipal` (an
-endpoint you opened with `platform.security.api.public-paths`, say) has no one to scope
-a key to, so the filter lets it through without storing or replaying anything. An
-endpoint marked `@RequiresIdempotencyKey` still answers `400` when the header is
-missing.
+> [!IMPORTANT]
+> **Only signed-in callers are deduplicated.** A request with no `AppPrincipal` (an
+> endpoint you opened with `platform.security.api.public-paths`, say) has no one to scope
+> a key to, so the filter lets it through without storing or replaying anything. An
+> endpoint marked `@RequiresIdempotencyKey` still answers `400` when the header is
+> missing.
 
 ## How
 
-The real endpoint below is from [`examples/single-tenant`](../../examples/single-tenant) — it compiles as part of this repository's own build, and [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt) exercises every case on this page against it.
+The real endpoint below is from [`examples/single-tenant`](../../examples/single-tenant).
+It compiles as part of this repository's own build, and
+[`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt)
+exercises every case on this page against it.
 
 <!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersController.kt -->
 ```kotlin
@@ -124,34 +127,26 @@ data class ChargeResponse(
 )
 ```
 
-(This file also demonstrates the [error contract](errors-and-problems.md) and
-[`@Observed`](observability.md) — this page focuses on the `Idempotency-Key` behavior
-only.)
-
 ```bash
 curl -X POST /api/v1/orders/1/charge -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: 6f8a..." -H "Content-Type: application/json" -d '{"amount":1000}'
 ```
 
-Without `@RequiresIdempotencyKey`, a request missing the header simply proceeds with no
-dedupe/replay applied at all — the filter only *requires* the header where you've said
-it must be present. `@RequiresIdempotencyKey` targets a method or a whole controller
-class.
+Without `@RequiresIdempotencyKey` (on a method or a whole controller class), a request
+missing the header proceeds with no dedupe or replay.
 
 ## Configuration
 
-| Property | Type | Default | Effect |
-| --- | --- | --- | --- |
-| `platform.web.idempotency.enabled` | `Boolean` | `true` | `false` disables the filter bean entirely. |
-| `platform.web.idempotency.ttl` | `Duration` | `PT24H` | How long a completed record may still be matched. |
-| `platform.web.idempotency.max-body-size` | `DataSize` | `1MB` | The largest body a keyed, non-multipart request may carry. A larger one is a `413` before it is read into memory. Multipart parts are streamed and bounded by `spring.servlet.multipart.*`, form posts by the container's form limit (Tomcat `server.tomcat.max-http-form-post-size`). |
-| `platform.web.idempotency.purge.enabled` | `Boolean` | `false` | Turns on the scheduled purge of expired rows (see [Purging expired keys](#purging-expired-keys)). |
-| `platform.web.idempotency.purge.retention` | `Duration` | `0s` | How long a row is kept after it expires. |
-| `platform.web.idempotency.purge.interval` | `Duration` | `1h` | Delay between purge runs. |
+Every `platform.web.idempotency.*` property (`enabled`, `ttl`, `max-body-size` and the
+`purge.*` settings) is listed with its type and default in the
+[configuration reference](../reference/configuration.md#platformweb-platform-web).
 
-Activation requires a `JdbcTemplate` bean on the context (typically via
-`spring-boot-starter-jdbc` plus a configured `DataSource`) — no `JdbcTemplate` means no
-`IdempotencyStore`, which means the filter never registers, and `@RequiresIdempotencyKey`
-endpoints silently accept requests with no key. The filter also needs a servlet web
+> [!WARNING]
+> Activation requires a `JdbcTemplate` bean on the context (typically via
+> `spring-boot-starter-jdbc` plus a configured `DataSource`). No `JdbcTemplate` means no
+> `IdempotencyStore`, which means the filter never registers, and
+> `@RequiresIdempotencyKey` endpoints silently accept requests with no key.
+
+The filter also needs a servlet web
 application: a non-web run (`spring.main.web-application-type=none`) has no requests to
 filter and starts without it. Confirm activation by checking for the
 `idempotencyKeyFilter` bean (e.g. via the `beans` actuator endpoint or the
@@ -171,29 +166,28 @@ The problems above are `IdempotencyError` constants, so a `ProblemDetailLocalize
 translates their `detail` like any other error's (see
 [Errors and Problems](errors-and-problems.md#localizing-detail)).
 
-| Situation | Response | Notes |
-| --- | --- | --- |
-| Same key, same request, prior attempt completed | Original response replayed | Status, the headers that describe the result (see [Replay](#replay)), content type, and body byte-for-byte; adds `Idempotent-Replayed: true`. The handler method does **not** run again. |
-| Handler returns `< 500` | Response cached as `COMPLETED` | Including 4xx client errors from your own handler — a `404` gets replayed too. |
-| Handler returns `>= 500`, or throws | Key **released**, not poisoned | A retry with the same key reprocesses from scratch — a transient failure never permanently locks the key. |
+A completed, failed or replayed attempt behaves as the [`store.begin` table](#concepts)
+says.
 
 ### Replay
 
 A replay repeats only the headers that describe the result itself: `Location`, `ETag`,
 `Last-Modified`, `Content-Location`, `Content-Language`, `Content-Disposition`, `Link`
-and `Retry-After`, plus the content type. Everything else, such as security headers,
-CORS headers, `Cache-Control`, `Vary`, `Set-Cookie` and your own custom headers, is not
-stored: the filters that wrote it the first time write it fresh for the retry, and
-repeating it would duplicate it (two `Access-Control-Allow-Origin` values break CORS)
-or hand it to a request it was not meant for. Return anything a client needs on a
-replay in the body or one of the headers above.
+and `Retry-After`, plus the content type.
+
+Everything else, such as security headers, CORS headers, `Cache-Control`, `Vary`,
+`Set-Cookie` and your own custom headers, is not stored. The filters that wrote it the
+first time write it fresh for the retry, and repeating it would duplicate it (two
+`Access-Control-Allow-Origin` values break CORS) or hand it to a request it was not
+meant for. Return anything a client needs on a replay in the body or one of the headers
+above.
 
 ### TTL and eviction
 
-Default TTL is 24 hours. Eviction is **purely lazy and scoped**: every `begin` call
-first deletes expired rows for that exact `(key, caller, endpoint)` triple — never a
-table-wide sweep. A key nobody retries after it expires stays in the table until the
-opt-in [scheduled purge](#purging-expired-keys) deletes it.
+Default TTL is 24 hours. Eviction is **purely lazy and scoped**: every `begin` first
+deletes expired rows for that exact `(key, caller, endpoint)` triple, never a table-wide
+sweep. An expired key nobody retries stays until the opt-in
+[scheduled purge](#purging-expired-keys) deletes it.
 
 ## Custom `IdempotencyStore` implementations
 
@@ -206,12 +200,10 @@ interface IdempotencyStore {
 ```
 
 `begin` **must** atomically claim the scope — a DB unique constraint (as
-`JdbcIdempotencyStore` uses), a Redis `SETNX`, or equivalent. The interface specifies
-only the required outcome (exactly one caller ever receives `Began` for a given scope
-concurrently), not a locking strategy. Register your own bean of type `IdempotencyStore`
-(`@ConditionalOnMissingBean(IdempotencyStore::class)` backs off automatically) to replace
-the JDBC implementation — e.g. a Redis-backed store for a deployment with no relational
-database.
+`JdbcIdempotencyStore` uses), a Redis `SETNX`, or equivalent: exactly one caller ever
+receives `Began` for a given scope concurrently. Register your own `IdempotencyStore`
+bean (`@ConditionalOnMissingBean(IdempotencyStore::class)` backs off) to replace the JDBC
+one, e.g. with Redis for a deployment with no relational database.
 
 ## The JDBC store
 
@@ -236,16 +228,19 @@ platform:
 
 `IdempotencyKeyPurger` runs once when the application starts and then every `interval`
 on its own thread, deleting rows whose `expires_at` is at least `retention` in the past
-by the application's `Clock`. It deletes in batches of 1,000 rows (by the
-`idx_idempotency_expires_at` index), at most 100,000 per run, so a large backlog clears
-over several runs instead of holding one long transaction. Batches use
-`FOR UPDATE SKIP LOCKED`, so every replica can run the purge at once without waiting on
-each other; no leader election is needed. Each statement has a 30-second timeout. A
-failed run is logged at `WARN` and the next one runs on schedule.
+by the application's `Clock`.
 
-It purges the `idempotency_keys` table only: with a custom `IdempotencyStore` that keeps
-keys elsewhere, leave it off and expire them in that store. To run a purge from your own
-scheduler instead, keep it off and call `IdempotencyKeyPurger(...).purgeExpired()`.
+- It deletes in batches of 1,000 rows (by the `idx_idempotency_expires_at` index), at
+  most 100,000 per run, so a large backlog clears over several runs instead of holding
+  one long transaction.
+- Batches use `FOR UPDATE SKIP LOCKED`, so every replica can run the purge at once
+  without waiting on each other; no leader election is needed.
+- Each statement has a 30-second timeout. A failed run is logged at `WARN` and the next
+  one runs on schedule.
+
+It purges `idempotency_keys` only: with a custom `IdempotencyStore`, leave it off and
+expire keys in that store. To purge from your own scheduler, keep it off and call
+`IdempotencyKeyPurger(...).purgeExpired()`.
 
 ## Testing it
 
@@ -301,8 +296,8 @@ Full-stack tests against the real `OrdersController` above, from
     }
 ```
 
-The same test class also covers a missing-key `400` and a missing-authority `403` — see
-the full file. For controlling *time* across a test (TTL expiry, key rotation), see
+The same test class also covers a missing-key `400` and a missing-authority `403`. For
+controlling *time* in a test (TTL expiry, key rotation), see
 [Clock discipline](clock.md#mutableclock-in-tests) and [Testing](../testing.md).
 
 ## Gotchas
@@ -319,11 +314,19 @@ the full file. For controlling *time* across a test (TTL expiry, key rotation), 
   retry may use a different multipart boundary without becoming a payload mismatch.
 - For a request that is neither multipart nor a form post, the filter reads the body (up
   to `max-body-size`) and wraps it in a custom `CachedBodyHttpServletRequest` so
-  `@RequestBody` deserialization downstream still works. A form post
-  (`application/x-www-form-urlencoded`) is hashed from the fields the container parsed
-  and continues as the original request, so `@RequestParam` still sees them. Multipart
-  requests continue downstream as the original, already-parsed
-  request, allowing `@RequestPart` and `MultipartFile` resolution to work normally.
-  If the container cannot parse the multipart body (size limits exceeded, malformed
-  body), the filter skips idempotency handling for that request and lets Spring's
-  normal multipart error handling respond (e.g. `413`); nothing is stored.
+  `@RequestBody` deserialization downstream still works.
+- A form post (`application/x-www-form-urlencoded`) is hashed from the fields the
+  container parsed and continues as the original request, so `@RequestParam` still sees
+  them.
+- Multipart requests continue downstream as the original, already-parsed request,
+  allowing `@RequestPart` and `MultipartFile` resolution to work normally. If the
+  container cannot parse the multipart body (size limits exceeded, malformed body), the
+  filter skips idempotency handling for that request and lets Spring's normal multipart
+  error handling respond (e.g. `413`); nothing is stored.
+
+## Next steps
+
+- [Prevent lost updates with ETags](etag.md): the other half of safe writes, for `PUT`.
+- [Database schema](../reference/schema.md): the `idempotency_keys` table.
+- [Replace an auto-configured bean](overriding-beans.md): plug in your own
+  `IdempotencyStore`.
