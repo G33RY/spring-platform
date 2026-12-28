@@ -24,6 +24,8 @@ class SameOriginFilterTest {
 
     private val withNoConfiguredOrigins = SameOriginFilter(emptyList(), problems, JsonMapper())
 
+    private val withAnyOrigin = SameOriginFilter(listOf("*"), problems, JsonMapper())
+
     @ParameterizedTest(name = "{0} Host={1} Origin={2} Sec-Fetch-Site={3} -> {4}")
     @CsvSource(
         nullValues = ["-"],
@@ -75,6 +77,28 @@ class SameOriginFilterTest {
         expectedStatus: Int,
     ) {
         assertDecision(withNoConfiguredOrigins, method, host, origin, fetchSite, expectedStatus)
+    }
+
+    @ParameterizedTest(name = "{0} Host={1} Origin={2} Sec-Fetch-Site={3} -> {4}")
+    @CsvSource(
+        nullValues = ["-"],
+        value = [
+            "POST,   api.example.com,      https://evil.example,         cross-site,  403",
+            "POST,   api.example.com,      https://evil.example,         same-site,   403",
+            "POST,   api.example.com,      https://evil.example,         -,           403",
+            "POST,   api.example.com,      https://api.example.com,      same-origin, 200",
+            "POST,   api.example.com,      https://api.example.com,      -,           200",
+            "GET,    api.example.com,      https://evil.example,         cross-site,  200",
+        ],
+    )
+    fun `an allow-everyone CORS origin never makes a cross-site write trusted`(
+        method: String,
+        host: String,
+        origin: String?,
+        fetchSite: String?,
+        expectedStatus: Int,
+    ) {
+        assertDecision(withAnyOrigin, method, host, origin, fetchSite, expectedStatus)
     }
 
     @Test

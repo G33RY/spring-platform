@@ -10,6 +10,11 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security**: `*` in `platform.security.cors.allowed-origins` no longer makes every
+  cross-site write pass the same-origin check (`csrf.same-origin`, on by default for the
+  `cloudflare` and `composite` edges). CORS still lets any site read; a write from
+  another site is a `403` again, and `*` counts as no origin configured. Before, with
+  `*`, a cross-site form or `fetch` POST carrying the Access cookie went through.
 - **Security, breaking**: with `platform.security.api.path-patterns` narrowed, the
   application refuses to start unless one of its own `SecurityFilterChain` beans matches
   every request. Before, any other chain satisfied the check, so a chain limited to

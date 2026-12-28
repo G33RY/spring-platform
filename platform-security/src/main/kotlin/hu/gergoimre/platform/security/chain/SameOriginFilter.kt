@@ -27,11 +27,13 @@ private val DEFAULT_PORTS = mapOf("http" to HTTP_PORT, "https" to HTTPS_PORT)
  * For an unsafe method (anything but `GET`, `HEAD`, `OPTIONS`, `TRACE`), in order:
  *
  * 1. an `Origin` in [trustedOrigins] (the CORS allow-list, as `CorsConfiguration` parsed
- *    it: one origin per element) passes;
+ *    it: one origin per element) passes. `*` is not an origin: it lets every site read
+ *    responses through CORS, but never makes a write trusted, and counts as no origin
+ *    configured below;
  * 2. `Sec-Fetch-Site: same-origin` or `none` passes, any other value is rejected;
  * 3. a request with neither header is not from a browser and passes;
  * 4. without `Sec-Fetch-Site` (an older browser), any other `Origin` (including `null`)
- *    is rejected when [trustedOrigins] holds a usable origin (or `*`): those are the
+ *    is rejected when [trustedOrigins] holds a usable origin: those are the
  *    application's own origins, and behind a proxy or tunnel the `Host` it receives is an
  *    internal one. Otherwise (empty, or only blank or malformed entries, such as an
  *    unset `${ORIGINS:}` placeholder), an `Origin` whose host and port match the request's
@@ -45,9 +47,7 @@ class SameOriginFilter(
     private val problems: Problems,
     private val objectMapper: JsonMapper,
 ) : OncePerRequestFilter() {
-    private val anyOriginTrusted = "*" in trustedOrigins
     private val trusted = trustedOrigins.mapNotNull { normalizedOrigin(it) }.toSet()
-    private val ownOriginsConfigured = anyOriginTrusted || trusted.isNotEmpty()
 
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -64,12 +64,12 @@ class SameOriginFilter(
 
     private fun isSameOrigin(request: HttpServletRequest): Boolean {
         val origin = request.getHeader(HttpHeaders.ORIGIN)
-        if (origin != null && (anyOriginTrusted || normalizedOrigin(origin) in trusted)) return true
+        if (origin != null && normalizedOrigin(origin) in trusted) return true
         val fetchSite = request.getHeader(SEC_FETCH_SITE)
         return when {
             fetchSite != null -> fetchSite.lowercase() in SAME_ORIGIN_FETCH_SITES
             origin == null -> true
-            ownOriginsConfigured -> false
+            trusted.isNotEmpty() -> false
             else -> originAuthority(origin)?.let { it == requestAuthority(request) } ?: false
         }
     }

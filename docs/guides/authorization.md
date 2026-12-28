@@ -216,7 +216,9 @@ browser send an **authenticated** request:
 So on `cloudflare` and `composite` the API chain runs `SameOriginFilter`, right after
 CORS. For an unsafe method (anything but `GET`, `HEAD`, `OPTIONS`, `TRACE`):
 
-1. an `Origin` listed in `platform.security.cors.allowed-origins` passes;
+1. an `Origin` listed in `platform.security.cors.allowed-origins` passes. `*` is not an
+   origin here: it lets any site read responses through CORS, but never makes a write
+   trusted, and counts as no origin listed in step 4;
 2. `Sec-Fetch-Site: same-origin` or `none` passes; `same-site` and `cross-site` are
    rejected (a sibling subdomain is another origin);
 3. a request with neither header is not from a browser and passes;
