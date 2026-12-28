@@ -37,6 +37,7 @@ overridable this way.
 | `jdbcIdempotencyStore` (`IdempotencyStore`) | web | type, `@ConditionalOnBean(JdbcTemplate::class)` | Swap the idempotency backing store (e.g. Redis). |
 | `idempotencyKeyFilter` | web | **name**, plus `@ConditionalOnBean(IdempotencyStore::class)`, `platform.web.idempotency.enabled` and a servlet web application | Replace the whole idempotency filter. |
 | `platformWebSchemaInitializer` | web | type, `@ConditionalOnClass(Flyway::class)` + `@ConditionalOnBean(DataSource::class)` | Take over platform-web's schema management entirely. |
+| `servletApplicationGuard` | security | **not conditional** | Cannot be replaced: platform-security secures servlet applications only, so it refuses to start a reactive one. |
 | `edgeConfigurationGuard` | security | type (but see below) | Cannot be usefully replaced: the class is final and its constructor runs the check. |
 | `jdbcRoleAuthorityReader` (`RoleAuthorityReader`) | security | type | Read `role_permissions` from somewhere other than JDBC. |
 | `permissionRegistry` | security | type | Replace the boot-time authority-catalogue check. |

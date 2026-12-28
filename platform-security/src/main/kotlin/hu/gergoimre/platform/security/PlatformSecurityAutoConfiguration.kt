@@ -14,11 +14,14 @@ import hu.gergoimre.platform.security.edge.OidcEdgeConfiguration
 import hu.gergoimre.platform.security.error.ProblemDetailAccessDeniedHandler
 import hu.gergoimre.platform.security.error.ProblemDetailAuthEntryPoint
 import hu.gergoimre.platform.web.error.Problems
+import org.springframework.beans.factory.SmartInitializingSingleton
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.web.context.reactive.ReactiveWebApplicationContext
+import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
@@ -44,12 +47,27 @@ import tools.jackson.databind.json.JsonMapper
  * migrate-only job with `spring.main.web-application-type=none`) needs no edge
  * configured and starts without it; [MethodSecurityConfiguration] stays on in every
  * application type, so a `@HasAuthority` method is still denied to a caller with no
- * authentication there.
+ * authentication there. A reactive (WebFlux) application refuses to start
+ * ([servletApplicationGuard]).
  */
 @AutoConfiguration
 @Import(MethodSecurityConfiguration::class)
 @EnableConfigurationProperties(PlatformSecurityProperties::class)
 class PlatformSecurityAutoConfiguration {
+    /**
+     * Refuses to start a reactive (WebFlux) application: the edge is built from servlet
+     * filters, so there it would register nothing and leave the application on Spring
+     * Boot's own default security instead, with no error.
+     */
+    @Bean
+    fun servletApplicationGuard(context: ApplicationContext): SmartInitializingSingleton =
+        SmartInitializingSingleton {
+            check(context !is ReactiveWebApplicationContext) {
+                "platform-security secures servlet web applications only (Spring MVC), and this is a reactive " +
+                    "(WebFlux) application. Use spring-boot-starter-web, or remove platform-security."
+            }
+        }
+
     /** The HTTP security edge: filter chains, edges, and the checks that serve them. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)

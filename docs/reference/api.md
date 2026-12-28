@@ -522,7 +522,7 @@ replace what it wires with your own beans.
 | --- | --- | --- |
 | `PlatformWebAutoConfiguration` | platform-web | `Problems`, `ProblemDetailLocalizer`, `FrameworkExceptionHandler`, Jackson defaults, `MoneyJacksonModule`, the `AppPrincipal` argument resolver, the Idempotency-Key filter. |
 | `PlatformWebSchemaAutoConfiguration` | platform-web | The optional embedded Flyway instance for `idempotency_keys` — see [Schema migrations](../guides/schema-migrations.md). |
-| `PlatformSecurityAutoConfiguration` | platform-security | `@HasAuthority` method security in every application; in a servlet web application only, the edge, the API and management filter chains, and `PermissionRegistry`. |
+| `PlatformSecurityAutoConfiguration` | platform-security | `@HasAuthority` method security in every application; in a servlet web application only, the edge, the API and management filter chains, and `PermissionRegistry`. A reactive (WebFlux) application refuses to start. |
 | `PlatformSecuritySchemaAutoConfiguration` | platform-security | The optional embedded Flyway instance for `roles`/`role_permissions`/`user_roles` — see [Schema migrations](../guides/schema-migrations.md). |
 | `ObservabilityAutoConfiguration` | platform-observability | Common metric tags, HTTP SLO buckets, `ObservedAspect`, the request-context MDC filter. |
 | `PlatformClockAutoConfiguration` | platform-observability | The `Clock` bean, `Clock.system(platform.clock.zone)` (`PlatformClockProperties`) — see [Clock discipline](../guides/clock.md). |

@@ -72,7 +72,8 @@ what you should see at each step**: [`docs/getting-started.md`](docs/getting-sta
   the one API security chain plus the management-port chain, `ClaimsPrincipalConverter`,
   the Cloudflare Access / OIDC / local-dev / composite (Cloudflare + Google identity
   token) edges, and its own schema migration for
-  `roles`/`role_permissions`/`user_roles`.
+  `roles`/`role_permissions`/`user_roles`. Servlet (Spring MVC) applications only: a
+  WebFlux application refuses to start.
 - **`platform-observability`** — the `Clock` bean (the system clock in `platform.clock.zone`, UTC by default),
   common metric tags, HTTP SLO histogram buckets, `ObservedAspect`, and the
   request-context MDC logging filter (pluggable `RequestContextContributor`s; the

@@ -10,6 +10,10 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security**: a reactive (WebFlux) application with platform-security refuses to
+  start, saying the library secures servlet applications only. Before, it started with
+  none of the platform's edge or filter chains, on Spring Boot's default security, and
+  nothing said so.
 - **Security**: `*` in `platform.security.cors.allowed-origins` no longer makes every
   cross-site write pass the same-origin check (`csrf.same-origin`, on by default for the
   `cloudflare` and `composite` edges). CORS still lets any site read; a write from

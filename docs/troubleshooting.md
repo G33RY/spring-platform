@@ -31,6 +31,14 @@ deployment's active profiles.
 **Fix**: delete it. To set the clock's zone use `platform.clock.zone`; for a different
 clock, declare a `Clock` bean. See [Clock discipline](guides/clock.md#configuration).
 
+### `platform-security secures servlet web applications only (Spring MVC), and this is a reactive (WebFlux) application. ...`
+
+**Cause**: the application runs on WebFlux. platform-security's edge and filter chains
+are servlet filters, so in a reactive application they would never run and the
+application would be left on Spring Boot's default security.
+**Fix**: build the application on Spring MVC (`spring-boot-starter-web`), or remove
+platform-security.
+
 ### `platform.security.api.path-patterns=[...] leaves every other path outside the API chain, and no other SecurityFilterChain bean matches every request, ...`
 
 **Cause**: `platform.security.api.path-patterns` narrows the API chain, and none of the

@@ -55,7 +55,11 @@ platform:
 There is no default. `EdgeConfigurationGuard` refuses to boot if `platform.security.edge`
 is unset or unrecognized. The edge, its guard and the filter chains exist only in a servlet
 web application, so a non-web run of the same jar (a migrate-only job with
-`spring.main.web-application-type=none`) needs no edge configured:
+`spring.main.web-application-type=none`) needs no edge configured. A reactive (WebFlux)
+application refuses to start (`servletApplicationGuard`): the edge is built from servlet
+filters, so there it would secure nothing.
+
+The edge guard's two messages:
 
 ```
 platform.security.edge must be set to one of: [cloudflare, oidc, local, composite]
