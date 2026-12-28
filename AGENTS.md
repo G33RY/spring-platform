@@ -146,6 +146,10 @@ check and for library PRs generally.
   `scripts/mkdocs_github_alerts.py` hook shows them as boxes on the site (test:
   `python3 scripts/test_mkdocs_github_alerts.py`). Never put one inside a list or table,
   or around an include-marked code sample: the marker must sit directly before its fence.
+- **Doc tables**: the `scripts/mkdocs_table_code_breaks.py` hook adds `<wbr>` break
+  points to inline code in table cells (after `.`, `(`, `,`, `=`, `_`, `/`, `|` and at
+  camelCase boundaries), and `extra.css` stops mid-word breaks there (test:
+  `python3 scripts/test_mkdocs_table_code_breaks.py`). It never touches `<pre>`.
 
 ## The clock rule
 

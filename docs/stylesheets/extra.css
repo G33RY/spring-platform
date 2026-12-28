@@ -173,3 +173,36 @@
 .md-typeset .danger > summary::after {
   background-color: var(--sp-caution-fg);
 }
+
+/* Inline code in table cells wraps only at the <wbr> break points that
+   scripts/mkdocs_table_code_breaks.py adds (after . ( , = _ / | and between camelCase
+   words), never in the middle of a word. */
+.md-typeset td code,
+.md-typeset th code {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* A table still wider than the screen fades out at the edge that hides more columns
+   (docs/javascripts/table-scroll-fade.js marks which), so a reader knows to swipe. */
+.md-typeset__scrollwrap {
+  --sp-fade: 2.5rem;
+}
+
+.md-typeset__scrollwrap.sp-more-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--sp-fade)), transparent);
+}
+
+.md-typeset__scrollwrap.sp-more-left {
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--sp-fade)), transparent);
+}
+
+.md-typeset__scrollwrap.sp-more-left.sp-more-right {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--sp-fade),
+    #000 calc(100% - var(--sp-fade)),
+    transparent
+  );
+}

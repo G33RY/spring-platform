@@ -164,6 +164,10 @@ once the first tagged release ships.
   catch-all chain of its own) and lists what 1.0.0 adds to the contract: `max-body-size`,
   32-byte cursor keys, the `Money` JSON limits, idempotency only for signed-in callers,
   `email_verified` on the composite edge, and per-start local dev keys.
+- On the site, inline code in a table cell wraps only at break points (after `.`, `(`,
+  `,`, `=`, `_`, `/`, `|` and between camelCase words), never in the middle of a name
+  (`scripts/mkdocs_table_code_breaks.py`). A table still wider than a phone screen fades
+  at the edge that hides more columns.
 
 ## [0.10.1] - 2026-12-28
 

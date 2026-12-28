@@ -16,9 +16,13 @@ validation:
 hooks:
   - scripts/mkdocs_github_alerts.py
   - scripts/mkdocs_github_links.py
+  - scripts/mkdocs_table_code_breaks.py
 
 extra_css:
   - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/table-scroll-fade.js
 
 theme:
   name: material
