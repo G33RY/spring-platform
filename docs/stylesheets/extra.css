@@ -1,0 +1,108 @@
+/* The logo's four colours (docs/assets/logo.svg), used across the site. Each has a
+   darker shade for the light scheme and a lighter one for the dark scheme, so text in
+   that colour stays readable on either background. */
+:root,
+[data-md-color-scheme="default"] {
+  --sp-purple: #5a2fe0;
+  --sp-teal: #187570;
+  --sp-green: #3f7f22;
+  --sp-orange: #c2470a;
+  --sp-tint: #6a3df014;
+}
+
+[data-md-color-scheme="slate"] {
+  --sp-purple: #a48bff;
+  --sp-teal: #3cc6be;
+  --sp-green: #7cc75a;
+  --sp-orange: #ff8a4c;
+  --sp-tint: #a48bff1f;
+}
+
+/* Brand primary (header, links) and accent (hover, focus). */
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #6a3df0;
+  --md-primary-fg-color--light: #8b68f5;
+  --md-primary-fg-color--dark: #4f22d6;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: #ffffffb3;
+}
+
+[data-md-color-accent="custom"] {
+  --md-accent-fg-color: #e8590c;
+  --md-accent-fg-color--transparent: #e8590c1a;
+  --md-accent-bg-color: #ffffff;
+  --md-accent-bg-color--light: #ffffffb3;
+}
+
+[data-md-color-scheme="default"][data-md-color-primary="custom"] {
+  --md-typeset-a-color: var(--sp-purple);
+}
+
+[data-md-color-scheme="slate"][data-md-color-primary="custom"] {
+  --md-typeset-a-color: var(--sp-purple);
+}
+
+/* A thin stripe of the four logo colours under the navigation tabs. */
+.md-tabs {
+  border-bottom: 0.2rem solid;
+  border-image: linear-gradient(
+      90deg,
+      #6a3df0 0 25%,
+      #1f8a84 25% 50%,
+      #4e9a2a 50% 75%,
+      #e8590c 75% 100%
+    )
+    1;
+}
+
+/* Page title in the brand purple. */
+.md-typeset h1 {
+  color: var(--sp-purple);
+  font-weight: 500;
+}
+
+/* Section headings cycle through the four colours, with a bar in the same colour. */
+.md-typeset h2 {
+  --sp-heading: var(--sp-purple);
+  color: var(--sp-heading);
+  border-left: 0.25rem solid var(--sp-heading);
+  padding-left: 0.6rem;
+  font-weight: 500;
+}
+
+.md-typeset h2:nth-of-type(4n + 2) {
+  --sp-heading: var(--sp-teal);
+}
+
+.md-typeset h2:nth-of-type(4n + 3) {
+  --sp-heading: var(--sp-green);
+}
+
+.md-typeset h2:nth-of-type(4n + 4) {
+  --sp-heading: var(--sp-orange);
+}
+
+.md-typeset h3 {
+  color: var(--sp-teal);
+}
+
+/* Tables: a tinted header row in the brand purple. */
+.md-typeset table:not([class]) th {
+  background-color: var(--sp-tint);
+  color: var(--sp-purple);
+}
+
+/* Inline code: a light purple tint instead of plain grey. */
+.md-typeset :not(pre) > code {
+  background-color: var(--sp-tint);
+}
+
+/* Diagrams (Mermaid) in the brand palette. Material sets these per colour scheme from the
+   accent colour, so they are set here on the same element, more specifically. */
+[data-md-color-scheme][data-md-color-primary="custom"] {
+  --md-mermaid-node-bg-color: var(--sp-tint);
+  --md-mermaid-node-fg-color: var(--sp-purple);
+  --md-mermaid-edge-color: var(--sp-teal);
+  --md-mermaid-label-bg-color: var(--md-default-bg-color);
+  --md-mermaid-label-fg-color: var(--sp-teal);
+}
