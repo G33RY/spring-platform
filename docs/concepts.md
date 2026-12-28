@@ -17,7 +17,7 @@ If a guide page uses a term you don't recognize, it's defined here.
 > non-Spring batch job, and a worker with no HTTP surface skips
 > `platform-web`/`platform-security` entirely.
 
-See [the module dependency matrix](reference/api.md) for every module's dependencies, and
+See [the module dependency matrix](reference/api.md#module-dependency-matrix) for every module's dependencies, and
 [the design ADR](adr/0001-design.md) for why the split exists.
 
 ## What happens to a request

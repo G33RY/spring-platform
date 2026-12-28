@@ -1,14 +1,13 @@
-# Keyset pagination (`Cursor` / `CursorCodec`)
+# Page through results
 
 Module: `platform-core` (`hu.gergoimre.platform.core.paging`).
 
-## Why
+Offset pagination (`?page=3&size=20`) breaks under concurrent writes and slows down at
+large offsets. Keyset pagination encodes "where I left off" (typically the last row's
+sort key and id) into an opaque token the client echoes back.
 
-Offset pagination (`?page=3&size=20`) breaks under concurrent writes — rows shift
-between pages, and large offsets get slow. Keyset pagination instead encodes "where I
-left off" (typically the last row's sort key and id) into an opaque token the client
-echoes back. `Cursor`/`CursorCodec` gives you that token, HMAC-signed so a client can
-never construct or tamper with one, with a built-in key-rotation seam.
+On this page you'll encode and decode that token with `Cursor`/`CursorCodec`, which
+HMAC-signs it so a client can never construct or tamper with one, and rotate its key.
 
 ## How
 
@@ -77,11 +76,14 @@ a raw exception type:
 Because `InvalidCursorException` is a `PlatformException`, [`FrameworkExceptionHandler`](errors-and-problems.md)
 renders it as `400` automatically — no special handling needed in your controller.
 
-**A cursor is bound to nothing but the key.** It carries no caller, no endpoint and no
-expiry: a client can share it, replay it as often as it likes, and send it to any
-endpoint whose codec uses the same key. The signature only proves your server issued
-it. If a cursor must be tied to a user, a query or a time, put that in the values you
-encode and check it after `decode` (or use a different key per endpoint).
+> [!WARNING]
+> **A cursor is bound to nothing but the key.** It carries no caller, no endpoint and no
+> expiry: a client can share it, replay it as often as it likes, and send it to any
+> endpoint whose codec uses the same key. The signature only proves your server issued
+> it.
+
+If a cursor must be tied to a user, a query or a time, put that in the values you encode
+and check it after `decode` (or use a different key per endpoint).
 
 There is **no expiry mechanism** in `CursorCodec` itself — "malformed or expired" in its
 KDoc is describing how you might use `InvalidCursorException` for a cursor your own code
@@ -109,3 +111,10 @@ assertThatThrownBy { codec.decode(tampered) }.isInstanceOf(InvalidCursorExceptio
   and useful as a "first page" sentinel if your API wants one.
 - Reserved characters (`&`, `=`, `.`, `/`, spaces) inside your keyset values round-trip
   correctly — they're URL-encoded as part of the payload, not passed through raw.
+
+## Next steps
+
+- [Return errors as problem details](errors-and-problems.md): how `InvalidCursorException`
+  reaches the client as a `400`.
+- [Make a POST safe to retry](idempotency.md): the next request-handling feature.
+- [Test your application](../testing.md): the general test patterns.

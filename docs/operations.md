@@ -1,7 +1,8 @@
-# Operations
+# Deploy and operate
 
-Running a spring-platform-based application in production: deployment shape,
-monitoring, the operator endpoints, and runbook-style fixes.
+Running a spring-platform-based application in production. On this page you'll migrate
+as a separate job, lock down the management port, monitor metrics, logs and traces, and
+fix common problems from the runbook.
 
 ## Deploying
 
@@ -37,12 +38,14 @@ network-restricted (reachable only inside the cluster/VPC, never exposed publicl
 allow-list (`platform.security.management.permitted-endpoints`, default `[health, info,
 prometheus]`) has **no authentication at all** for the endpoints on it.
 
-**Set `management.server.port`.** Spring Boot does not require it, and without it
-Actuator runs on the application's own port: every endpoint on the allow-list is then
-open to anyone who can reach the API. `prometheus` is on the default list, and its
-metrics give request counts and timings per URL, which show who is using what and when.
-If the application cannot have a separate, network-restricted management port, set
-`permitted-endpoints: [health]`.
+> [!WARNING]
+> **Set `management.server.port`.** Spring Boot does not require it, and without it
+> Actuator runs on the application's own port: every endpoint on the allow-list is then
+> open to anyone who can reach the API.
+
+`prometheus` is on the default list, and its metrics give request counts and timings per
+URL, which show who is using what and when. If the application cannot have a separate,
+network-restricted management port, set `permitted-endpoints: [health]`.
 
 ```yaml
 management:
@@ -122,5 +125,9 @@ curl http://internal-host:8081/actuator/env
 | A caller with a valid, verified token still gets `401` | They authenticated at the edge but aren't provisioned — your `PrincipalDirectory` returned `null`. Check your user/service-account store, not the token. |
 | A caller gets `403` on an endpoint they should have access to | `PermissionRegistry` would have refused to boot if the authority were undeclared — so the caller's `AppPrincipal.authorities` (from your `PrincipalDirectory`) doesn't include the required one. Check role assignment, not the library. |
 
-See also [Troubleshooting](troubleshooting.md) for exact error-message → cause → fix
-entries, and [FAQ](faq.md) for design-decision questions ("why is there no X").
+## Next steps
+
+- [Troubleshooting](troubleshooting.md): exact error message → cause → fix.
+- [Run the library's migrations](guides/schema-migrations.md): what the migrate-as-job
+  step does.
+- [FAQ](faq.md): design-decision questions ("why is there no X").

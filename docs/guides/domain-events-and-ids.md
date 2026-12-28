@@ -1,13 +1,13 @@
-# Domain events and ids
+# Publish events and make ids
 
 Module: `platform-core` (`hu.gergoimre.platform.core.event`, `hu.gergoimre.platform.core.id`).
 
-## Why
+Every service eventually needs the same three small things: a stable shape for an event
+crossing a boundary, the *same* id twice on purpose (redelivery), and a type per id at no
+runtime cost.
 
-Three small, unrelated problems that every service eventually needs solving the same
-way: a stable shape for an event crossing a module or service boundary, a way to
-generate the *same* id twice on purpose (redelivery), and a way to give every id its own
-type without runtime cost.
+On this page you'll implement a `DomainEvent`, derive a `deterministicId`, and bind id
+value classes to JDBC with `Identifier`.
 
 ## `DomainEvent`
 
@@ -59,10 +59,12 @@ broker, an outbox table) is entirely up to you.
 
 ### Behaviour under failure
 
-N/A — this is a plain interface with no runtime behavior of its own. The one rule that
-matters: `occurredAt` must come from an injected `java.time.Clock`, never `Instant.now()`
-— the [clock-discipline gates](clock.md) enforce this the same as any other main-source
-call site, in *your* code, since `DomainEvent` itself has no constructor to inject into.
+N/A — this is a plain interface with no runtime behavior of its own.
+
+> [!IMPORTANT]
+> `occurredAt` must come from an injected `java.time.Clock`, never `Instant.now()` — the
+> [clock-discipline gates](clock.md) enforce this the same as any other main-source call
+> site, in *your* code, since `DomainEvent` itself has no constructor to inject into.
 
 ### Testing it
 
@@ -170,3 +172,10 @@ functions are thin enough that a mock mostly tests the mock.
   `jackson-module-kotlin` on the classpath, a value class already serializes as its
   wrapped value. The one caveat: the wrapped type must be non-null (`val value: UUID`,
   never `UUID?`).
+
+## Next steps
+
+- [Get the time from the Clock](clock.md): where `occurredAt` comes from.
+- [Make a POST safe to retry](idempotency.md): deduplicate retried writes at the HTTP
+  edge.
+- [API reference](../reference/api.md): every public type's contract.

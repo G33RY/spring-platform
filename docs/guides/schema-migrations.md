@@ -1,17 +1,15 @@
-# Schema migrations
+# Run the library's migrations
 
 Modules: `platform-web` (`idempotency_keys`), `platform-security` (`roles`/
 `role_permissions`/`user_roles`). Both follow the identical mechanism described here.
 
-## Why
-
 The [Idempotency-Key filter](idempotency.md) and [role-based authorization](authorization.md)
-both need a table to exist before the application can use them — but neither wants to
-force every consumer to hand-copy DDL into their own migrations directory, or to run
-inside the application's own Flyway version line (where a library schema change could
-collide with your own numbering). Each module instead owns and runs its own embedded
-Flyway instance, with its own history table, completely independent of your application's
-migrations and of the other module's.
+each need a table, so each module owns and runs its own embedded Flyway instance with its
+own history table. You copy no DDL, and a library schema change never collides with your
+own migration numbering.
+
+On this page you'll add Flyway, choose `validate`, `migrate` or `none`, run a
+migrate-as-job step, and run your own Flyway against the same database.
 
 ## How
 
@@ -113,13 +111,15 @@ table), the schema is "non-empty with no history table" the first time it runs, 
 the library tables were created by a **different** Flyway instance with a different
 history table.
 
-**Set `baseline-version` below your first migration.** A baseline marks every version
-up to `baseline-version` as already applied, and the default is `1`. On a fresh database
-the library's tables exist before your Flyway runs, so it baselines at `1` and **silently
-skips your `V1__...`**: no error, a `BASELINE` row in `flyway_schema_history`, and your
-first tables missing. `baseline-version: 0` keeps `V1` and everything after it. With
-timestamp versions (`V20260101120000__...`) the default is already below them, but `0`
-is still safe.
+> [!CAUTION]
+> **Set `baseline-version` below your first migration.** A baseline marks every version
+> up to `baseline-version` as already applied, and the default is `1`. On a fresh
+> database the library's tables exist before your Flyway runs, so it baselines at `1`
+> and **silently skips your `V1__...`**: no error, a `BASELINE` row in
+> `flyway_schema_history`, and your first tables missing.
+
+`baseline-version: 0` keeps `V1` and everything after it. With timestamp versions
+(`V20260101120000__...`) the default is already below them, but `0` is still safe.
 
 A test that boots against an empty database and asserts that every one of your
 migrations is in `flyway_schema_history` with `type = 'SQL'` catches this, and any
@@ -169,3 +169,12 @@ state via `flyway.info()`, so it isn't meaningfully testable against a mock.
   hand-seeds its schema via raw SQL (rather than Flyway) needs
   `spring.flyway.enabled=false` and both `platform.*.schema.management=none` to avoid a
   spurious "non-empty schema, no history table" failure.
+
+## Next steps
+
+- [Deploy and operate](../operations.md#migrate-as-job): run `migrate` as its own step
+  before a rollout.
+- [Database schema](../reference/schema.md): every table, column and index the
+  migrations create.
+- [Upgrade from 0.x](../upgrading.md): adopt `migrate` on a database with a hand-copied
+  schema.

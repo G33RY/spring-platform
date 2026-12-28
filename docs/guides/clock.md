@@ -1,16 +1,16 @@
-# Clock discipline
+# Get the time from the Clock
 
 Module: `platform-observability` (`PlatformClockAutoConfiguration`, `MutableClock` in
 `testFixtures`); enforced across every module.
 
-## Why
+**No module ever calls a static "now" method:** every timestamp comes from an injected
+`java.time.Clock` bean, so a test can hold time still or move it forward. The
+[design ADR](../adr/0001-design.md#clock-discipline) explains why.
 
-`Instant.now()` scattered through main source is untestable — you can't make "now" hold
-still to assert a timestamp, and you can't fast-forward time to test TTL/expiry logic
-without a real wall-clock wait. spring-platform's answer: **no module ever calls a
-static "now" method.** Every timestamp comes from an injected `java.time.Clock` bean. In
-tests, swap that bean for [`MutableClock`](#mutableclock-in-tests) and control time
-directly.
+On this page you'll inject the `Clock`, set its zone, and control time in tests with
+[`MutableClock`](#mutableclock-in-tests).
+
+## How the rule is enforced
 
 This rule is enforced two independent ways, in every module, so a slip can't hide behind
 either gate alone:
@@ -76,9 +76,10 @@ for one. An unknown zone id refuses to boot.
 Any `Clock` bean you define yourself — of any name — always wins over the default
 (`@ConditionalOnMissingBean(Clock::class)`).
 
-Before 0.10.0 the scalar `platform.clock` (`system`, or another value to drop the
-default bean) chose the clock. It is gone: a leftover value refuses to boot, naming the
-property. Declare your own `Clock` bean instead of the old "any other value" switch.
+> [!NOTE]
+> Before 0.10.0 the scalar `platform.clock` (`system`, or another value to drop the
+> default bean) chose the clock. It is gone: a leftover value refuses to boot, naming the
+> property. Declare your own `Clock` bean instead of the old "any other value" switch.
 
 **`@AutoConfigureOrder(HIGHEST_PRECEDENCE)`**: this is its own top-level
 `@AutoConfiguration`, ordered ahead of every other auto-configuration in this library or
@@ -150,9 +151,11 @@ after `fixedAt`/`advance` rather than asserting against real wall-clock time.
 
 ## Gotchas
 
-- **One instance per test/context.** If several components share a Spring context, they
-  share the same `MutableClock` — reset it between tests (`clock.reset()`, or construct
-  a fresh context) rather than assuming isolation.
+> [!WARNING]
+> **One instance per test/context.** If several components share a Spring context, they
+> share the same `MutableClock` — reset it between tests (`clock.reset()`, or construct
+> a fresh context) rather than assuming isolation.
+
 - **Match the application's zone.** `MutableClock()` is UTC. With
   `platform.clock.zone` set, build it as `MutableClock(Clock.system(ZoneId.of("Europe/Budapest")))`
   so date logic sees the same day in tests; `fixedAt`, `advance` and `reset` keep that zone.
@@ -162,7 +165,15 @@ after `fixedAt`/`advance` rather than asserting against real wall-clock time.
   `ClockDisciplineTest` excludes `hu.gergoimre.platform.observability.time..` (where
   `PlatformClockAutoConfiguration` lives) and `hu.gergoimre.platform.observability.test..`
   (`MutableClock`'s default constructor argument and `reset()` legitimately construct a
-  real system clock to start from). Neither gate scans test source at all: every
-  `ClockDisciplineTest` imports with `DO_NOT_INCLUDE_TESTS`, and detekt's
-  `ForbiddenMethodCall` only runs on main sources (`detektMain`). Main code in any other
-  package has no exemption.
+  real system clock to start from). Main code in any other package has no exemption.
+- Neither gate scans test source at all: every `ClockDisciplineTest` imports with
+  `DO_NOT_INCLUDE_TESTS`, and detekt's `ForbiddenMethodCall` only runs on main sources
+  (`detektMain`).
+
+## Next steps
+
+- [Publish events and make ids](domain-events-and-ids.md): stamp `occurredAt` from the
+  injected `Clock`.
+- [Test your application](../testing.md): use `MutableClock` in full-stack tests.
+- [Configuration reference](../reference/configuration.md): `platform.clock.zone` and
+  every other property.

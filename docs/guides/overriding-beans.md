@@ -1,10 +1,11 @@
-# Overriding any auto-configured bean
+# Replace an auto-configured bean
 
-Almost every bean spring-platform registers is `@ConditionalOnMissingBean`, scoped
-either by **type** or by **name** — the rule of thumb, and why it sometimes has to be by
-name, is explained below. This page is the single place that lists every override point
-across all four modules, and also lists the beans that are deliberately **not**
-overridable this way.
+Almost every bean spring-platform registers is `@ConditionalOnMissingBean`, so your own
+bean replaces the library's. This page is the single place that lists every override
+point across all four modules, and the beans that are deliberately **not** overridable.
+
+On this page you'll learn when a bean backs off by type and when by name, find the bean
+to replace, and follow three worked examples.
 
 ## The rule
 
@@ -13,16 +14,19 @@ overridable this way.
   and the library's default simply never registers.
 - A handful of beans back off only if a bean **of that exact name** exists
   (`@ConditionalOnMissingBean(name = [...])`). This happens whenever the bean's type is
-  shared across modules or is meant to coexist with others of the same type — most
-  notably `jakarta.servlet.Filter` (platform-web's `idempotencyKeyFilter` and
-  platform-observability's `requestContextMdcFilter` are both typed `Filter`),
-  `RequestContextContributor` (multiple are meant to coexist), and Micrometer's
-  `MeterFilter` (platform-observability's `platformCommonTags` and
-  `httpServerRequestsSloCustomizer` are both typed `MeterFilter`, and both must apply).
-  Type-scoping there would
-  mean whichever bean happens to sort first alphabetically silently prevents the other
-  from ever registering — the normal case for a real consumer using both modules
-  together. Match the bean's exact method name if you need to replace one of these.
+  shared across modules or is meant to coexist with others of the same type:
+    - `jakarta.servlet.Filter`: platform-web's `idempotencyKeyFilter` and
+      platform-observability's `requestContextMdcFilter` are both typed `Filter`;
+    - `RequestContextContributor`: multiple are meant to coexist;
+    - Micrometer's `MeterFilter`: platform-observability's `platformCommonTags` and
+      `httpServerRequestsSloCustomizer` are both typed `MeterFilter`, and both must
+      apply.
+
+> [!IMPORTANT]
+> Match the bean's exact method name if you need to replace one of these. Type-scoping
+> there would mean whichever bean happens to sort first alphabetically silently prevents
+> the other from ever registering — the normal case for a real consumer using both
+> modules together.
 
 ## Override table
 
@@ -71,9 +75,11 @@ the same **name** is a `BeanDefinitionOverrideException` unless you enable
 
 A production deployment without a relational database (one already standardized on
 Redis, say) swaps `IdempotencyStore` for a Redis-backed implementation using `SETNX`
-for the same atomic claim — the interface contract, and everything downstream of it in
+for the same atomic claim. The interface contract, and everything downstream of it in
 `IdempotencyKeyFilter`, is identical either way, so no code outside your own
-`@Bean` method changes. `examples/single-tenant`'s
+`@Bean` method changes.
+
+`examples/single-tenant`'s
 [`InMemoryIdempotencyStore`](../../examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/InMemoryIdempotencyStore.kt)
 is the same shape at the smallest scale that still satisfies the atomic-claim contract —
 read it for the exact `begin`/`complete`/`release` semantics a real (Redis or otherwise)
@@ -140,10 +146,12 @@ class InMemoryIdempotencyStore : IdempotencyStore {
 
 `InMemoryIdempotencyStore` above is deliberately **not** wired into
 `examples/single-tenant` as the active bean — the app keeps the JDBC-backed default so
-its own idempotency tests exercise the real schema. To make a store like this the one
-platform-web actually uses, register it as an `IdempotencyStore` bean in your own
-`@Configuration` class: a single `@Bean fun idempotencyStore(): IdempotencyStore = InMemoryIdempotencyStore()`
-method. Because `jdbcIdempotencyStore` is `@ConditionalOnMissingBean(IdempotencyStore::class)`,
+its own idempotency tests exercise the real schema.
+
+To make a store like this the one platform-web actually uses, register it as an
+`IdempotencyStore` bean in your own `@Configuration` class: a single
+`@Bean fun idempotencyStore(): IdempotencyStore = InMemoryIdempotencyStore()` method.
+Because `jdbcIdempotencyStore` is `@ConditionalOnMissingBean(IdempotencyStore::class)`,
 your bean wins and platform-web's JDBC implementation never registers — the filter
 itself is unchanged; it depends only on the `IdempotencyStore` interface. See
 [`InMemoryIdempotencyStoreTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/InMemoryIdempotencyStoreTest.kt)
@@ -153,11 +161,16 @@ for a unit test of the contract itself, with no Spring context needed.
 
 The real override from `examples/single-tenant`, active for the whole app —
 [`CustomAccessDeniedConfigurationTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/CustomAccessDeniedConfigurationTest.kt)
-asserts the resulting `supportUrl` property is actually on the wire. **This bean only
-affects a denial raised at the filter-chain level** — a `@HasAuthority` (method
-security) denial, like `OrdersController`'s, is an `AccessDeniedException` thrown inside
-the controller call and rendered by [`FrameworkExceptionHandler.onDenied()`](errors-and-problems.md)
-instead, which this override does not touch:
+asserts the resulting `supportUrl` property is actually on the wire.
+
+> [!WARNING]
+> **This bean only affects a denial raised at the filter-chain level.** A
+> `@HasAuthority` (method security) denial, like `OrdersController`'s, is an
+> `AccessDeniedException` thrown inside the controller call and rendered by
+> [`FrameworkExceptionHandler.onDenied()`](errors-and-problems.md) instead, which this
+> override does not touch.
+
+The override:
 
 <!-- include: examples/single-tenant/src/main/kotlin/hu/gergoimre/platform/examples/singletenant/CustomAccessDeniedConfiguration.kt -->
 ```kotlin
@@ -257,3 +270,11 @@ See [Observability](observability.md#the-request-context-mdc-filter).
 - A bean you override must still satisfy every downstream `@ConditionalOnBean`/
   `@AutoConfigureAfter` relationship the library expects — e.g. replacing `IdempotencyStore`
   doesn't change that `idempotencyKeyFilter` still requires one to exist.
+
+## Next steps
+
+- [Extend and tune](../advanced.md): the extension points and a custom authentication
+  edge.
+- [Configuration reference](../reference/configuration.md): change behaviour with a
+  property before replacing a bean.
+- [API reference](../reference/api.md): the contract each replaceable type must keep.

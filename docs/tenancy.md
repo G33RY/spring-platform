@@ -1,11 +1,13 @@
-# Tenancy
+# Build a multi-tenant app
 
-spring-platform is deliberately **tenant-agnostic**. No module, no type, no
-`src/main` line anywhere in `platform-core`, `platform-web`, `platform-security`, or
-`platform-observability` knows what a tenant is. This document explains the rule, why
-it exists, and exactly what a multi-tenant project adds on top — worked from
-[`examples/multi-tenant`](../examples/multi-tenant), a runnable app you can read
-alongside this page.
+spring-platform is deliberately **tenant-agnostic**: no `src/main` line in
+`platform-core`, `platform-web`, `platform-security` or `platform-observability` knows
+what a tenant is. Tenancy varies too much between projects for one built-in shape to fit
+(see [the FAQ](faq.md#why-isnt-there-a-tenantid-field-on-appprincipal)).
+
+On this page you'll see the rule, then add the three pieces a multi-tenant project needs
+on top — worked from [`examples/multi-tenant`](../examples/multi-tenant), a runnable app
+you can read alongside this page.
 
 ## The rule
 
@@ -35,14 +37,12 @@ Anything else is a rule violation.
 
 ## Why
 
-A library that bakes in a `tenantId` field forces every consumer to have the same
-shape of tenancy — or to leave the field unused and lie about it. Real variance seen
-across projects: some are single-tenant and have no such concept at all; some are
-multi-tenant by customer; some multi-tenant by region *and* customer; some don't call
-it "tenant" at all (workspace, account, org). Pushing tenancy into `attributes` means
-every one of those shapes is just "read a different key" in application code — the
-library never has an opinion, and never needs a breaking change when a project's
-tenancy model changes.
+Pushing tenancy into `attributes` means every shape of tenancy (none, by customer, by
+region *and* customer, or not called "tenant" at all) is just "read a different key" in
+application code. The library never has an opinion, and never needs a breaking change
+when a project's tenancy model changes. The [FAQ](faq.md#why-isnt-there-a-tenantid-field-on-appprincipal)
+and the [design ADR](adr/0001-design.md#tenant-agnostic-by-construction) have the full
+reasoning.
 
 ## What a single-tenant project does
 
@@ -139,11 +139,12 @@ CREATE POLICY tenant_isolation ON notes
     USING (tenant_id = current_setting('app.tenant_id')::text);
 ```
 
-`current_setting('app.tenant_id', true)` turns a missing tenant into an empty result
-set — indistinguishable from a legitimately empty tenant, and it gets debugged as a
-data problem instead of the access-control bug it actually is. The strict,
-one-argument form throws instead, which is what you want: a missing tenant setting
-must be impossible to mistake for "no rows".
+> [!CAUTION]
+> `current_setting('app.tenant_id', true)` turns a missing tenant into an empty result
+> set — indistinguishable from a legitimately empty tenant, and it gets debugged as a
+> data problem instead of the access-control bug it actually is. The strict,
+> one-argument form throws instead, which is what you want: a missing tenant setting
+> must be impossible to mistake for "no rows".
 
 That way tenant isolation is enforced by the database itself, not by remembering to
 add a `WHERE tenant_id = ?` to every query. `platform-security`'s `role_permissions`
@@ -171,3 +172,12 @@ curl -H "Authorization: Bearer $GLOBEX_TOKEN" http://localhost:8080/api/v1/notes
 
 `MultiTenantApplicationTest` asserts the disjoint-results property directly: the acme
 caller's response contains acme's notes and never globex's, and vice versa.
+
+## Next steps
+
+- [Tour the two example apps](tutorial/example-apps.md): single-tenant and multi-tenant
+  side by side.
+- [Add metrics, traces, log context](guides/observability.md#the-request-context-mdc-filter):
+  add a `tenant` key to every log line.
+- [Choose an authentication edge](guides/authentication.md#principaldirectory--you-implement-this):
+  the `PrincipalDirectory` that sets the tenant attribute.

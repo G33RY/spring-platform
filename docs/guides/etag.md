@@ -1,13 +1,13 @@
-# ETag / optimistic locking
+# Prevent lost updates with ETags
 
 Module: `platform-web` (`hu.gergoimre.platform.web.etag`).
 
-## Why
+When two clients edit the same resource, one save silently overwrites the other.
+`ETagSupport` is a small, direct helper for the standard HTTP `If-Match` optimistic
+locking pattern, with no bigger concurrency framework.
 
-Two clients read the same resource, both edit it, both save — one overwrite silently
-wins and the other's changes vanish. `ETagSupport` gives you a small, direct helper for
-the standard HTTP `If-Match`/optimistic-locking pattern, without pulling in a bigger
-concurrency framework.
+On this page you'll send an ETag on a read, require `If-Match` on a write, and make the
+check-then-write atomic.
 
 ## How
 
@@ -133,17 +133,21 @@ as `properties`, so you get both values on the wire for free with no extra handl
 
 ### The check-then-write race
 
-`requireIfMatch` only checks — it does not itself make your read-modify-write atomic.
-Between reading `currentVersion` and writing your update, a concurrent writer can slip
-in and change the resource, and a naive `get(); check; set()` sequence lets both writers
-succeed (the exact lost update the pattern exists to prevent). `SettingsController` above
-guards against this with a compare-and-swap retry loop around the whole read-check-write
-sequence — `settings.compareAndSet(current, updated)` — so a losing writer's *next* loop
-iteration re-reads the now-current version and `requireIfMatch` throws
-`ETagMismatchException` for it too, the same `409` a sequential stale write gets. Do the
-same for a real, database-backed resource: an `UPDATE ... WHERE version = ?` guarded on
-the version you read (checking the affected-row count), not a plain
-`SELECT` then `UPDATE`.
+> [!WARNING]
+> `requireIfMatch` only checks — it does not itself make your read-modify-write atomic.
+> Between reading `currentVersion` and writing your update, a concurrent writer can slip
+> in and change the resource, and a naive `get(); check; set()` sequence lets both
+> writers succeed (the exact lost update the pattern exists to prevent).
+
+`SettingsController` above guards against this with a compare-and-swap retry loop around
+the whole read-check-write sequence — `settings.compareAndSet(current, updated)`. A
+losing writer's *next* loop iteration re-reads the now-current version, and
+`requireIfMatch` throws `ETagMismatchException` for it too, the same `409` a sequential
+stale write gets.
+
+Do the same for a real, database-backed resource: an `UPDATE ... WHERE version = ?`
+guarded on the version you read (checking the affected-row count), not a plain `SELECT`
+then `UPDATE`.
 
 ## Testing it
 
@@ -237,3 +241,10 @@ And the concurrency proof — two threads racing the same valid `If-Match`, exac
   conditional writes always, check for the header's presence explicitly before calling
   `requireIfMatch`, since a client that omits it entirely sails through unconditionally
   otherwise.
+
+## Next steps
+
+- [Make a POST safe to retry](idempotency.md): the other half of safe writes.
+- [Return errors as problem details](errors-and-problems.md): how the `409` and `428`
+  problems are rendered.
+- [Test your application](../testing.md): the general test patterns.

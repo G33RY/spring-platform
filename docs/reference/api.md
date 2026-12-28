@@ -511,6 +511,34 @@ One instance per test/context — if several components share a Spring context, 
 share this clock; reset between tests rather than relying on a fresh instance. See
 [Testing](../testing.md).
 
+## Module dependency matrix
+
+| Module | platform-core | platform-web | platform-security | platform-observability | Applies Spring Boot plugin | Publishes |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| platform-core | — | — | — | — | no | yes |
+| platform-web | api (main) | — | — | test source set (consumes observability's testFixtures) | no | yes |
+| platform-security | api (main) | implementation (main) | — | test source set (consumes observability's testFixtures) | no | yes |
+| platform-observability | api (main) | — | — | — | no | yes |
+| examples/single-tenant | implementation | implementation | implementation | implementation | **yes** | no (`Not published`) |
+| examples/multi-tenant | implementation | implementation | implementation | implementation | **yes** | no (`Not published`) |
+
+Notes:
+
+- Only the two examples apply the actual Spring Boot Gradle plugin (`bootRun`/`bootJar`)
+  — the four library modules use only `platform.spring-conventions` (a Spring Boot BOM
+  import for dependency versions), never the plugin itself.
+- `platform-security` depends on `platform-web` internally (for `Problems`, to render
+  its own 401/403) but does **not** re-export it as `api` — a consumer that wants
+  platform-web's public API directly (e.g. `Problems`, `ETagSupport`) must add
+  `platform-web` explicitly, which both examples do.
+- `platform-observability` is a `test`+`testFixtures`-only dependency of both
+  `platform-web` and `platform-security` (for `MutableClock` in their own test suites) —
+  it is not on their **main** compile classpath; a real application still adds it
+  explicitly for the `Clock` bean and MDC filter.
+
+The rest of this page is the full type-level contract of every public type these
+modules expose.
+
 ## Auto-configuration classes
 
 Each entry point is a `@AutoConfiguration`, discoverable via

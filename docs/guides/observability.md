@@ -1,15 +1,15 @@
-# Observability
+# Add metrics, traces, log context
 
 Module: `platform-observability` (metric tags, SLO buckets, `ObservedAspect`, the MDC
 request-context filter). Clock discipline is covered separately in
 [Clock discipline](clock.md).
 
-## Why
+Consistent tags, SLO buckets and a correlation id on every log line let a dashboard
+answer what you'd otherwise grep three services for. This module wires all three, each
+overridable on its own with `@ConditionalOnMissingBean`.
 
-Consistent tags, consistent SLO buckets, and a correlation id on every log line are the
-difference between "the dashboard already answers this" and "grep the logs by hand
-across three services." This module wires all three with `@ConditionalOnMissingBean`
-throughout, so you can override any single piece without losing the rest.
+On this page you'll tag metrics by environment, get SLO buckets on HTTP timings, time a
+method with `@Observed`, add keys to the log context, and set trace sampling.
 
 ## Common metric tags
 
@@ -28,9 +28,10 @@ platform:
   environment: production
 ```
 
-Note: an `application` tag also appears on your metrics, paired with
-`spring.application.name` — that one comes from Spring Boot Actuator's own default
-metrics configuration, not from this module.
+> [!NOTE]
+> An `application` tag also appears on your metrics, paired with
+> `spring.application.name` — that one comes from Spring Boot Actuator's own default
+> metrics configuration, not from this module.
 
 ## HTTP SLO histogram buckets
 
@@ -69,11 +70,13 @@ endpoint):
     fun charge(
 ```
 
-**Requires AspectJ weaving** — add `spring-boot-starter-aspectj` (or `aspectjweaver`) to
-your application; `platform-observability` itself only depends on it `compileOnly`, so
-it is not pulled in transitively (this is exactly why `examples/single-tenant`'s own
-`build.gradle.kts` adds `libs.spring.boot.starter.aspectj` explicitly). Without it, this
-bean simply never registers (no error).
+> [!IMPORTANT]
+> **Requires AspectJ weaving** — add `spring-boot-starter-aspectj` (or `aspectjweaver`)
+> to your application. Without it, this bean simply never registers (no error).
+
+`platform-observability` itself only depends on AspectJ `compileOnly`, so it is not
+pulled in transitively. This is exactly why `examples/single-tenant`'s own
+`build.gradle.kts` adds `libs.spring.boot.starter.aspectj` explicitly.
 
 ## The request-context MDC filter
 
@@ -89,8 +92,11 @@ The default `PrincipalRequestContextContributor` adds one key,
 context, in order, and stamps their combined keys onto the SLF4J MDC for the duration of
 the request.
 
-`principal.subject` is usually the caller's email address, so every log line of a
-signed-in request carries personal data, even though `AppPrincipal.toString()` masks it.
+> [!WARNING]
+> `principal.subject` is usually the caller's email address, so every log line of a
+> signed-in request carries personal data, even though `AppPrincipal.toString()` masks
+> it.
+
 If your logs must not hold it, replace the default contributor with a bean of the same
 name, for example one that adds nothing:
 
@@ -171,11 +177,12 @@ relevant bean if you need different behavior.
 Traces export at 100% from the application (`management.tracing.sampling.probability: 1.0`)
 — tail sampling (every error and every slow request kept, a sample of the rest) happens
 at your OTLP collector, not in application code. Head-sampling in the application would
-drop a trace before the collector ever saw it, defeating "keep every error." This is
-**configuration only** — no code in `platform-observability` performs sampling; point
-your OTLP exporter at a collector with tail sampling configured. A deployment without a
-tail-sampling collector should set a lower head-sampling probability (e.g. `0.1`) and
-accept the trade-off.
+drop a trace before the collector ever saw it, defeating "keep every error."
+
+This is **configuration only** — no code in `platform-observability` performs sampling;
+point your OTLP exporter at a collector with tail sampling configured. A deployment
+without a tail-sampling collector should set a lower head-sampling probability (e.g.
+`0.1`) and accept the trade-off.
 
 ## Testing it
 
@@ -204,3 +211,10 @@ for the full pattern, including the exception path.
   `requestContextMdcFilter` is name-scoped, not type-scoped, specifically so one
   module's filter doesn't silently prevent the other's from registering. Follow the same
   pattern if you override it.
+
+## Next steps
+
+- [Deploy and operate](../operations.md#monitoring): the metrics and log lines worth
+  alerting on.
+- [Build a multi-tenant app](../tenancy.md): add a `tenant` key to the log context.
+- [Get the time from the Clock](clock.md): the other half of `platform-observability`.

@@ -1,7 +1,8 @@
-# Testing an application that uses spring-platform
+# Test your application
 
-Fixtures shipped, deterministic-clock patterns, and full worked test examples for each
-layer.
+spring-platform ships test fixtures so a test can control time, mint real tokens and
+check your own architecture. On this page you'll use them in unit tests, full-stack
+Testcontainers tests and structural tests, with a worked example for each layer.
 
 ## What's shipped
 
@@ -49,12 +50,14 @@ A plain unit test that only needs one fixed instant can just pass `Clock.fixed(.
 directly — reach for `MutableClock` when a test needs to advance time across a sequence
 of operations. See [Clock discipline](guides/clock.md).
 
-Freezing time does not lock you out of your own endpoints: the `local`, `cloudflare` and
-`composite` edges judge token expiry by the same injected `Clock` that
-`LocalTokenMinter` stamps tokens with, so a token minted while the clock is frozen at
-any instant is accepted, and expires when you `advance` past its lifetime. (The `oidc`
-edge's decoder is built by Spring Boot from `issuer-uri` and uses the system clock; tests
-run on the `local` edge anyway.)
+> [!TIP]
+> Freezing time does not lock you out of your own endpoints: the `local`, `cloudflare`
+> and `composite` edges judge token expiry by the same injected `Clock` that
+> `LocalTokenMinter` stamps tokens with. A token minted while the clock is frozen at any
+> instant is accepted, and expires when you `advance` past its lifetime.
+
+The `oidc` edge's decoder is built by Spring Boot from `issuer-uri` and uses the system
+clock; tests run on the `local` edge anyway.
 
 ## Integration tests with Testcontainers
 
@@ -277,9 +280,10 @@ and `./gradlew --stop` between a long compile phase and a long test phase if you
 working in this repo itself (see [`AGENTS.md`](../AGENTS.md)). This doesn't apply to a
 consuming project unless it inherits the same constraint.
 
-## See also
+## Next steps
 
-- [Clock discipline](guides/clock.md) for the full `MutableClock` API.
-- [Authorization](guides/authorization.md#platformsecurityarchrules) for `PlatformSecurityArchRules`.
-- [Tour the two example apps](tutorial/example-apps.md) for the two
-  examples' complete test suites.
+- [Get the time from the Clock](guides/clock.md): the full `MutableClock` API.
+- [Protect endpoints with permissions](guides/authorization.md#platformsecurityarchrules):
+  the `PlatformSecurityArchRules` in detail.
+- [Tour the two example apps](tutorial/example-apps.md): the two examples' complete test
+  suites.

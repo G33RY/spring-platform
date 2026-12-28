@@ -1,8 +1,10 @@
-# Advanced
+# Extend and tune
 
-Extension points, multi-instance behavior, tenancy, performance tuning, and embedding
-without Spring Boot. The worked-example walkthrough is now
-[Tour the two example apps](tutorial/example-apps.md).
+Most applications need none of this page. Read it when you plug your own store, edge or
+error catalogue into the libraries, run many replicas, or tune performance.
+
+On this page you'll find every extension point, add a custom authentication edge, use
+`platform-core` without Spring Boot, and see how each feature behaves across replicas.
 
 ## Custom policies and extension points
 
@@ -26,14 +28,16 @@ and `OidcEdgeConfiguration` already use (see
 one following the shipped edges as your template, and note the constraint below before
 you do.
 
-`EdgeConfigurationGuard`'s `KNOWN_EDGES` set is fixed to the library's four values, so a
-custom edge **cannot** be selected via `platform.security.edge` — a custom value fails
-that guard's "unrecognized edge" check, and the check cannot be relaxed by overriding the
-bean: `EdgeConfigurationGuard` is a final class whose only constructor runs the
-`KNOWN_EDGES` check in `init`, and the `@ConditionalOnMissingBean` is type-scoped, so any
-replacement bean must be that same class and throws the same way. Gate your new edge's
-`@Configuration` on a different property of your own instead, and leave
-`platform.security.edge` set to one of the four known values.
+> [!IMPORTANT]
+> `EdgeConfigurationGuard`'s `KNOWN_EDGES` set is fixed to the library's four values, so
+> a custom edge **cannot** be selected via `platform.security.edge`. Gate your new
+> edge's `@Configuration` on a different property of your own instead, and leave
+> `platform.security.edge` set to one of the four known values.
+
+A custom value fails that guard's "unrecognized edge" check, and the check cannot be
+relaxed by overriding the bean: `EdgeConfigurationGuard` is a final class whose only
+constructor runs the `KNOWN_EDGES` check in `init`, and the `@ConditionalOnMissingBean`
+is type-scoped, so any replacement bean must be that same class and throws the same way.
 
 ### Embedding without Spring Boot
 
@@ -71,25 +75,9 @@ context — they are not designed to be embedded piecemeal outside one.
 ## Tenancy
 
 spring-platform is deliberately **tenant-agnostic**: no module has a `tenantId` field or
-type anywhere in `src/main`. The full pattern — worked from
-[`examples/multi-tenant`](../examples/multi-tenant) — lives in
-[`docs/tenancy.md`](tenancy.md). In short, a multi-tenant project adds exactly three
-things, all in its own code:
-
-1. A `TenantId` value class and an `AppPrincipal.tenantId` extension property built on
-   `requireAttribute("tenant")`.
-2. A `PrincipalDirectory` implementation that populates the `tenant` attribute per
-   principal.
-3. Data access scoped by `principal.tenantId` at the boundary — generalized in a real
-   Postgres-backed project into a row-level-security policy, using a per-statement
-   connection hook (e.g. a jOOQ `ExecuteListener`) to set a **transaction-local**
-   `app.tenant_id` (`set_config(..., true)`, never session scope — see
-   [`docs/tenancy.md`](tenancy.md#3-data-access-scoped-by-tenantid) for why session
-   scope leaks a tenant across pooled-connection requests, and why every tenant-scoped
-   access must therefore run inside an explicit transaction).
-
-Read [`docs/tenancy.md`](tenancy.md) for the full write-up, including the optional
-ArchUnit rule pattern for enforcing tenant-scoped parameters structurally.
+type anywhere in `src/main`. A multi-tenant project adds a `TenantId`, a
+`PrincipalDirectory` that sets a `tenant` attribute, and tenant-scoped data access, all
+in its own code: see [Build a multi-tenant app](tenancy.md).
 
 ## Performance tuning
 
@@ -110,30 +98,10 @@ ArchUnit rule pattern for enforcing tenant-scoped parameters structurally.
   [`AGENTS.md`](../AGENTS.md)) — this doesn't affect a consuming application's runtime
   performance, only how the library itself is built.
 
-## Module dependency matrix
+## Next steps
 
-| Module | platform-core | platform-web | platform-security | platform-observability | Applies Spring Boot plugin | Publishes |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| platform-core | — | — | — | — | no | yes |
-| platform-web | api (main) | — | — | test source set (consumes observability's testFixtures) | no | yes |
-| platform-security | api (main) | implementation (main) | — | test source set (consumes observability's testFixtures) | no | yes |
-| platform-observability | api (main) | — | — | — | no | yes |
-| examples/single-tenant | implementation | implementation | implementation | implementation | **yes** | no (`Not published`) |
-| examples/multi-tenant | implementation | implementation | implementation | implementation | **yes** | no (`Not published`) |
-
-Notes:
-
-- Only the two examples apply the actual Spring Boot Gradle plugin (`bootRun`/`bootJar`)
-  — the four library modules use only `platform.spring-conventions` (a Spring Boot BOM
-  import for dependency versions), never the plugin itself.
-- `platform-security` depends on `platform-web` internally (for `Problems`, to render
-  its own 401/403) but does **not** re-export it as `api` — a consumer that wants
-  platform-web's public API directly (e.g. `Problems`, `ETagSupport`) must add
-  `platform-web` explicitly, which both examples do.
-- `platform-observability` is a `test`+`testFixtures`-only dependency of both
-  `platform-web` and `platform-security` (for `MutableClock` in their own test suites) —
-  it is not on their **main** compile classpath; a real application still adds it
-  explicitly for the `Clock` bean and MDC filter.
-
-See [`docs/reference/api.md`](reference/api.md) for the full type-level contract of
-every public type these modules expose.
+- [Replace an auto-configured bean](guides/overriding-beans.md): every override point,
+  in one table.
+- [API reference](reference/api.md#module-dependency-matrix): the module dependency
+  matrix and every public type's contract.
+- [Build a multi-tenant app](tenancy.md): the full tenancy pattern.

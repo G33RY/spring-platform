@@ -44,7 +44,7 @@ dependencies {
 ```
 
 `platform-bom` pins every module to the same version, so the modules carry none of their
-own (see the [module dependency matrix](advanced.md#module-dependency-matrix) for exactly
+own (see the [module dependency matrix](reference/api.md#module-dependency-matrix) for exactly
 what each one needs).
 
 ## 3. Two property files
