@@ -9,7 +9,9 @@ observability wiring. All four share one version and are published together to M
 Full documentation lives in [`docs/`](docs/index.md), also published as a site with the
 generated KDoc at <https://g33ry.github.io/spring-platform/>; this page is the ten-minute
 quick start. [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md) is the
-reference guide for generating a new backend project on these libraries.
+reference guide for generating a new backend project on these libraries: an overview,
+then 14 pages under [`docs/backend-foundation/`](docs/backend-foundation/01-repository-layout.md)
+read in order.
 
 ## Quick start
 
@@ -90,30 +92,38 @@ how to test it.
 | Feature | Module | Page |
 | --- | --- | --- |
 | Errors: `ErrorType`, `PlatformException`, `Problems`, `FrameworkExceptionHandler` | core, web | [`guides/errors-and-problems.md`](docs/guides/errors-and-problems.md) |
-| `Money` | core | [`guides/money.md`](docs/guides/money.md) |
+| `Money`: create, compare and parse amounts; `CurrencyCode` | core | [`guides/money.md`](docs/guides/money.md) |
+| `Money`: rounding, division, splitting | core | [`guides/money-rounding.md`](docs/guides/money-rounding.md) |
+| `Money`: currency conversion with `ExchangeRate` | core | [`guides/money-conversion.md`](docs/guides/money-conversion.md) |
+| `Money` as JSON (`MoneyJacksonModule`) and in the database (JDBC helpers) | core, web | [`guides/money-wire-and-storage.md`](docs/guides/money-wire-and-storage.md) |
 | Keyset pagination: `Cursor` / `CursorCodec` | core | [`guides/pagination.md`](docs/guides/pagination.md) |
 | `DomainEvent`, `deterministicId`, `Identifier` | core | [`guides/domain-events-and-ids.md`](docs/guides/domain-events-and-ids.md) |
 | Clock discipline, `MutableClock` | observability | [`guides/clock.md`](docs/guides/clock.md) |
-| Authentication: `AppPrincipal`, edges (Cloudflare/OIDC/local/composite), `PrincipalDirectory` | core, security | [`guides/authentication.md`](docs/guides/authentication.md) |
-| Authorization: `@HasAuthority`, `PermissionRegistry`, roles schema, chains, CORS | security | [`guides/authorization.md`](docs/guides/authorization.md) |
+| Authentication: `AppPrincipal`, choosing an edge, `PrincipalDirectory` | core, security | [`guides/authentication.md`](docs/guides/authentication.md) |
+| One page per edge: Cloudflare Access, OIDC, Cloudflare Access + Google mobile, local | security | [`guides/auth-cloudflare.md`](docs/guides/auth-cloudflare.md), [`guides/auth-oidc.md`](docs/guides/auth-oidc.md), [`guides/auth-composite.md`](docs/guides/auth-composite.md), [`guides/auth-local.md`](docs/guides/auth-local.md) |
+| Authorization: `@HasAuthority`, `PermissionRegistry`, roles schema | security | [`guides/authorization.md`](docs/guides/authorization.md) |
+| Filter chains: API and SPA chains, CORS, cross-site requests, management port | security | [`guides/security-chains.md`](docs/guides/security-chains.md) |
 | `Idempotency-Key` filter | web | [`guides/idempotency.md`](docs/guides/idempotency.md) |
 | ETag / `If-Match` optimistic locking | web | [`guides/etag.md`](docs/guides/etag.md) |
 | Metric tags, SLO buckets, `ObservedAspect`, MDC request context | observability | [`guides/observability.md`](docs/guides/observability.md) |
 | Schema migrations (`platform.web.schema.management`, `platform.security.schema.management`) | web, security | [`guides/schema-migrations.md`](docs/guides/schema-migrations.md) |
 | Overriding any auto-configured bean | all | [`guides/overriding-beans.md`](docs/guides/overriding-beans.md) |
 | Tenancy (single- vs. multi-tenant) | — | [`docs/tenancy.md`](docs/tenancy.md) |
-| Every property, every type | — | [`reference/configuration.md`](docs/reference/configuration.md), [`reference/api.md`](docs/reference/api.md), [`reference/schema.md`](docs/reference/schema.md) |
+| Upgrading from a 0.x release | — | [`docs/upgrading.md`](docs/upgrading.md) |
+| Every property, every type, every error response | — | [`reference/configuration.md`](docs/reference/configuration.md), [`reference/api.md`](docs/reference/api.md), [`reference/schema.md`](docs/reference/schema.md), [`reference/error-responses.md`](docs/reference/error-responses.md) |
 
 ## Which page should I read?
 
 | You are... | Start with |
 | --- | --- |
-| New to this library | [`docs/getting-started.md`](docs/getting-started.md), then [`docs/concepts.md`](docs/concepts.md) |
+| New to this library | [`docs/getting-started.md`](docs/getting-started.md), then [`docs/concepts.md`](docs/concepts.md), then [`docs/tutorial/example-apps.md`](docs/tutorial/example-apps.md) |
+| Generating a new backend project on these libraries | [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md), then its 14 pages in order |
+| Upgrading from a 0.x release | [`docs/upgrading.md`](docs/upgrading.md) |
 | Adding a specific feature to an existing app | The feature map above |
 | Looking for an exact property, type, or table | [`docs/reference/`](docs/reference/) |
 | Deploying or operating a service that uses this library | [`docs/operations.md`](docs/operations.md) |
 | Writing tests against a service that uses this library | [`docs/testing.md`](docs/testing.md) |
-| Debugging an exact error message | [`docs/troubleshooting.md`](docs/troubleshooting.md) |
+| Debugging an exact error message | [`docs/troubleshooting.md`](docs/troubleshooting.md), [`docs/reference/error-responses.md`](docs/reference/error-responses.md) |
 | Wondering why a design decision was made | [`docs/faq.md`](docs/faq.md), [`docs/adr/0001-design.md`](docs/adr/0001-design.md) |
 | Building a multi-tenant app on top of this library | [`docs/tenancy.md`](docs/tenancy.md) |
 | Contributing to this repository itself | [`AGENTS.md`](AGENTS.md) |

@@ -143,6 +143,19 @@ once the first tagged release ships.
 
 ### Documentation
 
+- The documentation is reorganised by what the reader wants to do. The site's tabs are
+  Tutorial, How-to, Reference and Explanation, and the front page opens with a numbered
+  start-here path above four cards. Long guides are split by task: `Money` into four
+  pages, authentication into an overview plus one page per edge, authorization into
+  permissions and [filter chains](docs/guides/security-chains.md). New pages:
+  [`docs/tutorial/example-apps.md`](docs/tutorial/example-apps.md),
+  [`docs/upgrading.md`](docs/upgrading.md) and
+  [`docs/reference/error-responses.md`](docs/reference/error-responses.md). Every page
+  ends with Next steps; notes and warnings are GitHub alerts, shown as coloured boxes on
+  the site (`scripts/mkdocs_github_alerts.py`); the widest diagrams are split into small
+  ones. The Kotlin Backend Foundation guide is an overview plus 14 pages under
+  `docs/backend-foundation/`, read in order, with its code unchanged. Every existing page
+  keeps its path.
 - The Kotlin Backend Foundation guide targets spring-platform 1.0.0. A generated project
   resolves the libraries from Maven Central through `platform-bom` (no GitHub Packages
   repository, credentials or `packages: read`), logs `hu.gergoimre` at `DEBUG`, and is
