@@ -1,56 +1,76 @@
 # spring-platform documentation
 
-Full index of every page. Start at the [README](../README.md) if you haven't yet — it's
-the front door with a 10-minute quick start and the feature map.
+spring-platform is four small Kotlin + Spring Boot libraries that give every backend the
+same errors, money, sign-in, permissions, paging, retries and time. The
+[README](../README.md) has the 10-minute quick start and the feature map.
 
 ## Start here
 
-- [Getting started](getting-started.md) — install, minimal app, first run.
-- [Concepts](concepts.md) — the mental model, one diagram, every term defined once.
-- [Kotlin Backend Foundation](kotlin-backend-foundation.md) — the reference guide for
-  generating a new backend project on these libraries.
+New to spring-platform? Follow these three steps in order:
 
-## Guides (basic → advanced)
+1. [Build your first endpoint](getting-started.md): add the libraries, write one
+   endpoint and run it.
+2. [Read the concepts](concepts.md): what happens to a request, and every term defined
+   once.
+3. Pick the how-to for your next task from **Guides** below.
 
-1. [Errors and Problems](guides/errors-and-problems.md)
-2. [Money](guides/money.md)
-3. [Pagination (`Cursor`/`CursorCodec`)](guides/pagination.md)
-4. [Domain events and ids](guides/domain-events-and-ids.md)
-5. [Clock discipline](guides/clock.md)
-6. [Authentication](guides/authentication.md)
-7. [Authorization](guides/authorization.md)
-8. [Idempotency](guides/idempotency.md)
-9. [ETag / optimistic locking](guides/etag.md)
-10. [Observability](guides/observability.md)
-11. [Schema migrations](guides/schema-migrations.md)
-12. [Overriding any auto-configured bean](guides/overriding-beans.md)
+<div class="grid cards" markdown>
 
-## Reference
+-   **Start here**
 
-- [Configuration](reference/configuration.md) — every property, type, default.
-- [API](reference/api.md) — every public type's contract, grouped by package.
-- [Schema](reference/schema.md) — every table, column, index, and upgrade path.
+    ---
 
-## Operating and testing
+    Get a running app first, then learn the model.
 
-- [Operations](operations.md) — deploying, monitoring, operator endpoints, runbook.
-- [Testing](testing.md) — fixtures, deterministic clocks, complete test examples.
-- [Advanced](advanced.md) — extension points, multi-instance behavior, tenancy,
-  performance, embedding without Spring Boot, the full worked-example walkthrough.
+    - [Build your first endpoint](getting-started.md)
+    - [Generate a new backend](kotlin-backend-foundation.md)
+    - [Concepts](concepts.md)
 
-## When something's wrong
+-   **Guides**
 
-- [Troubleshooting](troubleshooting.md) — exact error message → cause → fix.
-- [FAQ](faq.md) — "why doesn't this library do X" design-decision questions.
+    ---
 
-## Design rationale
+    Short pages named after the task you have.
 
-- [`docs/tenancy.md`](tenancy.md) — the tenant-agnostic rule, in full.
-- [`docs/adr/0001-design.md`](adr/0001-design.md) — why four modules, why this security
-  model, why RFC 9457, why clock discipline.
+    - [Return errors as problem details](guides/errors-and-problems.md)
+    - [Create and compare amounts](guides/money.md)
+    - [Choose an authentication edge](guides/authentication.md)
+    - [Protect endpoints with permissions](guides/authorization.md)
+    - [Make a POST safe to retry](guides/idempotency.md)
+
+-   **Reference**
+
+    ---
+
+    Plain facts to look up.
+
+    - [Configuration properties](reference/configuration.md)
+    - [API](reference/api.md)
+    - [Database schema](reference/schema.md)
+    - [Error messages (troubleshooting)](troubleshooting.md)
+
+-   **Understand**
+
+    ---
+
+    Why the libraries work the way they do.
+
+    - [Concepts](concepts.md)
+    - [Design decisions](adr/0001-design.md)
+    - [FAQ](faq.md)
+    - [The tenancy rule](tenancy.md)
+
+</div>
 
 ## Project history
 
-- [`CHANGELOG.md`](../CHANGELOG.md)
-- [`AGENTS.md`](../AGENTS.md) — build/test/release conventions for working *on* this
-  repository (not for consuming it).
+- [CHANGELOG](../CHANGELOG.md): what changed in each release.
+- [AGENTS.md](../AGENTS.md): build, test and release conventions for working *on* this
+  repository, not for using it.
+
+## Next steps
+
+- [Build your first endpoint](getting-started.md): the shortest path to a running app.
+- [Concepts](concepts.md): the request pipeline and every term, defined once.
+- [Configuration reference](reference/configuration.md): every property, its type and
+  default.

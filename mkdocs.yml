@@ -74,34 +74,41 @@ markdown_extensions:
 
 nav:
   - Home: index.md
-  - Start here:
-      - Getting started: getting-started.md
-      - Concepts: concepts.md
-      - Start a new backend: kotlin-backend-foundation.md
-  - Guides:
-      - Errors and problems: guides/errors-and-problems.md
-      - Money: guides/money.md
-      - Pagination: guides/pagination.md
-      - Domain events and ids: guides/domain-events-and-ids.md
-      - Clock discipline: guides/clock.md
-      - Authentication: guides/authentication.md
-      - Authorization: guides/authorization.md
-      - Idempotency: guides/idempotency.md
-      - ETag / optimistic locking: guides/etag.md
-      - Observability: guides/observability.md
-      - Schema migrations: guides/schema-migrations.md
-      - Overriding beans: guides/overriding-beans.md
+  - Tutorial:
+      - Build your first endpoint: getting-started.md
+  - How-to:
+      - Start a project:
+          - Generate a new backend: kotlin-backend-foundation.md
+          - Build a multi-tenant app: tenancy.md
+      - Errors:
+          - Return errors as problem details: guides/errors-and-problems.md
+      - Money:
+          - Create and compare amounts: guides/money.md
+      - Sign-in:
+          - Choose an authentication edge: guides/authentication.md
+      - Permissions:
+          - Protect endpoints with permissions: guides/authorization.md
+      - Requests:
+          - Page through results: guides/pagination.md
+          - Make a POST safe to retry: guides/idempotency.md
+          - Prevent lost updates with ETags: guides/etag.md
+      - Time, events, ids:
+          - Get the time from the Clock: guides/clock.md
+          - Publish events and make ids: guides/domain-events-and-ids.md
+      - Run it:
+          - Run the library's migrations: guides/schema-migrations.md
+          - Add metrics, traces, log context: guides/observability.md
+          - Test your application: testing.md
+          - Deploy and operate: operations.md
+          - Replace an auto-configured bean: guides/overriding-beans.md
+          - Extend and tune: advanced.md
   - Reference:
       - Configuration: reference/configuration.md
       - API: reference/api.md
       - Schema: reference/schema.md
+      - Error messages (troubleshooting): troubleshooting.md
       - KDoc (generated): https://g33ry.github.io/spring-platform/api/
-  - Operate and test:
-      - Operations: operations.md
-      - Testing: testing.md
-      - Advanced: advanced.md
-      - Tenancy: tenancy.md
-  - Help:
-      - Troubleshooting: troubleshooting.md
-      - FAQ: faq.md
+  - Explanation:
+      - Concepts: concepts.md
       - Design decisions: adr/0001-design.md
+      - FAQ: faq.md
