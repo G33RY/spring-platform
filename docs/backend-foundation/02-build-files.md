@@ -13,13 +13,6 @@ plugins { id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 dependencyResolutionManagement {
     repositories {
         mavenCentral()
-        maven {
-            url = uri("https://maven.pkg.github.com/G33RY/spring-platform")
-            credentials {
-                username = providers.gradleProperty("gpr.user").getOrElse(System.getenv("GITHUB_ACTOR") ?: "")
-                password = providers.gradleProperty("gpr.token").getOrElse(System.getenv("GITHUB_TOKEN") ?: "")
-            }
-        }
     }
 }
 
@@ -63,14 +56,15 @@ kover = "0.9.11"
 archunit = "1.5.1"
 kotestAssertions = "6.3.0"
 mockk = "1.14.13"
-platform = "0.10.0"
+platform = "1.0.0"
 
 [libraries]
 kotlin-bom             = { module = "org.jetbrains.kotlin:kotlin-bom", version.ref = "kotlin" }
-platform-core          = { module = "hu.gergoimre.platform:platform-core",          version.ref = "platform" }
-platform-web           = { module = "hu.gergoimre.platform:platform-web",           version.ref = "platform" }
-platform-security      = { module = "hu.gergoimre.platform:platform-security",      version.ref = "platform" }
-platform-observability = { module = "hu.gergoimre.platform:platform-observability", version.ref = "platform" }
+platform-bom           = { module = "hu.gergoimre.platform:platform-bom", version.ref = "platform" }
+platform-core          = { module = "hu.gergoimre.platform:platform-core" }            # version from platform-bom
+platform-web           = { module = "hu.gergoimre.platform:platform-web" }
+platform-security      = { module = "hu.gergoimre.platform:platform-security" }
+platform-observability = { module = "hu.gergoimre.platform:platform-observability" }
 modulith-bom      = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "springModulith" }
 modulith-starter  = { module = "org.springframework.modulith:spring-modulith-starter-core" }
 modulith-jdbc     = { module = "org.springframework.modulith:spring-modulith-starter-jdbc" }
@@ -95,9 +89,9 @@ kover          = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 ```
 
 > [!IMPORTANT]
-> **Versions** — Boot, Kotlin, Jackson, Testcontainers, detekt, Spotless, ktlint, ArchUnit and MockK are the versions spring-platform 0.10.0 itself is built and tested with; Modulith, jOOQ, Flyway and the PostgreSQL driver are the latest patch of the line Boot 4.2.1 is built against. Pin the latest patch of each minor.
+> **Versions** — Boot, Kotlin, Jackson, Testcontainers, detekt, Spotless, ktlint, ArchUnit and MockK are the versions spring-platform 1.0.0 itself is built and tested with; Modulith, jOOQ, Flyway and the PostgreSQL driver are the latest patch of the line Boot 4.2.1 is built against. Pin the latest patch of each minor.
 >
-> Keep jOOQ, Flyway and the PostgreSQL driver equal to what Boot manages, since the runtime gets Boot's and only the build-time codegen uses these numbers. Do not move Spring Boot off 4.2 while spring-platform is 0.10.x, and keep Spring Modulith on the line built for that Boot.
+> Keep jOOQ, Flyway and the PostgreSQL driver equal to what Boot manages, since the runtime gets Boot's and only the build-time codegen uses these numbers. Do not move Spring Boot off 4.2 while spring-platform is 1.0.x, and keep Spring Modulith on the line built for that Boot.
 
 **`build-logic/settings.gradle.kts · build-logic/build.gradle.kts`**
 
@@ -235,6 +229,7 @@ dependencies {
     implementation("tools.jackson.module:jackson-module-kotlin")                // Jackson 3
     implementation("io.micrometer:micrometer-registry-prometheus")
 
+    implementation(platform(libs.platform.bom))      // one version for every spring-platform module
     implementation(libs.platform.core)
     implementation(libs.platform.web)
     implementation(libs.platform.security)
@@ -253,6 +248,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-postgresql")              // Testcontainers 2 artifact name
     testImplementation(libs.modulith.test)
+    testImplementation(platform(libs.platform.bom))
     testImplementation(testFixtures(libs.platform.observability))   // MutableClock
     testImplementation(testFixtures(libs.platform.security))        // PlatformSecurityArchRules
     testImplementation(libs.archunit); testImplementation(libs.kotest.assertions); testImplementation(libs.mockk)
@@ -274,6 +270,7 @@ dependencies {
     codegenMigrate(libs.flyway.commandline) { exclude(group = "org.flywaydb") }
     codegenMigrate(libs.flyway.core); codegenMigrate(libs.flyway.command.mcp)
     codegenMigrate(libs.flyway.postgres); codegenMigrate(libs.postgresql)
+    codegenMigrate(platform(libs.platform.bom))   // this configuration resolves outside implementation
     codegenMigrate(libs.platform.web); codegenMigrate(libs.platform.security)
 }
 val schemaOwners = listOf(   // (history table, location) - same pairs the libraries use at runtime

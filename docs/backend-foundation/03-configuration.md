@@ -70,7 +70,9 @@ logging:
     {{pkg}}: INFO
 ```
 
-For `{{edge}} = oidc`, replace `access` with `spring.security.oauth2.resourceserver.jwt.issuer-uri`; for `composite`, add `platform.security.google.audiences` (see spring-platform's configuration reference). An application that also serves a browser front end narrows the API chain with `platform.security.api.path-patterns` and declares its own chain for the rest (spring-platform's authorization guide).
+For `{{edge}} = oidc`, replace `access` with `spring.security.oauth2.resourceserver.jwt.issuer-uri` and set `spring.security.oauth2.resourceserver.jwt.audiences` to at least one value, or the application refuses to start; for `composite`, add `platform.security.google.audiences` (see spring-platform's configuration reference).
+
+An application that also serves a browser front end narrows the API chain with `platform.security.api.path-patterns` and declares its own chain for the rest (spring-platform's filter chains guide). That chain must match every request outside the API paths, or the application refuses to start.
 
 **`app/src/main/resources/application-local.yml`**
 
@@ -96,7 +98,7 @@ management:
   endpoints.web.exposure.include: "*"
 logging:
   structured.format.console: ""    # human-readable locally
-  level: { {{pkg}}: DEBUG, com.g33ry: DEBUG }
+  level: { {{pkg}}: DEBUG, hu.gergoimre: DEBUG }
 ```
 
 **`app/src/test/resources/application-test.yml`** — loaded by the test base class's `@ActiveProfiles("test")`

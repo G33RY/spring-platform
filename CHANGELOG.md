@@ -141,6 +141,17 @@ once the first tagged release ships.
   `CloudflareAccessConfiguration` and `CompositeEdgeConfiguration` now take the `Clock`
   as a second constructor argument.
 
+### Documentation
+
+- The Kotlin Backend Foundation guide targets spring-platform 1.0.0. A generated project
+  resolves the libraries from Maven Central through `platform-bom` (no GitHub Packages
+  repository, credentials or `packages: read`), logs `hu.gergoimre` at `DEBUG`, and is
+  told that an unknown user gets `401`, not `403`. The guide also says when the
+  application refuses to start (no OIDC audience; an API chain narrowed without a
+  catch-all chain of its own) and lists what 1.0.0 adds to the contract: `max-body-size`,
+  32-byte cursor keys, the `Money` JSON limits, idempotency only for signed-in callers,
+  `email_verified` on the composite edge, and per-start local dev keys.
+
 ## [0.10.1] - 2026-12-28
 
 ### Fixed

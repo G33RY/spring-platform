@@ -93,7 +93,7 @@ class JdbcPrincipalDirectory(private val dsl: DSLContext) : PrincipalDirectory {
             .from(USER_ROLES).join(ROLE_PERMISSIONS).on(ROLE_PERMISSIONS.ROLE_NAME.eq(USER_ROLES.ROLE_NAME))
             .where(USER_ROLES.SUBJECT.eq(email))
             .fetch(ROLE_PERMISSIONS.AUTHORITY).filterNotNull().toSet()   // TableField types are nullable
-        if (authorities.isEmpty()) return null            // unknown user -> 403 from the library
+        if (authorities.isEmpty()) return null            // unknown user -> 401 from the library
         return AppPrincipal(subject = email, kind = PrincipalKind.HUMAN, authorities = authorities)
     }
 

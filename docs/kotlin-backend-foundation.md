@@ -2,7 +2,7 @@
 
 Everything needed to generate a new Kotlin / Spring Boot backend on top of **spring-platform**. Every file on pages 01–14 is created exactly as shown, with the placeholders in [§0](#00-inputs-and-rules) substituted. Nothing here is optional unless it says so.
 
-**Stack:** Kotlin 2.5.0 · Spring Boot 4.2.1 · Jackson 3.1 (Boot-managed) · JDK 25 toolchain · Gradle 9.9.4 · PostgreSQL 18 · jOOQ 3.21 · Flyway 12 (Boot-managed) · Spring Modulith 2.2 · spring-platform 0.10.0
+**Stack:** Kotlin 2.5.0 · Spring Boot 4.2.1 · Jackson 3.1 (Boot-managed) · JDK 25 toolchain · Gradle 9.9.4 · PostgreSQL 18 · jOOQ 3.21 · Flyway 12 (Boot-managed) · Spring Modulith 2.2 · spring-platform 1.0.0
 
 ## How to use this guide
 
