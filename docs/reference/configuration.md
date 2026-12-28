@@ -40,7 +40,7 @@ Source: `PlatformSecurityProperties`.
 | Property | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `platform.security.edge` | `String?` | *(none — required)* | Must be exactly `cloudflare`, `oidc`, `local`, or `composite`. Unset or unrecognized refuses to boot (`EdgeConfigurationGuard`). |
-| `platform.security.cors.allowed-origins` | `List<String>` | `[]` | Origins allowed by the API chain's CORS config. Empty means no cross-origin browser access is configured. Also the application's own origins for the same-origin check (`csrf.same-origin`): behind a proxy or tunnel, list your public origin here. |
+| `platform.security.cors.allowed-origins` | `List<String>` | `[]` | Origins allowed by the API chain's CORS config. Empty means no cross-origin browser access is configured. Also the application's own origins for the same-origin check (`csrf.same-origin`): behind a proxy or tunnel, list your public origin here. An element may hold several comma-separated origins; both checks read the list as `CorsConfiguration` parses it (split, trimmed, trailing slash dropped), and blank elements count as none. |
 | `platform.security.cors.allowed-methods` | `List<String>` | `[GET, POST, PUT, PATCH, DELETE]` | Allowed CORS methods. |
 | `platform.security.cors.allowed-headers` | `List<String>` | `[*]` | Allowed CORS request headers. |
 | `platform.security.cors.allow-credentials` | `Boolean` | `false` | Whether the CORS response allows credentials. |

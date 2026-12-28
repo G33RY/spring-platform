@@ -18,7 +18,10 @@ once the first tagged release ships.
   application's public address. List your public origin in `cors.allowed-origins`
   (behind a proxy, CORS already needed it there). With no origins configured, the
   request's own host and port are still the reference, now read as the servlet container
-  reports them, so `server.forward-headers-strategy` is honoured.
+  reports them, so `server.forward-headers-strategy` is honoured. The check reads the
+  origins exactly as CORS parses them: an element listing several, comma-separated
+  (`["${BROWSER_ORIGINS}"]`), counts as each of them, and blank entries (an unset
+  placeholder) count as none configured.
 - A non-web run (`spring.main.web-application-type=none`, such as the migrate-as-job
   step in docs/operations.md) now starts. The security edge, both filter chains,
   `EdgeConfigurationGuard`, `PermissionRegistry`, the 401/403 handlers and the

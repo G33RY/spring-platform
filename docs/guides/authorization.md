@@ -245,7 +245,10 @@ That is the one place the library learns your application's own origins, and the
 check needs it there anyway unless the proxy's forwarded headers are trusted. With it
 set, an older browser's write from any other origin is rejected, including one that
 matches the internal `Host`. If your pages are served from more than one origin, list
-every one of them.
+every one of them. One entry may hold several, comma-separated
+(`allowed-origins: ["${BROWSER_ORIGINS}"]`): CORS and this check read the same parsed
+list, split at the commas, trimmed, with a trailing slash dropped. A blank entry, such as
+an unset placeholder, counts as no origin.
 
 With `cors.allowed-origins` empty, the request's own host and port are the reference:
 the `Host` header, or the forwarded host and port when `server.forward-headers-strategy`

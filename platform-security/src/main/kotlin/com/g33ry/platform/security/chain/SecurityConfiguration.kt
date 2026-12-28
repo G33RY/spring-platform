@@ -106,8 +106,11 @@ class SecurityConfiguration {
         accessDeniedHandler: AccessDeniedHandler,
         problems: Problems,
         objectMapper: JsonMapper,
-    ): SecurityFilterChain =
-        http
+    ): SecurityFilterChain {
+        // Built once: the same-origin check reads the origins exactly as CORS parsed them
+        // (split at commas, trimmed, trailing slash removed), not the raw property list.
+        val cors = corsConfiguration(properties.cors)
+        return http
             .apply {
                 val api = properties.api
                 if (!api.coversAllPaths()) securityMatcher(*api.pathPatterns.toTypedArray())
@@ -121,10 +124,10 @@ class SecurityConfiguration {
                 it.contentSecurityPolicy { csp -> csp.policyDirectives("default-src 'none'") }
                 it.httpStrictTransportSecurity { hsts -> hsts.includeSubDomains(true) }
                 it.frameOptions { frame -> frame.deny() }
-            }.addFilter(corsFilter(properties.cors, ProblemDetailCorsProcessor(problems, objectMapper)))
+            }.addFilter(corsFilter(cors, ProblemDetailCorsProcessor(problems, objectMapper)))
             .apply {
                 if (properties.sameOriginCheckEnabled()) {
-                    val sameOrigin = SameOriginFilter(properties.cors.allowedOrigins, problems, objectMapper)
+                    val sameOrigin = SameOriginFilter(cors.allowedOrigins.orEmpty(), problems, objectMapper)
                     addFilterAfter(sameOrigin, CorsFilter::class.java)
                 }
             }.authorizeHttpRequests {
@@ -144,6 +147,7 @@ class SecurityConfiguration {
                 it.authenticationEntryPoint(authEntryPoint)
                 it.accessDeniedHandler(accessDeniedHandler)
             }.build()
+    }
 
     /**
      * Refuses to boot when `platform.security.api.path-patterns` leaves paths outside
@@ -170,20 +174,20 @@ class SecurityConfiguration {
     // A CorsFilter of our own rather than http.cors { }: CorsConfigurer offers no way to
     // set the CorsProcessor, and the default one answers a rejection in plain text.
     private fun corsFilter(
-        cors: PlatformSecurityProperties.Cors,
+        configuration: CorsConfiguration,
         processor: CorsProcessor,
-    ): CorsFilter = CorsFilter(corsConfigurationSource(cors)).apply { setCorsProcessor(processor) }
+    ): CorsFilter = CorsFilter(corsConfigurationSource(configuration)).apply { setCorsProcessor(processor) }
 
-    private fun corsConfigurationSource(cors: PlatformSecurityProperties.Cors): CorsConfigurationSource {
-        val configuration =
-            CorsConfiguration().apply {
-                allowedOrigins = cors.allowedOrigins
-                allowedMethods = cors.allowedMethods
-                allowedHeaders = cors.allowedHeaders
-                allowCredentials = cors.allowCredentials
-            }
-        return UrlBasedCorsConfigurationSource().apply { registerCorsConfiguration("/**", configuration) }
-    }
+    private fun corsConfiguration(cors: PlatformSecurityProperties.Cors): CorsConfiguration =
+        CorsConfiguration().apply {
+            allowedOrigins = cors.allowedOrigins
+            allowedMethods = cors.allowedMethods
+            allowedHeaders = cors.allowedHeaders
+            allowCredentials = cors.allowCredentials
+        }
+
+    private fun corsConfigurationSource(configuration: CorsConfiguration): CorsConfigurationSource =
+        UrlBasedCorsConfigurationSource().apply { registerCorsConfiguration("/**", configuration) }
 
     private companion object {
         val PLATFORM_CHAINS = setOf("managementChain", "apiChain")

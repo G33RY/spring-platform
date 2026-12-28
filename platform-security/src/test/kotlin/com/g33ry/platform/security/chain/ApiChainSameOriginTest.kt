@@ -177,3 +177,43 @@ class ApiChainSameOriginForwardedHostTest {
             .andExpect(status().isForbidden)
     }
 }
+
+/**
+ * One configured element listing several origins, as `allowed-origins: ["${BROWSER_ORIGINS}"]`
+ * gives: CORS splits it at the commas, and the same-origin check must read the same origins.
+ */
+@SpringBootTest(classes = [ChainTestApp::class], webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@TestPropertySource(
+    properties = [
+        CHAIN_TEST_EDGE_LOCAL,
+        CHAIN_TEST_NO_DATASOURCE,
+        "platform.security.csrf.same-origin=true",
+        "platform.security.cors.allowed-origins[0]=https://api.example.com, https://app.example.com/",
+    ],
+)
+class ApiChainSameOriginCommaDelimitedOriginsTest {
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @Autowired
+    private lateinit var localTokenMinter: LocalTokenMinter
+
+    private fun olderBrowserWrite(origin: String) =
+        post("/api/open")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer ${localTokenMinter.mintForHuman("reader@example.com")}")
+            .header(HttpHeaders.HOST, "api.example.com")
+            .header(HttpHeaders.ORIGIN, origin)
+
+    @Test
+    fun `without Sec-Fetch-Site a write from each origin in a comma-delimited entry passes`() {
+        mockMvc.perform(olderBrowserWrite("https://api.example.com")).andExpect(status().isOk)
+        mockMvc.perform(olderBrowserWrite("https://app.example.com")).andExpect(status().isOk)
+    }
+
+    @Test
+    fun `without Sec-Fetch-Site a write from an origin not in the comma-delimited entry is rejected`() {
+        mockMvc.perform(olderBrowserWrite("https://evil.example")).andExpect(status().isForbidden)
+    }
+}

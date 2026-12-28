@@ -6,6 +6,7 @@ import io.mockk.every
 import io.mockk.mockk
 import jakarta.servlet.FilterChain
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.beans.factory.ObjectProvider
@@ -74,6 +75,14 @@ class SameOriginFilterTest {
         expectedStatus: Int,
     ) {
         assertDecision(withNoConfiguredOrigins, method, host, origin, fetchSite, expectedStatus)
+    }
+
+    @Test
+    fun `a blank configured origin, as an unset placeholder leaves, counts as no configured origin`() {
+        val filter = SameOriginFilter(listOf(""), problems, JsonMapper())
+
+        assertDecision(filter, "POST", "api.example.com", "https://api.example.com", null, 200)
+        assertDecision(filter, "POST", "api.example.com", "https://evil.example", null, 403)
     }
 
     @Suppress("LongParameterList") // one parameterized row, passed through as is

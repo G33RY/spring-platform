@@ -417,8 +417,9 @@ class SameOriginFilter(trustedOrigins: List<String>, problems: Problems, objectM
 The API chain's cross-site check, added after the CORS filter when
 `PlatformSecurityProperties.sameOriginCheckEnabled()` is true
 (`platform.security.csrf.same-origin`, on by default for `cloudflare` and `composite`).
-`trustedOrigins` is `platform.security.cors.allowed-origins`: when it is not empty, it is
-also the only reference for a request without `Sec-Fetch-Site`, never the `Host` header.
+`trustedOrigins` is `platform.security.cors.allowed-origins` as the API chain's
+`CorsConfiguration` parsed it (one origin per element): when it holds a usable origin, it
+is also the only reference for a request without `Sec-Fetch-Site`, never the `Host` header.
 See [Authorization](../guides/authorization.md#cross-site-requests).
 
 ### `com.g33ry.platform.security.edge`
