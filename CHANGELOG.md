@@ -10,6 +10,10 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security**: a `@ModelAttribute` or query-object field whose value could not be
+  converted (`abc` for a `UUID`) is reported in `violations` with the fixed message
+  `"Value has the wrong type or format"`. Before, the response carried Spring's own text,
+  which names Java types and repeats the caller's input.
 - **Security**: a reactive (WebFlux) application with platform-security refuses to
   start, saying the library secures servlet applications only. Before, it started with
   none of the platform's edge or filter chains, on Spring Boot's default security, and

@@ -137,7 +137,7 @@ that constant's `message`.
 | Exception | Status | `code` | `detail` | Notes |
 | --- | --- | --- | --- | --- |
 | `PlatformException` | `ex.errorType.status` | `ex.errorType.code` | `ex.message` (defaults to `errorType.message`) | Every `ex.properties` entry copied onto the body. Logged at `INFO`: `"Handled {code}"` — never the stack. |
-| `MethodArgumentNotValidException` (Jakarta Validation) | 400 | `request.invalid` | `"Request validation failed"` | `violations`: `[{"field": ..., "message": ...}]`, one per failed field. |
+| `MethodArgumentNotValidException` (Jakarta Validation, or a `@ModelAttribute` field that could not be converted) | 400 | `request.invalid` | `"Request validation failed"` | `violations`: `[{"field": ..., "message": ...}]`, one per failed field. A value that could not be converted to its field's type (`abc` for a `UUID`) gets the fixed message `"Value has the wrong type or format"`, never Spring's own text, which names Java types and repeats the input. |
 | `HttpMessageNotReadableException` — malformed body, or a Kotlin non-null reference field missing entirely | 400 | `request.malformed` | `"Request body could not be read"` | `field` is set only when the cause is `MismatchedInputException` (the missing-Kotlin-field case) — joins the JSON path with `.`, e.g. `"name"`. Non-JSON bodies get no `field`. |
 | `MaxUploadSizeExceededException` — multipart upload over `spring.servlet.multipart.*` limits | 413 | `request.payload_too_large` | `"Upload exceeds the maximum allowed size"` | |
 | `MultipartException` — multipart body that cannot be parsed | 400 | `request.malformed_multipart` | `"Multipart request could not be read"` | |

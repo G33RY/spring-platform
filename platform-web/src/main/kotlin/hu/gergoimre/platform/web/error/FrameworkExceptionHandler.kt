@@ -55,21 +55,24 @@ class FrameworkExceptionHandler(
         return body
     }
 
-    /** Tier 1: HTTP-level, not domain-level. */
+    /**
+     * Tier 1: HTTP-level, not domain-level. A value that could not even be converted to
+     * its field's type (a binding failure, e.g. `abc` for a `UUID` in a
+     * `@ModelAttribute`) gets [BINDING_FAILURE_MESSAGE] instead of Spring's own text,
+     * which names Java types and repeats the input.
+     */
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun onValidation(
         ex: MethodArgumentNotValidException,
         locale: Locale,
-    ): ProblemDetail =
-        problems.of(
-            FrameworkError.INVALID,
-            locale,
-            properties =
-                mapOf(
-                    "violations" to
-                        ex.bindingResult.fieldErrors.map { mapOf("field" to it.field, "message" to it.defaultMessage) },
-                ),
-        )
+    ): ProblemDetail {
+        val violations =
+            ex.bindingResult.fieldErrors.map {
+                val message = if (it.isBindingFailure) BINDING_FAILURE_MESSAGE else it.defaultMessage
+                mapOf("field" to it.field, "message" to message)
+            }
+        return problems.of(FrameworkError.INVALID, locale, properties = mapOf("violations" to violations))
+    }
 
     /**
      * A body that is not JSON at all, or is JSON but has the wrong shape for a field
@@ -205,5 +208,6 @@ class FrameworkExceptionHandler(
 
     private companion object {
         val log: Logger = LoggerFactory.getLogger(FrameworkExceptionHandler::class.java)
+        const val BINDING_FAILURE_MESSAGE = "Value has the wrong type or format"
     }
 }

@@ -27,12 +27,14 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.ErrorResponseException
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -83,6 +85,10 @@ private data class StrictThing(
 
 private data class PricedThing(
     val price: Money,
+)
+
+private data class ThingFilter(
+    val id: UUID?,
 )
 
 @RestController
@@ -137,6 +143,11 @@ private class ExceptionThrowingController {
     fun search(
         @RequestParam q: String,
     ): String = "found-$q"
+
+    @GetMapping("/filter")
+    fun filter(
+        @ModelAttribute filter: ThingFilter,
+    ): String = "filtered-${filter.id}"
 
     @GetMapping("/things/{id}")
     fun thing(
@@ -245,6 +256,18 @@ class FrameworkExceptionHandlerTest {
             ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value("request.invalid"))
             .andExpect(jsonPath("$.violations[0].field").value("name"))
+    }
+
+    @Test
+    fun `a binding failure names the field with a fixed message, no type name or echoed input`() {
+        mockMvc
+            .perform(get("/test/filter").param("id", "not-a-uuid"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("request.invalid"))
+            .andExpect(jsonPath("$.violations[0].field").value("id"))
+            .andExpect(jsonPath("$.violations[0].message").value("Value has the wrong type or format"))
+            .andExpect(content().string(not(containsString("java."))))
+            .andExpect(content().string(not(containsString("not-a-uuid"))))
     }
 
     @Test
