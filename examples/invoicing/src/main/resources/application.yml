@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: invoicing
+  profiles:
+    active: local
+  datasource:
+    url: jdbc:postgresql://localhost:5432/invoicing
+    username: postgres
+    password: postgres
+  # The app's own migrations (src/main/resources/db/migration) run after platform-web's
+  # and platform-security's, each library with its own history table. From this Flyway's
+  # point of view the schema already has tables the first time it runs, so it baselines.
+  flyway:
+    baseline-on-migrate: true
+
+platform:
+  security:
+    edge: local
+    schema:
+      management: migrate
+  web:
+    schema:
+      management: migrate
+
+invoicing:
+  # Signs pagination cursors. 32+ random bytes, base64. Local development only: a real
+  # deployment injects its own secret, e.g. INVOICING_CURSOR_KEY.
+  cursor-key: bG9jYWwtZGV2ZWxvcG1lbnQtY3Vyc29yLWtleS1ub3Qtc2VjcmV0
+
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
