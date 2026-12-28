@@ -26,11 +26,17 @@ private val DEFAULT_PORTS = mapOf("http" to HTTP_PORT, "https" to HTTPS_PORT)
  *
  * For an unsafe method (anything but `GET`, `HEAD`, `OPTIONS`, `TRACE`), in order:
  *
- * 1. an `Origin` in [trustedOrigins] (the CORS allow-list) passes;
+ * 1. an `Origin` in [trustedOrigins] (the CORS allow-list, as `CorsConfiguration` parsed
+ *    it: one origin per element) passes;
  * 2. `Sec-Fetch-Site: same-origin` or `none` passes, any other value is rejected;
- * 3. without `Sec-Fetch-Site` (an older browser), an `Origin` whose host and port match
- *    the request's `Host` passes, any other `Origin` (including `null`) is rejected;
- * 4. a request with neither header is not from a browser and passes.
+ * 3. a request with neither header is not from a browser and passes;
+ * 4. without `Sec-Fetch-Site` (an older browser), any other `Origin` (including `null`)
+ *    is rejected when [trustedOrigins] holds a usable origin (or `*`): those are the
+ *    application's own origins, and behind a proxy or tunnel the `Host` it receives is an
+ *    internal one. Otherwise (empty, or only blank or malformed entries, such as an
+ *    unset `${ORIGINS:}` placeholder), an `Origin` whose host and port match the request's
+ *    own, as the servlet container reports them (the `Host` header, or the forwarded
+ *    host under `server.forward-headers-strategy`), passes instead.
  *
  * A rejection is a `403` [SecurityError.CROSS_SITE_REJECTED] problem.
  */
@@ -41,6 +47,7 @@ class SameOriginFilter(
 ) : OncePerRequestFilter() {
     private val anyOriginTrusted = "*" in trustedOrigins
     private val trusted = trustedOrigins.mapNotNull { normalizedOrigin(it) }.toSet()
+    private val ownOriginsConfigured = anyOriginTrusted || trusted.isNotEmpty()
 
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -62,15 +69,14 @@ class SameOriginFilter(
         return when {
             fetchSite != null -> fetchSite.lowercase() in SAME_ORIGIN_FETCH_SITES
             origin == null -> true
+            ownOriginsConfigured -> false
             else -> originAuthority(origin)?.let { it == requestAuthority(request) } ?: false
         }
     }
 
     private fun requestAuthority(request: HttpServletRequest): String {
-        val host = request.getHeader(HttpHeaders.HOST) ?: "${request.serverName}:${request.serverPort}"
-        val hasPort = if (host.startsWith("[")) "]:" in host else ':' in host
-        val withPort = if (hasPort) host else "$host:${DEFAULT_PORTS[request.scheme] ?: request.serverPort}"
-        return withPort.lowercase()
+        val port = request.serverPort.takeIf { it > 0 } ?: DEFAULT_PORTS[request.scheme]
+        return "${request.serverName}:$port".lowercase()
     }
 }
 

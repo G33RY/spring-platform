@@ -217,9 +217,12 @@ CORS. For an unsafe method (anything but `GET`, `HEAD`, `OPTIONS`, `TRACE`):
 1. an `Origin` listed in `platform.security.cors.allowed-origins` passes;
 2. `Sec-Fetch-Site: same-origin` or `none` passes; `same-site` and `cross-site` are
    rejected (a sibling subdomain is another origin);
-3. without `Sec-Fetch-Site` (an older browser), an `Origin` whose host and port match
-   the request's `Host` passes, any other `Origin` (including `null`) is rejected;
-4. a request with neither header is not from a browser and passes.
+3. a request with neither header is not from a browser and passes;
+4. without `Sec-Fetch-Site` (an older browser), any other `Origin` (including `null`) is
+   rejected when `cors.allowed-origins` is set: those are your application's own origins,
+   and the `Host` it receives may be an internal one. Only when `cors.allowed-origins` is
+   empty does an `Origin` pass whose host and port match the request's own, as the
+   servlet container reports them.
 
 A rejection is a `403` problem with `code` `request.cross_site_rejected`
 (`SecurityError.CROSS_SITE_REJECTED`). Safe methods are never checked, so they must not
@@ -234,10 +237,25 @@ platform:
 
 Turn it on for `oidc` if your deployment adds credentials outside your code (a proxy
 that exchanges a session cookie for a bearer token, for example); turn it off only if
-nothing but your own clients can reach the API with credentials. The `Host` comparison
-uses the header the application receives, so behind a proxy that rewrites `Host`,
-keep it (Boot's `server.forward-headers-strategy` does not change the `Host` header)
-or list your public origin in `cors.allowed-origins`.
+nothing but your own clients can reach the API with credentials.
+
+Behind a reverse proxy or tunnel (Cloudflare Tunnel, for example), list your public
+origin in `cors.allowed-origins`, as in `allowed-origins: ["https://app.example.com"]`.
+That is the one place the library learns your application's own origins, and the CORS
+check needs it there anyway unless the proxy's forwarded headers are trusted. With it
+set, an older browser's write from any other origin is rejected, including one that
+matches the internal `Host`. If your pages are served from more than one origin, list
+every one of them. One entry may hold several, comma-separated
+(`allowed-origins: ["${BROWSER_ORIGINS}"]`): CORS and this check read the same parsed
+list, split at the commas, trimmed, with a trailing slash dropped. A blank entry, such as
+an unset placeholder, counts as no origin.
+
+With `cors.allowed-origins` empty, the request's own host and port are the reference:
+the `Host` header, or the forwarded host and port when `server.forward-headers-strategy`
+is set. Behind a proxy that rewrites `Host` and is not trusted for forwarded headers,
+an older browser's legitimate write is then rejected, so set `cors.allowed-origins`.
+Browsers have sent `Sec-Fetch-Site` on every request since 2023 (Safari 16.4), so this
+step only matters for older ones.
 
 ## Management port
 

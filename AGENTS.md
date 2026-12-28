@@ -65,7 +65,9 @@ captain's own document and is out of scope for this check and for library PRs ge
 - `platform-security` — the security edge (`ClaimsPrincipalConverter` and its
   Cloudflare Access / OIDC / local-dev implementations, selected by
   `platform.security.edge`), `PermissionRegistry`, `@HasAuthority`, the one API
-  filter chain plus the management-port chain (`SecurityConfiguration`). Ships
+  filter chain plus the management-port chain (`SecurityConfiguration`). That HTTP edge
+  lives in `PlatformSecurityAutoConfiguration.ServletEdge`, servlet web applications
+  only, so a non-web (migrate-only) run boots; method security stays unconditional. Ships
   `PlatformSecurityArchRules` in its `testFixtures`. Owns and runs its own
   `roles`/`role_permissions`/`user_roles` schema migration
   (`com.g33ry.platform.security.schema`, same design as `platform-web`'s, own
@@ -275,6 +277,10 @@ recipe, not something a test in this repo currently exercises.
   `webSchemaOrdering`/`securitySchemaOrdering` (not a shared generic name) because a
   real consumer loads both auto-configurations together, and two bean *definitions*
   with the same name is a hard `BeanDefinitionOverrideException`, not a silent merge.
+- **spotless/ktlint (140 columns, no `.editorconfig`) and detekt `MaxLineLength` (120)
+  disagree**: `spotlessApply` re-joins a wrapped signature or turns a block body back into
+  one expression-body line up to 140 characters, which detekt then rejects. Shorten
+  names instead of re-wrapping.
 - detekt's `MagicNumber` rule fires on every numeric literal in an enum constant's
   argument list by default; `config/detekt/detekt.yml`'s `style.MagicNumber.ignoreEnums:
   true` exempts enum constant declarations specifically (not arithmetic elsewhere) —

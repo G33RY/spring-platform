@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Test
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
 import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration
-import org.springframework.boot.test.context.assertj.AssertableApplicationContext
-import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
@@ -42,7 +42,7 @@ class IdempotencyAutoConfigurationOrderingTest {
 
     @Test
     fun `the idempotency store and filter register when Boot supplies the JdbcTemplate`() {
-        ApplicationContextRunner()
+        WebApplicationContextRunner()
             .withPropertyValues(
                 "spring.datasource.url=${postgres.jdbcUrl}",
                 "spring.datasource.username=${postgres.username}",
@@ -54,7 +54,7 @@ class IdempotencyAutoConfigurationOrderingTest {
                     PlatformWebAutoConfiguration::class.java,
                 ),
             ).withUserConfiguration(Deps::class.java)
-            .run { context: AssertableApplicationContext ->
+            .run { context: AssertableWebApplicationContext ->
                 assertThat(context).hasSingleBean(IdempotencyStore::class.java)
                 assertThat(context).hasSingleBean(IdempotencyKeyFilter::class.java)
                 assertThat(context).hasBean("idempotencyKeyFilter")

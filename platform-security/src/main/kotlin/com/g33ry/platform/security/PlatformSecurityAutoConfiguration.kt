@@ -17,8 +17,10 @@ import com.g33ry.platform.web.error.Problems
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.core.env.Environment
 import org.springframework.jdbc.core.JdbcTemplate
@@ -36,53 +38,65 @@ import tools.jackson.databind.json.JsonMapper
  * always imported but each is individually `@ConditionalOnProperty`-gated, so only the
  * selected one activates. Every bean is `@ConditionalOnMissingBean`, so a consuming
  * project can override any piece.
+ *
+ * Everything but method security is the HTTP edge, so it registers only in a servlet
+ * web application ([ServletEdge]). A non-web run of the same application (a
+ * migrate-only job with `spring.main.web-application-type=none`) needs no edge
+ * configured and starts without it; [MethodSecurityConfiguration] stays on in every
+ * application type, so a `@HasAuthority` method is still denied to a caller with no
+ * authentication there.
  */
 @AutoConfiguration
-@Import(
-    MethodSecurityConfiguration::class,
-    SecurityConfiguration::class,
-    CloudflareAccessConfiguration::class,
-    OidcEdgeConfiguration::class,
-    LocalEdgeConfiguration::class,
-    CompositeEdgeConfiguration::class,
-    EdgeChainConfiguration::class,
-)
+@Import(MethodSecurityConfiguration::class)
 @EnableConfigurationProperties(PlatformSecurityProperties::class)
 class PlatformSecurityAutoConfiguration {
-    @Bean
-    @ConditionalOnMissingBean
-    fun edgeConfigurationGuard(
-        environment: Environment,
-        properties: PlatformSecurityProperties,
-    ): EdgeConfigurationGuard = EdgeConfigurationGuard(environment, properties)
+    /** The HTTP security edge: filter chains, edges, and the checks that serve them. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @Import(
+        SecurityConfiguration::class,
+        CloudflareAccessConfiguration::class,
+        OidcEdgeConfiguration::class,
+        LocalEdgeConfiguration::class,
+        CompositeEdgeConfiguration::class,
+        EdgeChainConfiguration::class,
+    )
+    internal class ServletEdge {
+        @Bean
+        @ConditionalOnMissingBean
+        fun edgeConfigurationGuard(
+            environment: Environment,
+            properties: PlatformSecurityProperties,
+        ): EdgeConfigurationGuard = EdgeConfigurationGuard(environment, properties)
 
-    @Bean
-    @ConditionalOnMissingBean(RoleAuthorityReader::class)
-    fun jdbcRoleAuthorityReader(jdbcTemplate: JdbcTemplate): RoleAuthorityReader = JdbcRoleAuthorityReader(jdbcTemplate)
+        @Bean
+        @ConditionalOnMissingBean(RoleAuthorityReader::class)
+        fun jdbcRoleAuthorityReader(jdbc: JdbcTemplate): RoleAuthorityReader = JdbcRoleAuthorityReader(jdbc)
 
-    @Bean
-    @ConditionalOnMissingBean
-    fun permissionRegistry(
-        sets: List<PermissionSet>,
-        roleAuthorityReader: RoleAuthorityReader,
-        // Qualified: when Actuator's @ControllerEndpoint support is on the classpath it
-        // registers its own second RequestMappingHandlerMapping bean
-        // ("controllerEndpointHandlerMapping"), which would otherwise make this
-        // injection point ambiguous.
-        @Qualifier("requestMappingHandlerMapping") handlerMapping: RequestMappingHandlerMapping,
-    ): PermissionRegistry = PermissionRegistry(sets, roleAuthorityReader, handlerMapping)
+        @Bean
+        @ConditionalOnMissingBean
+        fun permissionRegistry(
+            sets: List<PermissionSet>,
+            roleAuthorityReader: RoleAuthorityReader,
+            // Qualified: when Actuator's @ControllerEndpoint support is on the classpath it
+            // registers its own second RequestMappingHandlerMapping bean
+            // ("controllerEndpointHandlerMapping"), which would otherwise make this
+            // injection point ambiguous.
+            @Qualifier("requestMappingHandlerMapping") handlerMapping: RequestMappingHandlerMapping,
+        ): PermissionRegistry = PermissionRegistry(sets, roleAuthorityReader, handlerMapping)
 
-    @Bean
-    @ConditionalOnMissingBean
-    fun problemDetailAuthEntryPoint(
-        problems: Problems,
-        objectMapper: JsonMapper,
-    ): AuthenticationEntryPoint = ProblemDetailAuthEntryPoint(problems, objectMapper)
+        @Bean
+        @ConditionalOnMissingBean
+        fun problemDetailAuthEntryPoint(
+            problems: Problems,
+            objectMapper: JsonMapper,
+        ): AuthenticationEntryPoint = ProblemDetailAuthEntryPoint(problems, objectMapper)
 
-    @Bean
-    @ConditionalOnMissingBean
-    fun problemDetailAccessDeniedHandler(
-        problems: Problems,
-        objectMapper: JsonMapper,
-    ): AccessDeniedHandler = ProblemDetailAccessDeniedHandler(problems, objectMapper)
+        @Bean
+        @ConditionalOnMissingBean
+        fun problemDetailAccessDeniedHandler(
+            problems: Problems,
+            objectMapper: JsonMapper,
+        ): AccessDeniedHandler = ProblemDetailAccessDeniedHandler(problems, objectMapper)
+    }
 }
