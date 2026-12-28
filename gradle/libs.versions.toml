@@ -25,6 +25,8 @@ spotless = "8.12.0"
 ktlint = "1.8.0"
 foojayResolver = "1.0.0"
 snakeyaml = "2.7"
+mavenPublish = "0.37.0"
+dokka = "2.3.1"
 
 [libraries]
 # Jackson annotations only — platform-core has no Spring dependency at all.
@@ -120,6 +122,8 @@ kotlin-allopen-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-allopen",
 detekt-gradle-plugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "springBoot" }
+maven-publish-gradle-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "mavenPublish" }
+dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

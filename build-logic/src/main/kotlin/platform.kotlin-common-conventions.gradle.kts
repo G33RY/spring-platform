@@ -10,15 +10,20 @@ repositories {
 }
 
 kotlin {
+    // Compiled and tested on the JDK 25 toolchain, but published as Java 21 bytecode
+    // against the Java 21 API (-Xjdk-release), so consumers can run on Java 21 or newer -
+    // the oldest JDK spring-platform supports. examples/invoicing builds and runs on a
+    // JDK 21 toolchain to prove it.
     jvmToolchain(25)
     compilerOptions {
         allWarningsAsErrors.set(true)
-        jvmTarget.set(JvmTarget.JVM_25)
+        jvmTarget.set(JvmTarget.JVM_21)
+        freeCompilerArgs.add("-Xjdk-release=21")
     }
 }
 
 tasks.withType<JavaCompile>().configureEach {
-    options.release.set(25)
+    options.release.set(21)
 }
 
 tasks.withType<Test>().configureEach {
