@@ -118,6 +118,14 @@ captain's own document and is out of scope for this check and for library PRs ge
   larger post-migration dependency graph. If OOMs recur after adding more modules or
   dependencies, raise both together, not just metaspace — the new pressure point is
   the in-process Kotlin compile worker, not just detekt.
+- **Dependency verification**: `gradle/verification-metadata.xml` pins a SHA-256 for
+  every artifact the build tree resolves, plugins and `build-logic` included; an
+  artifact missing from it, or with another checksum, fails the build. After adding or
+  upgrading a dependency or plugin, refresh it together with the lockfiles, in one run
+  that resolves everything CI and the release resolve:
+  `./gradlew --write-verification-metadata sha256 check :dokkaGenerate publishAllPublicationsToStagingRepository`.
+  Review the diff: a new checksum for a version that did not change is a red flag, never
+  something to accept. `examples/invoicing` is a separate build and is not covered.
 - **Colima/Testcontainers**: Testcontainers does not read the active Docker CLI context.
   Run Gradle with `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock` and
   `TESTCONTAINERS_RYUK_DISABLED=true`; `docker info` succeeding is not sufficient.

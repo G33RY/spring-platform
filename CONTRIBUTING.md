@@ -21,6 +21,9 @@ welcome.
    under `docs/`, plus `README.md` and `CHANGELOG.md`, says so. `./gradlew check` fails
    when they drift.
 4. Format with `./gradlew spotlessApply`.
+5. Adding or upgrading a dependency or Gradle plugin also needs the lockfiles and
+   `gradle/verification-metadata.xml` refreshed; [`AGENTS.md`](AGENTS.md) has the
+   commands. Review the checksum diff: only the artifacts you changed should move.
 
 ## House rules
 

@@ -35,6 +35,9 @@ once the first tagged release ships.
   without the Gradle cache, and no longer has `packages: write`. Both workflows pin every
   action to a commit SHA. CI validates the Gradle wrapper jar, and the wrapper checks the
   distribution's SHA-256.
+- The build verifies a SHA-256 for every dependency and plugin it resolves
+  (`gradle/verification-metadata.xml`), so a tampered artifact fails the build instead of
+  being compiled into a release.
 
 ### Fixed
 
