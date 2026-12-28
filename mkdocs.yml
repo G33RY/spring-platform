@@ -79,7 +79,22 @@ nav:
       - Tour the two example apps: tutorial/example-apps.md
   - How-to:
       - Start a project:
-          - Generate a new backend: kotlin-backend-foundation.md
+          - Generate a new backend:
+              - Overview and inputs: kotlin-backend-foundation.md
+              - "01. Repository layout": backend-foundation/01-repository-layout.md
+              - "02. Build files": backend-foundation/02-build-files.md
+              - "03. Configuration": backend-foundation/03-configuration.md
+              - "04. Database": backend-foundation/04-database.md
+              - "05. Platform wiring": backend-foundation/05-platform-wiring.md
+              - "06. Domain module": backend-foundation/06-domain-module.md
+              - "07. Events": backend-foundation/07-events.md
+              - "08. Background work": backend-foundation/08-background-work.md
+              - "09. Tests": backend-foundation/09-tests.md
+              - "10. CI": backend-foundation/10-ci.md
+              - "11. Run locally": backend-foundation/11-run-locally.md
+              - "12. Multi-tenant add-on": backend-foundation/12-multi-tenant.md
+              - "13. Library reference": backend-foundation/13-library-reference.md
+              - "14. Verification": backend-foundation/14-verification.md
           - Build a multi-tenant app: tenancy.md
           - Upgrade from 0.x: upgrading.md
       - Errors:

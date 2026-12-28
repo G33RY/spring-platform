@@ -42,8 +42,10 @@ This is enforced mechanically, not left to convention: `scripts/check-docs-curre
   `docs/reference/configuration.md`.
 
 Run it directly with `python3 scripts/check-docs-current.py` while iterating — it names
-the exact file to edit for each failure. `docs/kotlin-backend-foundation.md` is the
-captain's own document and is out of scope for this check and for library PRs generally.
+the exact file to edit for each failure. The Kotlin Backend Foundation guide — its
+overview `docs/kotlin-backend-foundation.md` and its section pages under
+`docs/backend-foundation/` — is the captain's own document and is out of scope for this
+check and for library PRs generally.
 
 ## Layout
 
@@ -164,7 +166,7 @@ on top. Before every PR, grep `src/main` of every artifact for `tenant` — the 
 allowed hits are KDoc describing this pattern. See
 [`docs/tenancy.md`](docs/tenancy.md) for the full write-up.
 
-**The RLS recipe in `docs/tenancy.md`/`docs/kotlin-backend-foundation.md` §12 has two
+**The RLS recipe in `docs/tenancy.md`/`docs/backend-foundation/12-multi-tenant.md` has two
 sharp edges worth knowing before touching either doc**: `set_config(..., true)` is
 transaction-local, so every tenant-scoped access needs an explicit transaction
 (session scope, `is_local => false`, looks like a fix but leaks a tenant across a

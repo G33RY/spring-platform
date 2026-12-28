@@ -31,11 +31,18 @@ MODULES = ["platform-core", "platform-web", "platform-security", "platform-obser
 errors: list[str] = []
 
 
-EXCLUDED_DOC_FILES = {"kotlin-backend-foundation.md"}  # the captain's own document; out of scope
+# The Kotlin Backend Foundation guide (the overview and its section pages) is the captain's
+# own document and out of scope: it documents a generated project, so its type names must
+# not count as documenting the library. Matched by the first part of the path under docs/.
+EXCLUDED_DOC_PATHS = {"kotlin-backend-foundation.md", "backend-foundation"}
+
+
+def is_excluded(path: Path) -> bool:
+    return path.relative_to(DOCS_DIR).parts[0] in EXCLUDED_DOC_PATHS
 
 
 def doc_files() -> list[Path]:
-    return sorted(f for f in DOCS_DIR.rglob("*.md") if f.name not in EXCLUDED_DOC_FILES) + [README]
+    return sorted(f for f in DOCS_DIR.rglob("*.md") if not is_excluded(f)) + [README]
 
 
 def doc_text() -> str:
