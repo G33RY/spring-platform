@@ -10,6 +10,10 @@ once the first tagged release ships.
 
 ### Fixed
 
+- The `composite` edge answers an encrypted (JWE) or unsigned token with `401`. Before,
+  an encrypted token threw a `NullPointerException` out of the filter chain (a `500`,
+  no sign-in needed), and an unsigned one was passed to a per-issuer decoder before
+  being rejected.
 - **Security**: the `local` edge no longer ships a private signing key. It generates an
   RSA key in memory when the application starts, shared only by its decoder and
   `LocalTokenMinter`. Before, `platform/security/dev/local-edge.jwk.json` (private key

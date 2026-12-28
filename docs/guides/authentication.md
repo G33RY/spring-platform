@@ -218,7 +218,9 @@ On each request:
    between the two decoders is by the token's own (unverified) `iss` claim — a routing
    hint only, since the selected decoder still performs full signature/issuer/audience/
    expiry verification; a forged issuer can only route to a decoder that then rejects
-   the token, never to one that wrongly accepts it. See `CompositeJwtDecoder`.
+   the token, never to one that wrongly accepts it. Only signed tokens are routed: an
+   encrypted (JWE) or unsigned token is a 401 before any decoder sees it. See
+   `CompositeJwtDecoder`.
 3. Otherwise, unauthenticated — same as every other edge.
 
 **Both paths resolve through the same `principalConverter` bean**
