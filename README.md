@@ -4,8 +4,7 @@
 [![Version](https://img.shields.io/badge/version-0.10.0-blue)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache%202.0-informational)](https://www.apache.org/licenses/LICENSE-2.0)
 
-Four small Kotlin / Spring Boot library artifacts that every backend project in this
-organisation consumes: a tenant-agnostic core, a web layer, a security edge, and
+Four small Kotlin / Spring Boot library artifacts that my backend projects use: a tenant-agnostic core, a web layer, a security edge, and
 observability wiring. All four share one version and are published together to GitHub Packages.
 Full documentation lives in [`docs/`](docs/index.md); this page is the ten-minute quick
 start. [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md) is the
