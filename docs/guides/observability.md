@@ -87,9 +87,20 @@ The default `PrincipalRequestContextContributor` adds one key,
 `principal.subject`, when an `AppPrincipal` is authenticated — nothing otherwise.
 `RequestContextMdcFilter` applies **every** `RequestContextContributor` bean in the
 context, in order, and stamps their combined keys onto the SLF4J MDC for the duration of
-the request:
+the request.
 
-The real contributor from [`examples/multi-tenant`](../../examples/multi-tenant),
+`principal.subject` is usually the caller's email address, so every log line of a
+signed-in request carries personal data, even though `AppPrincipal.toString()` masks it.
+If your logs must not hold it, replace the default contributor with a bean of the same
+name, for example one that adds nothing:
+
+```kotlin
+// Illustrative
+@Bean
+fun principalRequestContextContributor() = RequestContextContributor { emptyMap() }
+```
+
+To add keys, register contributors of your own. The real contributor from [`examples/multi-tenant`](../../examples/multi-tenant),
 unit-tested in
 [`TenantRequestContextContributorTest`](../../examples/multi-tenant/src/test/kotlin/hu/gergoimre/platform/examples/multitenant/TenantRequestContextContributorTest.kt):
 

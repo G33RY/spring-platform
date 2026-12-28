@@ -280,6 +280,13 @@ chain is a hard `denyAll()`. Widen the list deliberately, for a deployment where
 management port is genuinely network-restricted (reachable only inside the
 cluster/VPC) — never expose it publicly.
 
+**Set `management.server.port`.** Spring Boot does not require it, and without it
+Actuator runs on the application's own port: every endpoint on the allow-list is then
+open to anyone who can reach the API. `prometheus` is on the default list, and its
+metrics give request counts and timings per URL, which show who is using what and when.
+If the application cannot have a separate, network-restricted management port, set
+`permitted-endpoints: [health]`.
+
 **An empty list denies everything, including `health`** — it does not fall back to
 "match everything." (`EndpointRequest.to(vararg)` called with an empty array actually
 means "match every mapped endpoint," which is the opposite of what an empty allow-list

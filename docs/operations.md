@@ -37,6 +37,13 @@ network-restricted (reachable only inside the cluster/VPC, never exposed publicl
 allow-list (`platform.security.management.permitted-endpoints`, default `[health, info,
 prometheus]`) has **no authentication at all** for the endpoints on it.
 
+**Set `management.server.port`.** Spring Boot does not require it, and without it
+Actuator runs on the application's own port: every endpoint on the allow-list is then
+open to anyone who can reach the API. `prometheus` is on the default list, and its
+metrics give request counts and timings per URL, which show who is using what and when.
+If the application cannot have a separate, network-restricted management port, set
+`permitted-endpoints: [health]`.
+
 ```yaml
 management:
   server:
@@ -75,7 +82,9 @@ those yourself if you need them (e.g. count `409`/`422` responses via
 Every log line inside a request carries `principal.subject` (when authenticated) plus
 whatever additional `RequestContextContributor`s your project registers — see
 [Observability](guides/observability.md#the-request-context-mdc-filter) — so
-`grep`/log-query by caller works out of the box.
+`grep`/log-query by caller works out of the box. That value is usually an email address:
+see [Observability](guides/observability.md#the-request-context-mdc-filter) to keep it
+out of your logs.
 
 ### Traces
 

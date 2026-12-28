@@ -57,10 +57,11 @@ data class PlatformSecurityProperties(
     )
 
     /**
-     * The management chain's allow-list. Only these Actuator endpoint ids are reachable
-     * without authentication on the management port; every other endpoint requires
-     * authentication. See README's "Management port" section before adding a
-     * write-capable endpoint (e.g. `loggers`) here.
+     * The management chain's allow-list. Only these Actuator endpoint ids are reachable,
+     * with no authentication; every other endpoint is denied, signed in or not. Without a
+     * separate `management.server.port` they are reachable on the application's own port.
+     * See docs/operations.md "Management port" before adding a write-capable endpoint
+     * (e.g. `loggers`) here.
      */
     data class Management(
         val permittedEndpoints: List<String> = listOf("health", "info", "prometheus"),

@@ -38,6 +38,12 @@ once the first tagged release ships.
 
 ### Fixed
 
+- Documentation: Actuator's allow-listed endpoints (`prometheus` included) are public on
+  the application's own port unless `management.server.port` is set; how to lock the
+  origin to Cloudflare; that `principal.subject` in every log line is usually an email
+  address, and how to drop it; that a 4xx `ResponseStatusException` reason reaches the
+  client as written. The `permitted-endpoints` KDoc said other endpoints "require
+  authentication"; they are denied.
 - The `local`, `cloudflare` and `composite` edges judge a token's `exp` and `nbf` by the
   injected `Clock`. Before, they used the system clock while `LocalTokenMinter` stamped
   tokens with the injected one, so a test that froze time with `MutableClock` got `401`

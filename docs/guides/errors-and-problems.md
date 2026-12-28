@@ -150,7 +150,7 @@ that constant's `message`.
 | `MissingServletRequestParameterException`, `MissingServletRequestPartException` | 400 | `request.missing_parameter` | `"A required request parameter is missing"` | `parameter`. |
 | `MissingRequestHeaderException` | 400 | `request.missing_header` | `"A required request header is missing"` | `header`. |
 | `MethodArgumentTypeMismatchException` (e.g. `abc` for a `UUID` path variable) | 400 | `request.invalid_parameter` | `"A request parameter has an invalid value"` | `parameter`. |
-| Any other `ErrorResponse` (`ErrorResponseException`, `ResponseStatusException`, the rest of Spring MVC's request errors) | keeps `ex.statusCode` | `request.rejected` | `ex.body.detail` for a 4xx; `"Request failed"` for a 5xx | Response headers from the exception are kept. A 5xx is logged at `ERROR` and never shows its detail. |
+| Any other `ErrorResponse` (`ErrorResponseException`, `ResponseStatusException`, the rest of Spring MVC's request errors) | keeps `ex.statusCode` | `request.rejected` | `ex.body.detail` for a 4xx; `"Request failed"` for a 5xx | Response headers from the exception are kept. A 5xx is logged at `ERROR` and never shows its detail. The reason of a 4xx `ResponseStatusException` is sent to the client exactly as written, so never put internal data (another user's data, SQL, ids the caller may not see) in it. |
 | Anything else (`Exception`) that is not an `ErrorResponse` | 500 | `internal` | `"An unexpected error occurred."` (fixed string) | Full exception logged server-side at `ERROR`; **nothing** from it — not the message, class, or stack — reaches the client. |
 
 ### Problems written before Spring MVC

@@ -89,6 +89,13 @@ the token's issuer (`https://{team-domain}`) against Access's own JWKS
 Both properties are required when `edge=cloudflare` — a missing one throws
 `IllegalArgumentException` naming the property, at bean-creation time.
 
+**Make Cloudflare the only way in.** The edge verifies the Access token on every
+request, so reaching the origin directly authenticates no one. Still, lock the origin to
+Cloudflare: run it behind a Cloudflare Tunnel (`cloudflared`) with no public port, or
+accept only Cloudflare's IP ranges and turn on Authenticated Origin Pulls. Then a stolen
+token can only be used through Cloudflare, where Access applies its policies again,
+instead of directly against the origin until the token expires.
+
 **Human vs. service token**: not a separate header or audience check — distinguished by
 claim shape. A human token carries an `email` claim; a Cloudflare Access **service
 token** ("Application token") carries an empty `sub` and a `common_name` claim (the
