@@ -8,6 +8,25 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+### Fixed
+
+- The same-origin check (`SameOriginFilter`, `platform.security.csrf.same-origin`) no
+  longer trusts the `Host` header when `platform.security.cors.allowed-origins` is set.
+  For a browser that sends no `Sec-Fetch-Site`, an `Origin` now passes only if it is one
+  of those configured origins. Before, an `Origin` matching the request's `Host` also
+  passed, and behind a reverse proxy or tunnel that `Host` is the internal one, not the
+  application's public address. List your public origin in `cors.allowed-origins`
+  (behind a proxy, CORS already needed it there). With no origins configured, the
+  request's own host and port are still the reference, now read as the servlet container
+  reports them, so `server.forward-headers-strategy` is honoured.
+- A non-web run (`spring.main.web-application-type=none`, such as the migrate-as-job
+  step in docs/operations.md) now starts. The security edge, both filter chains,
+  `EdgeConfigurationGuard`, `PermissionRegistry`, the 401/403 handlers and the
+  `Idempotency-Key` filter register only in a servlet web application; before, they
+  failed for want of Spring MVC's handler mapping or a configured edge. `@HasAuthority`
+  method security stays on in every application type, and the schema migrations still
+  run.
+
 ## [0.10.0] - 2026-12-28
 
 ### Changed

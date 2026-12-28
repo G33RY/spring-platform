@@ -15,6 +15,10 @@ migrate at once:
 java -jar app.jar --platform.web.schema.management=migrate --platform.security.schema.management=migrate --spring.main.web-application-type=none
 ```
 
+In this non-web run the security edge, its filter chains, `PermissionRegistry` and the
+`Idempotency-Key` filter are not created (they serve HTTP requests only), so it needs no
+`platform.security.edge` or other edge configuration; `@HasAuthority` method security stays on.
+
 (Or your own Kubernetes `Job`/init-container equivalent.) Then deploy the application
 proper with both properties left at their `validate` default (or explicitly set) — it
 fails fast if the migration step was skipped or partially applied, rather than trying

@@ -73,7 +73,7 @@ class ApiChainSameOriginTest {
     }
 
     @Test
-    fun `without Sec-Fetch-Site a foreign Origin is rejected and the own one passes`() {
+    fun `without Sec-Fetch-Site a write passes only from a configured origin, not from the Host it arrived on`() {
         mockMvc
             .perform(authenticated(post("/api/open").header(HttpHeaders.ORIGIN, "null")))
             .andExpect(status().isForbidden)
@@ -83,6 +83,15 @@ class ApiChainSameOriginTest {
                     post("/api/open")
                         .header(HttpHeaders.HOST, "localhost")
                         .header(HttpHeaders.ORIGIN, "http://localhost"),
+                ),
+            ).andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value("request.cross_site_rejected"))
+        mockMvc
+            .perform(
+                authenticated(
+                    post("/api/open")
+                        .header(HttpHeaders.HOST, "localhost")
+                        .header(HttpHeaders.ORIGIN, "https://app.example.com"),
                 ),
             ).andExpect(status().isOk)
     }
@@ -122,5 +131,49 @@ class ApiChainSameOriginDefaultTest {
                     .header(SEC_FETCH_SITE, "cross-site")
                     .header(HttpHeaders.AUTHORIZATION, "Bearer $token"),
             ).andExpect(status().isOk)
+    }
+}
+
+/**
+ * No origins configured, behind a proxy that rewrites `Host` and reports the public one in
+ * `X-Forwarded-Host`: with `server.forward-headers-strategy`, the request's own host is
+ * the public one.
+ */
+@SpringBootTest(classes = [ChainTestApp::class], webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@TestPropertySource(
+    properties = [
+        CHAIN_TEST_EDGE_LOCAL,
+        CHAIN_TEST_NO_DATASOURCE,
+        "platform.security.csrf.same-origin=true",
+        "server.forward-headers-strategy=framework",
+    ],
+)
+class ApiChainSameOriginForwardedHostTest {
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @Autowired
+    private lateinit var localTokenMinter: LocalTokenMinter
+
+    private fun proxied(origin: String) =
+        post("/api/open")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer ${localTokenMinter.mintForHuman("reader@example.com")}")
+            .header(HttpHeaders.HOST, "app-internal:8080")
+            .header("X-Forwarded-Host", "app.example.com")
+            .header("X-Forwarded-Proto", "https")
+            .header(HttpHeaders.ORIGIN, origin)
+
+    @Test
+    fun `without Sec-Fetch-Site a write from the forwarded public origin passes`() {
+        mockMvc.perform(proxied("https://app.example.com")).andExpect(status().isOk)
+    }
+
+    @Test
+    fun `without Sec-Fetch-Site a write from the internal Host's origin is rejected`() {
+        mockMvc
+            .perform(proxied("http://app-internal:8080"))
+            .andExpect(status().isForbidden)
     }
 }

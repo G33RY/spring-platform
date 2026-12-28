@@ -35,7 +35,7 @@ overridable this way.
 | `platformMoneyJacksonModule` | web | **name** | Change how `Money` reads and writes as JSON. |
 | `appPrincipalArgumentResolver` | web | type | Change how `AppPrincipal` is resolved as a controller argument. |
 | `jdbcIdempotencyStore` (`IdempotencyStore`) | web | type, `@ConditionalOnBean(JdbcTemplate::class)` | Swap the idempotency backing store (e.g. Redis). |
-| `idempotencyKeyFilter` | web | **name**, plus `@ConditionalOnBean(IdempotencyStore::class)` and `platform.web.idempotency.enabled` | Replace the whole idempotency filter. |
+| `idempotencyKeyFilter` | web | **name**, plus `@ConditionalOnBean(IdempotencyStore::class)`, `platform.web.idempotency.enabled` and a servlet web application | Replace the whole idempotency filter. |
 | `platformWebSchemaInitializer` | web | type, `@ConditionalOnClass(Flyway::class)` + `@ConditionalOnBean(DataSource::class)` | Take over platform-web's schema management entirely. |
 | `edgeConfigurationGuard` | security | type (but see below) | Cannot be usefully replaced: the class is final and its constructor runs the check. |
 | `jdbcRoleAuthorityReader` (`RoleAuthorityReader`) | security | type | Read `role_permissions` from somewhere other than JDBC. |

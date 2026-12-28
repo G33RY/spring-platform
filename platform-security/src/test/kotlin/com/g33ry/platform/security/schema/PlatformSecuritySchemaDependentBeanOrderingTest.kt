@@ -10,7 +10,7 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
 import org.springframework.beans.factory.config.InstantiationAwareBeanPostProcessor
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration
-import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner
 import javax.sql.DataSource
 
 /**
@@ -25,13 +25,13 @@ import javax.sql.DataSource
  * Bean definitions are inspected once every `BeanFactoryPostProcessor` has completed
  * (signalled by Spring instantiating its first `BeanPostProcessor` bean) and refresh is
  * then aborted before any ordinary singleton is instantiated, so neither a database
- * nor a web context is needed.
+ * nor a running web server is needed.
  */
 class PlatformSecuritySchemaDependentBeanOrderingTest {
     @Test
     fun `schema-reading beans depend on platformSecuritySchemaInitializer`() {
         val captured = DependsOnCapture()
-        ApplicationContextRunner()
+        WebApplicationContextRunner()
             .withInitializer { captured.attachTo(it.beanFactory) }
             .withBean(DataSource::class.java, { mock(DataSource::class.java) })
             .withConfiguration(

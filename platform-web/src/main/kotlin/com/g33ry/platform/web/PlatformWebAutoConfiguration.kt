@@ -19,6 +19,7 @@ import org.springframework.boot.autoconfigure.AutoConfigureAfter
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
@@ -38,7 +39,7 @@ import java.time.Clock
  * [FrameworkExceptionHandler],
  * Jackson defaults, [MoneyJacksonModule], the [AppPrincipalArgumentResolver], and — when a [JdbcTemplate] bean
  * is present and `platform.web.idempotency.enabled` is not `false` — the
- * [IdempotencyKeyFilter], plus the opt-in [IdempotencyKeyPurger]
+ * [IdempotencyKeyFilter] (servlet web applications only), plus the opt-in [IdempotencyKeyPurger]
  * (`platform.web.idempotency.purge.enabled`). Every bean is `@ConditionalOnMissingBean`, so a consuming
  * project can override any piece.
  */
@@ -121,8 +122,11 @@ class PlatformWebAutoConfiguration {
         return IdempotencyKeyPurger(jdbcTemplate, clock, purge.retention, purge.interval)
     }
 
+    // Servlet-only: the filter reads Spring MVC's handler mapping, which a non-web run
+    // (a migrate-only job with spring.main.web-application-type=none) does not have.
     @Bean
     @ConditionalOnMissingBean(name = ["idempotencyKeyFilter"])
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnBean(IdempotencyStore::class)
     @ConditionalOnProperty(
         prefix = "platform.web.idempotency",
