@@ -30,3 +30,9 @@ dependencies {
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
 }
+
+// Local runs use the local profile (local edge, application-local.yml); a packaged jar sets
+// no profile, so a deployment must configure its own edge.
+tasks.bootRun {
+    systemProperty("spring.profiles.active", "local")
+}

@@ -1,8 +1,6 @@
 spring:
   application:
     name: multi-tenant-example
-  profiles:
-    active: local
   datasource:
     url: jdbc:postgresql://localhost:5432/multi_tenant
     username: postgres
@@ -14,7 +12,6 @@ spring:
 
 platform:
   security:
-    edge: local
     schema:
       management: migrate
   web:

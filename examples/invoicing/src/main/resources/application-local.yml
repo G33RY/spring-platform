@@ -1,0 +1,9 @@
+# Local development only (`./gradlew bootRun` turns this profile on). A deployment
+# selects its real edge in its own configuration; with none, the app refuses to start.
+platform:
+  security:
+    edge: local
+
+invoicing:
+  # A placeholder, not a secret: never use it outside local development.
+  cursor-key: bG9jYWwtZGV2ZWxvcG1lbnQtY3Vyc29yLWtleS1ub3Qtc2VjcmV0

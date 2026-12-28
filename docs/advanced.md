@@ -119,26 +119,26 @@ the two IS the tenancy pattern.
 ### Shared shape
 
 Both apps have the identical structure: one permission enum + `PermissionSet` bean, one
-`PrincipalDirectory` implementation, one controller, one `application.yml`, one
+`PrincipalDirectory` implementation, one controller, one `application.yml` plus a
+`application-local.yml`, one
 `ArchitectureTest`, one full-stack `@SpringBootTest` with Testcontainers Postgres.
 
+<!-- include: examples/single-tenant/src/main/resources/application.yml -->
 ```yaml
-# examples/single-tenant/src/main/resources/application.yml
 spring:
   application:
     name: single-tenant-example
-  profiles:
-    active: local
   datasource:
     url: jdbc:postgresql://localhost:5432/single_tenant
     username: postgres
     password: postgres
+  # This app has no schema of its own - both its tables come from platform-web and
+  # platform-security's own Flyway instances below, so the app's own Flyway is unused.
   flyway:
     enabled: false
 
 platform:
   security:
-    edge: local
     schema:
       management: migrate
   web:
@@ -154,7 +154,19 @@ management:
         include: health,info
 ```
 
-`examples/multi-tenant`'s `application.yml` is byte-for-byte identical except the
+The local development edge lives in `application-local.yml`, which only the `local`
+profile reads (`bootRun` turns it on):
+
+<!-- include: examples/single-tenant/src/main/resources/application-local.yml -->
+```yaml
+# Local development only (`./gradlew bootRun` turns this profile on). A deployment
+# selects its real edge in its own configuration; with none, the app refuses to start.
+platform:
+  security:
+    edge: local
+```
+
+`examples/multi-tenant`'s configuration is byte-for-byte identical except the
 application name and database name — **no tenancy-related property exists anywhere in
 configuration**; the entire pattern is application code.
 

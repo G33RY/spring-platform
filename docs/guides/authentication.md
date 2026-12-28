@@ -256,13 +256,15 @@ unaffected; adopt `composite` by changing `platform.security.edge` yourself.
 ## Local development
 
 ```yaml
+# application-local.yml - read only with the local profile on
 platform:
   security:
     edge: local
-spring:
-  profiles:
-    active: local
 ```
+
+Turn the `local` profile on where you run locally (for example
+`tasks.bootRun { systemProperty("spring.profiles.active", "local") }`), never in
+packaged configuration.
 
 ```kotlin
 @Autowired lateinit var localTokenMinter: LocalTokenMinter
@@ -275,9 +277,10 @@ val serviceToken = localTokenMinter.mintForService("reporting-service")
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/greeting
 ```
 
-`LocalTokenMinter` mints **real, signed JWTs** — RS256, against a committed,
-worthless dev RSA key (`platform/security/dev/local-edge.jwk.json`, key id
-`local-edge-dev-1`) — using the same claim shape Cloudflare Access produces (`email` for
+`LocalTokenMinter` mints **real, signed JWTs** — RS256, with an RSA key the local edge
+generates in memory when the application starts (key id `local-edge`). No key ships in
+the library, so nothing outside the running application can mint a token it accepts,
+and a restart invalidates tokens minted before it. Tokens use the same claim shape Cloudflare Access produces (`email` for
 a human, empty `sub` + `common_name` for a service client), so the local edge reuses
 `CloudflareAccessPrincipalConverter` and every line downstream of the decoder runs
 identically to production. This is not a bypass: it's the same seam, exercised with a
@@ -303,8 +306,12 @@ class LocalTokenMinter(private val signingKey: RSAKey, private val clock: Clock,
    platform.security.edge=local is only permitted with the 'local' or 'test' profile active - refusing to boot with active profiles [production]
    ```
 
-Both exist so a copy-pasted local config can never reach production silently — the
-committed dev key must never be reachable in a real deployment.
+Both exist so a copy-pasted local config can never reach production silently. Keep
+`edge: local` in `application-local.yml` (a profile-specific file), never in the
+`application.yml` every environment reads, and leave `spring.profiles.active` out of
+packaged configuration: turn the profile on where you run locally, for example
+`tasks.bootRun { systemProperty("spring.profiles.active", "local") }` in
+`build.gradle.kts`.
 
 ## `PrincipalDirectory` — you implement this
 

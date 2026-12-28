@@ -10,6 +10,19 @@ once the first tagged release ships.
 
 ### Fixed
 
+- **Security**: the `local` edge no longer ships a private signing key. It generates an
+  RSA key in memory when the application starts, shared only by its decoder and
+  `LocalTokenMinter`. Before, `platform/security/dev/local-edge.jwk.json` (private key
+  included) was inside the published `platform-security` jar, so anyone could mint a
+  token for any email that a deployment running `edge=local` accepted. Tokens minted
+  before a restart are no longer accepted after it.
+- A misconfigured edge (unset, unknown, or `local` outside the `local`/`test` profiles)
+  now stops startup with `EdgeConfigurationGuard`'s message naming the property. Since
+  0.10.1 it failed first with a generic missing-`Converter` error.
+- The examples keep `edge: local` in `application-local.yml` and no longer set
+  `spring.profiles.active` in `application.yml`; `bootRun` turns the `local` profile on.
+  Copying an example's `application.yml` into a deployment no longer activates the local
+  edge.
 - **Security, breaking**: `platform.security.edge=oidc` now refuses to start unless
   `spring.security.oauth2.resourceserver.jwt.audiences` holds at least one non-blank
   value. Without it, Spring Boot's decoder never checked a token's `aud`, so a token the

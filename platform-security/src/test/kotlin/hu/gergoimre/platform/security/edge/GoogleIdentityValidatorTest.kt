@@ -11,27 +11,23 @@ import hu.gergoimre.platform.observability.test.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
-import org.springframework.core.io.ClassPathResource
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import java.time.Clock
 import java.time.Instant
 import java.util.Date
 
-private const val DEV_JWK_PATH = "platform/security/dev/local-edge.jwk.json"
 private const val CLIENT_A = "web-client.apps.googleusercontent.com"
 private const val CLIENT_B = "mobile-client.apps.googleusercontent.com"
 private const val SUBJECT = "alice@example.com"
 
 /**
  * Exercises [googleIdentityValidator] against a decoder built exactly like
- * [CompositeEdgeConfiguration]'s, minus the network JWKS fetch: [trustedKey]'s public
- * half stands in for Google's published key, the same committed dev key
- * [LocalEdgeConfiguration] signs with stands in for Google's private key.
+ * [CompositeEdgeConfiguration]'s, minus the network JWKS fetch: [trustedKey], generated
+ * per test run, stands in for Google's signing key and its published public half.
  */
 class GoogleIdentityValidatorTest {
-    private val trustedKey: RSAKey =
-        RSAKey.parse(ClassPathResource(DEV_JWK_PATH).inputStream.bufferedReader().readText())
+    private val trustedKey: RSAKey = RSAKeyGenerator(2048).keyID("trusted").generate()
     private val untrustedKey: RSAKey = RSAKeyGenerator(2048).keyID("untrusted").generate()
 
     private val decoder =

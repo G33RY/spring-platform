@@ -16,7 +16,7 @@ private val DEFAULT_TTL: Duration = Duration.ofHours(1)
  * Mints real, signed JWTs for local development and manual testing. The local edge is
  * not a bypass — it is the same seam ([ClaimsPrincipalConverter], the same
  * [org.springframework.security.oauth2.server.resource.web.BearerTokenResolver] shape,
- * the same filter chain) exercised with a committed, worthless dev key instead of a
+ * the same filter chain) exercised with the local edge's own in-memory key instead of a
  * real identity provider. Every line downstream of the decoder runs identically to
  * production.
  */

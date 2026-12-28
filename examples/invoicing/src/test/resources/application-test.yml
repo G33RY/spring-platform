@@ -1,0 +1,6 @@
+platform:
+  security:
+    edge: local
+
+invoicing:
+  cursor-key: dGVzdC1jdXJzb3Ita2V5LXRlc3QtY3Vyc29yLWtleS0xMjM0

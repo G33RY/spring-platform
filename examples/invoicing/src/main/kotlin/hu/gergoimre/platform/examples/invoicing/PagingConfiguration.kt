@@ -21,11 +21,15 @@ data class InvoicingProperties(
 @Configuration
 class PagingConfiguration {
     @Bean
-    fun cursorCodec(properties: InvoicingProperties): CursorCodec =
-        CursorCodec(
+    fun cursorCodec(properties: InvoicingProperties): CursorCodec {
+        check(properties.cursorKey.isNotBlank()) {
+            "invoicing.cursor-key is not set: set INVOICING_CURSOR_KEY to 32+ random bytes, base64"
+        }
+        return CursorCodec(
             currentKey = decodeKey("invoicing.cursor-key", properties.cursorKey),
             previousKeys = properties.previousCursorKeys.map { decodeKey("invoicing.previous-cursor-keys", it) },
         )
+    }
 
     private fun decodeKey(
         property: String,

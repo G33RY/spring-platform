@@ -1,13 +1,13 @@
 package hu.gergoimre.platform.security.edge
 
 import com.nimbusds.jose.jwk.RSAKey
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import hu.gergoimre.platform.security.PlatformSecurityProperties
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Profile
 import org.springframework.core.convert.converter.Converter
-import org.springframework.core.io.ClassPathResource
 import org.springframework.security.authentication.AbstractAuthenticationToken
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtClaimValidator
@@ -18,21 +18,26 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenResolv
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver
 import java.time.Clock
 
-private const val DEV_JWK_PATH = "platform/security/dev/local-edge.jwk.json"
+private const val LOCAL_KEY_ID = "local-edge"
+private const val LOCAL_KEY_BITS = 2048
 private const val AUD_CLAIM = "aud"
 
 /**
  * Selected by `platform.security.edge=local`, and only then: [hu.gergoimre.platform.security.EdgeConfigurationGuard]
- * refuses to boot if this edge is selected outside the `local`/`test` profile — the
- * committed dev key must never be reachable in a real deployment. `@Profile` here is a
- * second, independent layer (the bean simply does not exist outside those profiles),
- * not the only one.
+ * refuses to boot if this edge is selected outside the `local`/`test` profile.
+ * `@Profile` here is a second, independent layer (the bean simply does not exist
+ * outside those profiles), not the only one.
  *
  * There is no Cloudflare (or any real identity provider) in front of a laptop or a
  * test. This is not a workaround bolted on separately — it is the same seam
  * ([ClaimsPrincipalConverter], the same [BearerTokenResolver] shape, the same filter
- * chain) exercised with real, signed JWTs from a committed, worthless dev key instead
- * of a real IdP. Every line downstream of the decoder runs identically to production.
+ * chain) exercised with real, signed JWTs instead of a real IdP. Every line downstream
+ * of the decoder runs identically to production.
+ *
+ * The signing key is generated in memory when the application starts and is shared by
+ * [jwtDecoder] and [LocalTokenMinter] only: no key ships in the library, so nothing
+ * outside this running application can mint a token it accepts, and a restart
+ * invalidates every token minted before it.
  */
 @Configuration
 @Profile("local | test")
@@ -45,11 +50,11 @@ class LocalEdgeConfiguration(
     private val clock: Clock,
     private val properties: PlatformSecurityProperties,
 ) {
-    private val jwk: RSAKey = RSAKey.parse(ClassPathResource(DEV_JWK_PATH).inputStream.bufferedReader().readText())
+    private val jwk: RSAKey = RSAKeyGenerator(LOCAL_KEY_BITS).keyID(LOCAL_KEY_ID).generate()
 
     /**
      * Same shape as [CloudflareAccessConfiguration.jwtDecoder]: issuer, expiry,
-     * audience — a different, committed dev key.
+     * audience — verified against this application's own in-memory key.
      */
     @Bean
     fun jwtDecoder(): JwtDecoder {

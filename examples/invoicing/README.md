@@ -38,9 +38,11 @@ docker run -d --name invoicing-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=i
 ./gradlew -p examples/invoicing bootRun
 ```
 
-The `local` profile uses the local development edge: tokens are signed with a dev key
-committed in platform-security and are never accepted outside the `local` and `test`
-profiles. The two demo callers come from
+`bootRun` turns on the `local` profile, and with it
+[`application-local.yml`](src/main/resources/application-local.yml): the local
+development edge, whose tokens are signed with a key generated when the app starts, and
+a placeholder cursor key. A packaged jar sets no profile, so a deployment must choose its
+own edge and set `INVOICING_CURSOR_KEY`, or the app refuses to start. The two demo callers come from
 [`V202612280002__roles.sql`](src/main/resources/db/migration/V202612280002__roles.sql):
 `accountant@example.com` may issue and pay invoices, `auditor@example.com` may only read
 them.

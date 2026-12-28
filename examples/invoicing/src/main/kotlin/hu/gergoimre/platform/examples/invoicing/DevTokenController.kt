@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RestController
 
 /**
  * `GET /dev/token?email=accountant@example.com` returns a bearer token for local manual
- * testing. Exists only with the `local` profile, where the library's local edge (and its
- * committed, worthless dev key) is active; it is never part of a deployed service.
+ * testing. Exists only with the `local` profile, where the library's local edge is
+ * active; it is never part of a deployed service.
  */
 @RestController
 @Profile("local")

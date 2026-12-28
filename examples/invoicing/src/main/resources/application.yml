@@ -1,8 +1,6 @@
 spring:
   application:
     name: invoicing
-  profiles:
-    active: local
   datasource:
     url: jdbc:postgresql://localhost:5432/invoicing
     username: postgres
@@ -15,7 +13,6 @@ spring:
 
 platform:
   security:
-    edge: local
     schema:
       management: migrate
   web:
@@ -23,9 +20,9 @@ platform:
       management: migrate
 
 invoicing:
-  # Signs pagination cursors. 32+ random bytes, base64. Local development only: a real
-  # deployment injects its own secret, e.g. INVOICING_CURSOR_KEY.
-  cursor-key: bG9jYWwtZGV2ZWxvcG1lbnQtY3Vyc29yLWtleS1ub3Qtc2VjcmV0
+  # Signs pagination cursors: 32+ random bytes, base64, from the environment. The local
+  # profile sets a placeholder; anywhere else the app refuses to start without one.
+  cursor-key: ${INVOICING_CURSOR_KEY:}
 
 management:
   server:
