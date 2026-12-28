@@ -6,8 +6,9 @@
 
 Four small Kotlin / Spring Boot library artifacts that my backend projects use: a tenant-agnostic core, a web layer, a security edge, and
 observability wiring. All four share one version and are published together to Maven Central.
-Full documentation lives in [`docs/`](docs/index.md); this page is the ten-minute quick
-start. [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md) is the
+Full documentation lives in [`docs/`](docs/index.md), also published as a site with the
+generated KDoc at <https://g33ry.github.io/spring-platform/>; this page is the ten-minute
+quick start. [`docs/kotlin-backend-foundation.md`](docs/kotlin-backend-foundation.md) is the
 reference guide for generating a new backend project on these libraries.
 
 ## Quick start

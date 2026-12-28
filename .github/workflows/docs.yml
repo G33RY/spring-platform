@@ -1,0 +1,58 @@
+name: Docs
+
+# Publishes docs/ (Material for MkDocs) and the aggregated KDoc (under /api/) to
+# GitHub Pages, https://g33ry.github.io/spring-platform/, on every push to main.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push waits rather than cancelling one mid-deploy.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Actions and the site builder image are pinned by digest; the comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Generate the KDoc reference
+        run: ./gradlew :dokkaGenerate --stacktrace
+
+      # Strict: a broken link or anchor fails the build instead of publishing it.
+      - name: Build the site
+        run: |
+          docker run --rm -e NO_MKDOCS_2_WARNING=1 -u "$(id -u):$(id -g)" -v "$PWD":/docs \
+            squidfunk/mkdocs-material:9.8.3@sha256:997ad15d443d1b1326f401a91d373d65bef2b197d3c8c677d4498125db69841f \
+            build --strict --site-dir /docs/build/site
+          cp -r build/dokka/html build/site/api
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
