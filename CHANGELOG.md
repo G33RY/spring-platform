@@ -8,6 +8,11 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+### Documentation
+
+- The API reference on the docs site (`/api/`) shows the latest release version instead
+  of `0.0.0-SNAPSHOT`.
+
 ## [1.0.0] - 2026-12-29
 
 ### Added

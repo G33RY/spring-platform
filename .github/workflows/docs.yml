@@ -21,6 +21,8 @@ jobs:
     steps:
       # Actions and the site builder image are pinned by digest; the comment names the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the KDoc is stamped with the latest release tag, so it needs tags
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -30,7 +32,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Generate the KDoc reference
-        run: ./gradlew :dokkaGenerate --stacktrace
+        run: |
+          release="$(git describe --tags --abbrev=0 --match 'v*')"
+          ./gradlew :dokkaGenerate --stacktrace -PreleaseVersion="${release#v}"
 
       # Strict: a broken link or anchor fails the build instead of publishing it.
       - name: Build the site
