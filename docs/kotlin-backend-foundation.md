@@ -1,4 +1,4 @@
-# Kotlin Backend Foundation
+# Generate a new backend
 
 Everything needed to generate a new Kotlin / Spring Boot backend on top of **spring-platform**. Every file on pages 01–14 is created exactly as shown, with the placeholders in [§0](#00-inputs-and-rules) substituted. Nothing here is optional unless it says so.
 

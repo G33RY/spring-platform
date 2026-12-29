@@ -20,5 +20,5 @@ Apply only when `{{tenancy}} = multi`. The libraries stay unchanged; everything 
 ## Next steps
 
 - [13. Library reference](13-library-reference.md): the spring-platform API the generated code relies on.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Build a multi-tenant app](../tenancy.md): the tenancy pattern this add-on applies.

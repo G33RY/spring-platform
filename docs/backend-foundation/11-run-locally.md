@@ -51,5 +51,5 @@ Deploy order: migration job ([§4](04-database.md)) → rollout → readiness on
 ## Next steps
 
 - [12. Multi-tenant add-on](12-multi-tenant.md): what `{{tenancy}} = multi` adds.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Deploy and operate](../operations.md): the migrate-as-job step and the operator endpoints.

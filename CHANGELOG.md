@@ -172,6 +172,9 @@ once the first tagged release ships.
   under the copy button. The copy button still copies the original lines.
 - On a phone, a diagram keeps its desktop size and scrolls sideways in its own box
   (`scripts/mkdocs_diagram_scroll.py`), instead of shrinking to unreadable text.
+- The How-to tab opens a new landing page, [`docs/how-to/index.md`](docs/how-to/index.md),
+  that lists every task by group with a one-line description. The backend guide is called
+  "Generate a new backend" in the menu, the page header and its title.
 
 ## [0.10.1] - 2026-12-28
 

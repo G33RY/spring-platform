@@ -185,5 +185,5 @@ class PagingConfiguration {
 ## Next steps
 
 - [06. Domain module](06-domain-module.md): One module's API, service, repository, controller and tests.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Choose an authentication edge](../guides/authentication.md): the `PrincipalDirectory` contract in full.

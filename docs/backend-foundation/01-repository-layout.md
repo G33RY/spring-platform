@@ -62,5 +62,5 @@ Generate exactly this tree. *Italic* entries repeat per domain module.
 ## Next steps
 
 - [02. Build files](02-build-files.md): Gradle settings, the version catalog, convention plugins and the app build.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Concepts](../concepts.md): what the four libraries do with each request.

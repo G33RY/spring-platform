@@ -131,5 +131,5 @@ Every `${VAR}` in the base file needs a value here, or the test context fails on
 ## Next steps
 
 - [04. Database](04-database.md): the migrations to create, table conventions and the migrate job.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Configuration reference](../reference/configuration.md): every `platform.*` property, its type and default.

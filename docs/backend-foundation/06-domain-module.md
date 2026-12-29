@@ -348,5 +348,5 @@ Listeners in other modules react to events with `@ApplicationModuleListener` (as
 ## Next steps
 
 - [07. Events](07-events.md): synchronous calls, domain events, recovery and retention.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Return errors as problem details](../guides/errors-and-problems.md): how a module's `ErrorType` reaches the client.

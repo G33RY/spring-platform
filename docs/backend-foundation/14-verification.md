@@ -16,5 +16,5 @@ Run in order after generation; every step must pass before the project is consid
 
 ## Next steps
 
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Troubleshooting](../troubleshooting.md): look up an exact error message if a step fails.

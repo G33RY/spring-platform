@@ -107,5 +107,5 @@ The app itself boots with `app_rw`, every schema owner validating only, so a dep
 ## Next steps
 
 - [05. Platform wiring](05-platform-wiring.md): the beans and classes the libraries ask the project for.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Run the library's migrations](../guides/schema-migrations.md): how the libraries' own schema runs next to yours.

@@ -413,5 +413,5 @@ class ColdStoreArchivedPublicationsJobTest : IntegrationTest() {
 ## Next steps
 
 - [10. CI](10-ci.md): the GitHub Actions workflow, dependency locking and Dependabot.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Test your application](../testing.md): the library's own fixtures and test patterns.

@@ -281,5 +281,5 @@ If a broker is introduced, annotate the event with `@Externalized("<topic>::#{#t
 ## Next steps
 
 - [08. Background work](08-background-work.md): scheduled jobs, retrying work from the database, and alerts.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Publish events and make ids](../guides/domain-events-and-ids.md): the `DomainEvent` contract.

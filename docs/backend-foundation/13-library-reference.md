@@ -24,5 +24,5 @@ Facts verified against spring-platform `1.0.0`, published to Maven Central with 
 ## Next steps
 
 - [14. Verification](14-verification.md): the steps that prove a generated project works.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [API reference](../reference/api.md): every public type's contract.

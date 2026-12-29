@@ -83,9 +83,10 @@ nav:
       - Build your first endpoint: getting-started.md
       - Tour the two example apps: tutorial/example-apps.md
   - How-to:
+      - how-to/index.md
       - Start a project:
           - Generate a new backend:
-              - Overview and inputs: kotlin-backend-foundation.md
+              - Generate a new backend: kotlin-backend-foundation.md
               - "01. Repository layout": backend-foundation/01-repository-layout.md
               - "02. Build files": backend-foundation/02-build-files.md
               - "03. Configuration": backend-foundation/03-configuration.md

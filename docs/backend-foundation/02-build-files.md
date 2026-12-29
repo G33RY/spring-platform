@@ -352,5 +352,5 @@ naming:
 ## Next steps
 
 - [03. Configuration](03-configuration.md): `application.yml` and its local and test profiles.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Build your first endpoint](../getting-started.md): the same dependencies in the smallest possible app.

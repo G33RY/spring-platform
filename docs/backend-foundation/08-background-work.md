@@ -561,5 +561,5 @@ groups:
 ## Next steps
 
 - [09. Tests](09-tests.md): the integration test base, the architecture and coverage tests, and the shape of every endpoint and job test.
-- [Kotlin Backend Foundation overview](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
+- [Generate a new backend](../kotlin-backend-foundation.md): the inputs, the rules and every page in order.
 - [Get the time from the Clock](../guides/clock.md): why every job reads time from the injected `Clock`.
