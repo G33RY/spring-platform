@@ -57,6 +57,11 @@ jobs:
       - name: Test the docs table code hook
         run: python3 scripts/test_mkdocs_table_code_breaks.py
 
+      # Diagrams scroll sideways on phones instead of shrinking; see
+      # scripts/mkdocs_diagram_scroll.py.
+      - name: Test the docs diagram hook
+        run: python3 scripts/test_mkdocs_diagram_scroll.py
+
       # Publishes exactly what publish.yml would upload, signed with a throwaway key made
       # for this run, into build/staging-repo, and checks it against Central's
       # requirements. The version is the one examples/invoicing consumes.

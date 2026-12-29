@@ -150,6 +150,10 @@ check and for library PRs generally.
   points to inline code in table cells (after `.`, `(`, `,`, `=`, `_`, `/`, `|` and at
   camelCase boundaries), and `extra.css` stops mid-word breaks there (test:
   `python3 scripts/test_mkdocs_table_code_breaks.py`). It never touches `<pre>`.
+- **Doc diagrams**: Material draws Mermaid in a closed shadow root, so CSS reaches only the
+  host and the `--md-mermaid-*` variables. The `scripts/mkdocs_diagram_scroll.py` hook
+  wraps each diagram in `.sp-diagram`, which `extra.css` scrolls sideways on phones
+  (test: `python3 scripts/test_mkdocs_diagram_scroll.py`).
 
 ## The clock rule
 

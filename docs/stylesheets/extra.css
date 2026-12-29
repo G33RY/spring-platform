@@ -216,3 +216,17 @@
   overflow-wrap: anywhere;
   padding-right: 3em;
 }
+
+/* Diagrams on phones: scripts/mkdocs_diagram_scroll.py wraps each one in .sp-diagram.
+   The diagram keeps the width of a desktop text column (34.4rem), so its text stays
+   readable, and the box scrolls sideways instead of the page. Wider screens are
+   unchanged. */
+.md-typeset .sp-diagram {
+  overflow-x: auto;
+}
+
+@media screen and (max-width: 44.984375em) {
+  .md-typeset .sp-diagram > .mermaid {
+    min-width: 34.4rem;
+  }
+}

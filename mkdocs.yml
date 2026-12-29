@@ -17,6 +17,7 @@ hooks:
   - scripts/mkdocs_github_alerts.py
   - scripts/mkdocs_github_links.py
   - scripts/mkdocs_table_code_breaks.py
+  - scripts/mkdocs_diagram_scroll.py
 
 extra_css:
   - stylesheets/extra.css

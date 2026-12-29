@@ -170,6 +170,8 @@ once the first tagged release ships.
   at the edge that hides more columns.
 - On the site, code blocks wrap long lines instead of scrolling sideways, and no line runs
   under the copy button. The copy button still copies the original lines.
+- On a phone, a diagram keeps its desktop size and scrolls sideways in its own box
+  (`scripts/mkdocs_diagram_scroll.py`), instead of shrinking to unreadable text.
 
 ## [0.10.1] - 2026-12-28
 
