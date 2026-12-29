@@ -1,5 +1,7 @@
 # 14. Verification
 
+**Step 14 of 14.** This page sets up nothing new: it runs the checks that prove the generated project works.
+
 Run in order after generation; every step must pass before the project is considered created.
 
 1. `docker compose up -d --wait` — returns once both databases' health checks pass. Then `./gradlew spotlessApply` once: the code above is written compactly and ktlint lays it out.

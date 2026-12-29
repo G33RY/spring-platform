@@ -1,5 +1,7 @@
 # 05. Platform wiring
 
+**Step 5 of 14.** This page sets up the beans and classes the libraries ask the project for.
+
 The libraries auto-configure everything except these project-owned pieces. Create every file in this section.
 
 **`{{App}}Application.kt`**

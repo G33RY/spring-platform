@@ -1,5 +1,7 @@
 # 03. Configuration
 
+**Step 3 of 14.** This page sets up `application.yml` and its local and test profiles.
+
 **`app/src/main/resources/application.yml`**
 
 ```yaml

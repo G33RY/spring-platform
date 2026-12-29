@@ -1,5 +1,7 @@
 # 08. Background work
 
+**Step 8 of 14.** This page sets up scheduled jobs, work retried from the database, and the alerts for both.
+
 Three mechanisms, each with one job:
 
 | Need | Mechanism |

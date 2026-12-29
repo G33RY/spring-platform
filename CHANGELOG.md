@@ -177,6 +177,8 @@ once the first tagged release ships.
   "Generate a new backend" in the menu, the page header and its title.
 - [Make a POST safe to retry](docs/guides/idempotency.md) opens with a three-step quick
   answer: what the client sends, what you add to the endpoint, and what a replay returns.
+- Each page of the backend guide (`docs/backend-foundation/`) opens with "Step N of 14"
+  and one sentence on what it sets up. Its code and tables are unchanged.
 
 ## [0.10.1] - 2026-12-28
 

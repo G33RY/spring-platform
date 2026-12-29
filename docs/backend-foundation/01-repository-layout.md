@@ -1,5 +1,7 @@
 # 01. Repository layout
 
+**Step 1 of 14.** This page sets up the exact directory tree of the new project.
+
 Generate exactly this tree. *Italic* entries repeat per domain module.
 
 ```text

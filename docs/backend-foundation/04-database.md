@@ -1,5 +1,7 @@
 # 04. Database
 
+**Step 4 of 14.** This page sets up the database roles, the project's migrations and the migrate job.
+
 Two roles: `app_owner` owns the schema and runs migrations; `app_rw` is the runtime role and cannot alter DDL. Migrations are Flyway SQL under `db/migration`, numbered `V<yyyyMMddHHmm>__<snake_case>.sql`. Never edit a released file; ship a new version.
 
 The libraries' tables (`idempotency_keys`, `roles`, `role_permissions`, `user_roles`) are **not** project migrations: each library runs its own Flyway instance with its own history table, before the app's Flyway, controlled by `platform.web.schema.management` and `platform.security.schema.management` (`validate` at boot, `migrate` in the migrate job). The project never copies library SQL.

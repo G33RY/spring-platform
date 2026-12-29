@@ -1,5 +1,7 @@
 # 12. Multi-tenant add-on
 
+**Step 12 of 14.** This page sets up what `{{tenancy}} = multi` adds; skip it for a single-tenant project.
+
 Apply only when `{{tenancy}} = multi`. The libraries stay unchanged; everything below is project code.
 
 1. `platform/tenancy/Tenancy.kt`: declare `@JvmInline value class TenantId(val value: UUID)` (spring-platform has no tenant type; its tenancy guide uses the same shape) and add `val AppPrincipal.tenantId: TenantId get() = TenantId(UUID.fromString(requireAttribute("tenant")))`, plus a `CurrentTenant` holder (`ScopedValue` or `ThreadLocal`) with `runWithTenant(id) { }` for code that runs outside a request.

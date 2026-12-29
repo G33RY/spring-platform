@@ -1,5 +1,7 @@
 # 07. Events
 
+**Step 7 of 14.** This page sets up how modules talk to each other: synchronous calls, domain events, recovery and retention.
+
 Modules communicate two ways. **Synchronous calls** through the other module's `api/` interface when the caller needs an answer or must fail if the other module fails. **Domain events** when a module announces a fact and must not care who reacts. Both are enforced by Modulith; nothing else crosses a module boundary.
 
 ## Synchronous calls

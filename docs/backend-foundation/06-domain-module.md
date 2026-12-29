@@ -1,5 +1,7 @@
 # 06. Domain module
 
+**Step 6 of 14.** This page sets up one domain module: its declaration, permissions, errors, API, events, controller, service and repository.
+
 Generate this shape for every entry in `{{modules}}`. The example module is `account` with entity `Account(id, email, displayName, status)`; substitute the real entities and operations.
 
 **`account/ModuleMetadata.kt`** — the module's declaration

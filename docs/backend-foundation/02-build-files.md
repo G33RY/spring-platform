@@ -1,5 +1,7 @@
 # 02. Build files
 
+**Step 2 of 14.** This page sets up the Gradle settings, the version catalog, the convention plugins and the app build.
+
 **`settings.gradle.kts`**
 
 ```kotlin

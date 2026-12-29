@@ -1,5 +1,7 @@
 # 11. Run locally
 
+**Step 11 of 14.** This page sets up Compose, the task runner and the Dockerfile, and gives the deploy order.
+
 **`compose.yaml`**
 
 ```yaml

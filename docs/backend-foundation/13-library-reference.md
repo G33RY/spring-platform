@@ -1,5 +1,7 @@
 # 13. Library reference
 
+**Step 13 of 14.** This page sets up nothing new: it lists the spring-platform API that the code from the earlier pages relies on.
+
 Facts verified against spring-platform `1.0.0`, published to Maven Central with sources jars. Anything not listed here is not part of the contract; spring-platform's `docs/reference/api.md` and `docs/reference/configuration.md` have the full signatures and every property.
 
 | Artifact | Provides (auto-configured) | Project must supply |

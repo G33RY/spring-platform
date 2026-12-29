@@ -1,5 +1,7 @@
 # 09. Tests
 
+**Step 9 of 14.** This page sets up the integration test base, the architecture and coverage tests, and the shape of every endpoint and job test.
+
 **`test/.../IntegrationTest.kt`** — base for every Spring test
 
 ```kotlin
