@@ -206,3 +206,13 @@
     transparent
   );
 }
+
+/* Code blocks wrap long lines instead of scrolling sideways, so a line's end is never
+   hidden. A token too long for the width breaks anywhere. The right padding keeps every
+   line clear of the copy button in the top corner. Wrapping is only visual: the copy
+   button still copies the original lines. */
+.md-typeset pre > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-right: 3em;
+}

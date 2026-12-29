@@ -168,6 +168,8 @@ once the first tagged release ships.
   `,`, `=`, `_`, `/`, `|` and between camelCase words), never in the middle of a name
   (`scripts/mkdocs_table_code_breaks.py`). A table still wider than a phone screen fades
   at the edge that hides more columns.
+- On the site, code blocks wrap long lines instead of scrolling sideways, and no line runs
+  under the copy button. The copy button still copies the original lines.
 
 ## [0.10.1] - 2026-12-28
 
