@@ -175,6 +175,8 @@ once the first tagged release ships.
 - The How-to tab opens a new landing page, [`docs/how-to/index.md`](docs/how-to/index.md),
   that lists every task by group with a one-line description. The backend guide is called
   "Generate a new backend" in the menu, the page header and its title.
+- [Make a POST safe to retry](docs/guides/idempotency.md) opens with a three-step quick
+  answer: what the client sends, what you add to the endpoint, and what a replay returns.
 
 ## [0.10.1] - 2026-12-28
 

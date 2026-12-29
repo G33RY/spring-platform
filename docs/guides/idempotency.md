@@ -7,7 +7,13 @@ duplicate order. spring-platform handles the
 [IETF `draft-ietf-httpapi-idempotency-key-header`](https://www.ietf.org/archive/id/draft-ietf-httpapi-idempotency-key-header-latest.html)
 `Idempotency-Key` in one servlet filter, so no write handler reimplements dedupe-and-replay.
 
-Here you'll require a key, see what each retry gets back, and purge expired keys.
+## Quick answer
+
+1. The client sends an `Idempotency-Key` header: one new UUID per operation, the same on
+   every retry of it.
+2. You add `@RequiresIdempotencyKey` to the endpoint.
+3. A retry with the same key and the same request gets the first response again, with
+   `Idempotent-Replayed: true`. Your handler does not run twice.
 
 ## Concepts
 
@@ -30,8 +36,7 @@ The dedupe key is a triple: **`(Idempotency-Key header, the caller as kind:subje
 — the same key from two different callers (a human and a service client with the same
 subject included), or against two different endpoints, never collides. Within that
 scope the request is fingerprinted by its **method, path, query string and body**, so
-reusing a key for a different request is a `422`, never a replay of another request's
-response.
+reusing a key for a different request is a `422`, never a replay.
 
 > [!IMPORTANT]
 > **Only signed-in callers are deduplicated.** A request with no `AppPrincipal` (an
@@ -42,8 +47,8 @@ response.
 
 ## How
 
-The real endpoint below is from [`examples/single-tenant`](../../examples/single-tenant).
-It compiles as part of this repository's own build, and
+The endpoint below, from [`examples/single-tenant`](../../examples/single-tenant),
+compiles with this repository's build, and
 [`OrdersControllerTest`](../../examples/single-tenant/src/test/kotlin/hu/gergoimre/platform/examples/singletenant/OrdersControllerTest.kt)
 exercises every case on this page against it.
 
@@ -166,9 +171,6 @@ The problems above are `IdempotencyError` constants, so a `ProblemDetailLocalize
 translates their `detail` like any other error's (see
 [Errors and Problems](errors-and-problems.md#localizing-detail)).
 
-A completed, failed or replayed attempt behaves as the [`store.begin` table](#concepts)
-says.
-
 ### Replay
 
 A replay repeats only the headers that describe the result itself: `Location`, `ETag`,
@@ -213,8 +215,7 @@ whenever a `JdbcTemplate` bean exists and no other `IdempotencyStore` bean is pr
 
 ## Purging expired keys
 
-Lazy eviction alone lets the table grow with every key nobody retries. Turn on the
-scheduled purge to bound it:
+To bound the table, turn on the scheduled purge:
 
 ```yaml
 platform:
@@ -302,10 +303,9 @@ controlling *time* in a test (TTL expiry, key rotation), see
 
 ## Gotchas
 
-- `@RequiresIdempotencyKey` on a controller **class** covers every endpoint in it —
-  including ones you might not have intended to require the header for. Prefer
-  method-level for anything but a controller that is entirely idempotent-write
-  endpoints.
+- `@RequiresIdempotencyKey` on a controller **class** covers every endpoint in it, even
+  ones you did not mean to. Put it on methods unless every endpoint in the controller is
+  an idempotent write.
 - For most requests, the payload-mismatch check is a byte-for-byte SHA-256
   hash, not semantic JSON equality — `{"a":1,"b":2}` and `{"b":2,"a":1}` hash
   differently and trigger `422` even though they're the "same" request logically.
