@@ -8,6 +8,8 @@ once the first tagged release ships.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-29
+
 ### Added
 
 - `hu.gergoimre.platform:platform-bom`: import it once and declare every module without a
