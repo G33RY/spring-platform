@@ -108,6 +108,9 @@ sequenceDiagram
     Handler-->>Client: RFC 9457 ProblemDetail (4xx/5xx)
 ```
 
+For a real error body, see
+[What the client receives](guides/errors-and-problems.md#what-the-client-receives).
+
 ## Core terms
 
 | Term | What it is | You… |

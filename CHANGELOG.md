@@ -179,6 +179,9 @@ once the first tagged release ships.
   answer: what the client sends, what you add to the endpoint, and what a replay returns.
 - Each page of the backend guide (`docs/backend-foundation/`) opens with "Step N of 14"
   and one sentence on what it sets up. Its code and tables are unchanged.
+- [Error responses](docs/reference/error-responses.md) and the failure diagram in
+  [Concepts](docs/concepts.md) link to the real error body in
+  [What the client receives](docs/guides/errors-and-problems.md#what-the-client-receives).
 
 ## [0.10.1] - 2026-12-28
 

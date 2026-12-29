@@ -6,6 +6,9 @@ Every response `FrameworkExceptionHandler` and the filters write, with its statu
 `code`, `detail` and extra members. To throw your own errors and localize them, see
 [Return errors as problem details](../guides/errors-and-problems.md).
 
+For a real response, status line and JSON body, see
+[What the client receives](../guides/errors-and-problems.md#what-the-client-receives).
+
 ## Every status `FrameworkExceptionHandler` produces
 
 Every framework code below is a `FrameworkError` constant, and its English `detail` is
