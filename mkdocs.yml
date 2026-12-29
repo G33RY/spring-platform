@@ -24,6 +24,7 @@ extra_css:
 
 extra_javascript:
   - javascripts/table-scroll-fade.js
+  - javascripts/diagram-colours.js
 
 theme:
   name: material

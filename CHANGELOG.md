@@ -182,6 +182,9 @@ once the first tagged release ships.
 - [Error responses](docs/reference/error-responses.md) and the failure diagram in
   [Concepts](docs/concepts.md) link to the real error body in
   [What the client receives](docs/guides/errors-and-problems.md#what-the-client-receives).
+- In the dark scheme, diagram section labels (`[first time]`) and arrowheads are readable:
+  `docs/javascripts/diagram-colours.js` gives them the theme's diagram colours instead of
+  Mermaid's built-in black and dark grey.
 
 ## [0.10.1] - 2026-12-28
 

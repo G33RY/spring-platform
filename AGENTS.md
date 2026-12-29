@@ -153,7 +153,9 @@ check and for library PRs generally.
 - **Doc diagrams**: Material draws Mermaid in a closed shadow root, so CSS reaches only the
   host and the `--md-mermaid-*` variables. The `scripts/mkdocs_diagram_scroll.py` hook
   wraps each diagram in `.sp-diagram`, which `extra.css` scrolls sideways on phones
-  (test: `python3 scripts/test_mkdocs_diagram_scroll.py`).
+  (test: `python3 scripts/test_mkdocs_diagram_scroll.py`). Mermaid's hard-coded section
+  label and arrowhead colours are replaced by `docs/javascripts/diagram-colours.js`, which
+  wraps `mermaid.initialize`; recheck both schemes after a Material image bump.
 
 ## The clock rule
 
